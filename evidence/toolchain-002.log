@@ -1,0 +1,91 @@
+$ cd services/api && node scripts/verify-toolchain.mjs ../../evidence/toolchain-002.json   # DEC-010 工具链证据刷新（embedded-postgres 依赖已归 tests/integration）
+[pg] The files belonging to this database system will be owned by user "t3dev".
+This user must also own the server process.
+
+The database cluster will be initialized with this locale configuration:
+  locale provider:   libc
+  LC_COLLATE:  en_US.UTF-8
+  LC_CTYPE:    en_US.UTF-8
+  LC_MESSAGES: en_US.utf8
+  LC_MONETARY: en_US.UTF-8
+  LC_NUMERIC:  en_US.UTF-8
+  LC_TIME:     en_US.UTF-8
+The default database encoding has accordingly been set to "UTF8".
+The default text search configuration will be set to "english".
+
+Data page checksums are enabled.
+
+creating directory .data/verify ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... [pg] 100
+selecting default "shared_buffers" ... [pg] 128MB
+selecting default time zone ... [pg] Asia/Shanghai
+[pg] creating configuration files ... [pg] ok
+[pg] running bootstrap script ... [pg] ok
+[pg] performing post-bootstrap initialization ... [pg] ok
+[pg] syncing data to disk ... [pg] ok
+[pg] 
+Success. You can now start the database server using:
+
+    '/workspace/t3dev/family-health/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl' -D ./.data/verify -l logfile start
+
+[pg] 2026-12-01 14:04:48.801 CST [271205] LOG:  starting PostgreSQL 19.0 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
+[pg] 2026-12-01 14:04:48.803 CST [271205] LOG:  listening on IPv6 address "::1", port 54527
+2026-12-01 14:04:48.803 CST [271205] LOG:  listening on IPv4 address "127.0.0.1", port 54527
+[pg] 2026-12-01 14:04:48.805 CST [271205] LOG:  listening on Unix socket "/tmp/.s.PGSQL.54527"
+[pg] 2026-12-01 14:04:48.814 CST [271210] LOG:  database system was shut down at 2026-12-01 14:04:48 CST
+[pg] 2026-12-01 14:04:48.820 CST [271205] LOG:  database system is ready to accept connections
+[pg] 2026-12-01 14:04:49.042 CST [271205] LOG:  received fast shutdown request
+[pg] 2026-12-01 14:04:49.043 CST [271205] LOG:  aborting any active transactions
+[pg] 2026-12-01 14:04:49.049 CST [271205] LOG:  background worker "logical replication launcher" (PID 271213) exited with exit code 1
+[pg] 2026-12-01 14:04:49.049 CST [271208] LOG:  shutting down
+[pg] 2026-12-01 14:04:49.050 CST [271208] LOG:  checkpoint starting: shutdown fast
+[pg] 2026-12-01 14:04:49.111 CST [271208] LOG:  checkpoint complete: shutdown fast: wrote 958 buffers (5.8%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.037 s, sync=0.022 s, total=0.062 s; sync files=305, longest=0.001 s, average=0.001 s; distance=4451 kB, estimate=4451 kB; lsn=0/01BB6750, redo lsn=0/01BB6750
+[pg] 2026-12-01 14:04:49.132 CST [271205] LOG:  database system is shut down
+{
+  "timestamp": "2026-12-01T06:04:47.170Z",
+  "node": "v24.22.3",
+  "platform": "linux x64",
+  "packages": {
+    "fastify": "5.12.8",
+    "pg": "8.23.1",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
+    "typescript": "5.9.3",
+    "embedded-postgres": "19.0.0-beta.20"
+  },
+  "steps": [
+    {
+      "name": "start",
+      "ok": true,
+      "port": 54527
+    },
+    {
+      "name": "connect_over_tcp",
+      "ok": true,
+      "version": "PostgreSQL 19.0 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit"
+    },
+    {
+      "name": "transaction_rollback",
+      "ok": true,
+      "rows_after_rollback": 0
+    },
+    {
+      "name": "write_read",
+      "ok": true,
+      "rows": 2
+    },
+    {
+      "name": "stop",
+      "ok": true
+    },
+    {
+      "name": "tsc_available",
+      "ok": true,
+      "version": "Version 5.9.3"
+    }
+  ],
+  "ok": true
+}
+exit_code=0

@@ -1,0 +1,14 @@
+{
+  "status": "user_confirmed_direction",
+  "colors": {
+    "primary": "#735099",
+    "accent": "#EEE6F7",
+    "card": "#FEFCFF",
+    "secondary": "#F2EFF6",
+    "foreground": "#302B3A",
+    "muted": "#706779"
+  },
+  "platform": "Android",
+  "touch_target_dp": 48,
+  "notes": "颜色来自已确认雾紫原型；48dp为工程可访问性约束，不把CSS像素直接映射sp/dp。"
+}

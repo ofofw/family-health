@@ -1,0 +1,14 @@
+{
+  "id": "EV-SPEC-002",
+  "layer": "spec_check",
+  "task": null,
+  "spec_digest": "cd98fcbdc5bd3b4fb6db97a74c838384763db5ed84c3b6b399e3e8b263da1239",
+  "code_digest": null,
+  "cases": [],
+  "command": "python3 tools/check_specs.py && python3 -m unittest discover -s tools/tests -v",
+  "exit_code": 0,
+  "output_path": "evidence/baseline-check-002.log",
+  "timestamp": "2026-12-01T03:52:50+00:00",
+  "environment": "Python 3.12.3 on Linux; no product service or device",
+  "note": "CHG-002 重绑（digest cd98fcbd…）后的规约检查与 21 项检查器测试；已于 CHG-003 过期并归档，仅供追溯；不是 AC 产品验收通过。上一版 EV-SPEC-001（digest 3ae958d1…）已归档为 baseline-check-001.*。"
+}

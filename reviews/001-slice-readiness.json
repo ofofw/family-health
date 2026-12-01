@@ -1,0 +1,178 @@
+{
+  "slice": "SLC-001",
+  "verdict": "ready",
+  "reviewer": "重绑审查 claude-sonnet-5-5 (Claude Code)，CHG-003 第二轮 verdict rebind_ready；同轮第一轮 verdict blocked（IR3-01，已修复后重审）；基线审查 独立AI审查 sdd_baseline_review",
+  "spec_digest": "82fffdbbb802567e5341940aae7e74301b7589ca37516d60c7626c12c92a44d9",
+  "scope": {
+    "operations": [
+      "createFamily",
+      "createPatient",
+      "listPatients",
+      "getPatient"
+    ],
+    "invariants": [
+      "INV-001",
+      "INV-008"
+    ]
+  },
+  "findings": [
+    {
+      "id": "SDD-F01",
+      "blocking": true,
+      "status": "resolved",
+      "evidence": "tools/tests/test_check_specs.py: test_open_blocker_with_correct_hash, test_borrowed_review"
+    },
+    {
+      "id": "SDD-F02",
+      "blocking": true,
+      "status": "resolved",
+      "evidence": "tools/tests/test_check_specs.py: test_root_lock_and_script_change_code_hash"
+    },
+    {
+      "id": "SDD-F03",
+      "blocking": true,
+      "status": "resolved",
+      "evidence": "tools/tests/test_check_specs.py: test_task_dependency_blocks_start, test_dependency_cycle"
+    },
+    {
+      "id": "IR2-01",
+      "blocking": false,
+      "status": "resolved",
+      "file": "AGENTS.md",
+      "issue": "末段“本次只允许规约与配套验证工具建设”按时间而非条件限定；DEC-004 采纳、TASK-001 转 in_progress 后将与 tasks.json 允许的状态冲突。当前成立（TASK-001 因 DEC-004 open 仍为 blocked）。",
+      "deferred_to": "下一次 specs/AGENTS 变更（预期为 DEC-004 采纳）一并修订为与任务状态挂钩；该变更本身需要新审查，届时处理零额外成本。",
+      "evidence": "changes/002-agent-entry.md",
+      "resolution": "AGENTS.md 末段改为与任务状态挂钩：只有切片 ready 且阻断决策已采纳的任务才能进入实现，范围限于 allowed_paths；未满足时不创建占位业务实现。证据：changes/003-decisions-toolchain-digest.md；第二轮审查 Q3 核对通过。"
+    },
+    {
+      "id": "IR2-02",
+      "blocking": false,
+      "status": "resolved",
+      "file": "changes/001-baseline.md",
+      "issue": "changes/ 以 002 起编，无基线由来的可追溯记录。",
+      "resolution": "补写 CHG-001 存根，明确标注为补记并指向 reviews/001-baseline.md。"
+    },
+    {
+      "id": "IR2-03",
+      "blocking": false,
+      "status": "resolved",
+      "file": "AGENTS.md",
+      "issue": "第 4 步“续接时先读近期变更记录”中“近期”无边界。当前仅两份记录，无实际风险。",
+      "deferred_to": "与 IR2-01 同批修订。",
+      "resolution": "AGENTS.md 第 4 步改为：先读编号最大的一份变更记录；若其审查结论或执行证据栏仍待填，向前读到最近一份完整记录为止。"
+    },
+    {
+      "id": "IR2-04",
+      "blocking": false,
+      "status": "resolved",
+      "file": "README.md",
+      "issue": "“21项检查器测试通过；首切片规约ready”在重绑前不实；“执行 TASK-001”未先说明需采纳 DEC-004。",
+      "resolution": "重绑并重跑后按真实输出更新 README 本轮验证与下一步段落。"
+    },
+    {
+      "id": "IR2-05",
+      "blocking": false,
+      "status": "closed",
+      "file": "changes/002-agent-entry.md",
+      "issue": "程序性说明：审查进行中该文件被补写模板字段；changes/ 不在快照内，冻结 digest 未漂移。",
+      "resolution": "审查结论与执行证据两栏已按实际结果填写。"
+    },
+    {
+      "id": "IR3-01",
+      "blocking": true,
+      "status": "resolved",
+      "file": "tools/check_specs.py",
+      "issue": "仅排除 tasks.json 出规约摘要会使任务定义弱化静默通过（第一轮在副本实证：缩 cases 配伪证据标 done、删 depends_on 提前开工均放行）。",
+      "resolution": "新增 task_definitions_digest（title/slice/requirements/cases/allowed_paths/required_evidence/depends_on/blocking_decisions），就绪记录同时绑定两个摘要；定义变化即“任务定义已变化，就绪审查过期”。第二轮 12 种弱化/新增任务变体全部被拒，status/evidence/note 与数组重排按设计放行。",
+      "evidence": "tools/tests/test_check_specs.py: test_task_definition_weakening_invalidates_review, test_task_status_evidence_note_change_keeps_digest_and_review；第二轮审查 attack_results"
+    },
+    {
+      "id": "IR3-02",
+      "blocking": false,
+      "status": "resolved",
+      "file": "specs/tasks.json",
+      "issue": "TASK-002.cases 含 SLC-005 的 AC-401 而无约定记载。",
+      "resolution": "TASK-002.note 与 specs/slices/001-family-access.md 写明：AC-401 属 SLC-005，由 TASK-002 提前执行，SLC-005 复用证据不重复声称。"
+    },
+    {
+      "id": "IR3-03",
+      "blocking": false,
+      "status": "resolved",
+      "file": "specs/decisions.json",
+      "issue": "DEC-010 声称 embedded-postgres 已验证但无证据。",
+      "resolution": "新增 services/api/scripts/verify-toolchain.mjs，真实输出写入 evidence/toolchain-001.{json,log}；DEC-010 改为引用该证据。第二轮审查核实 log/json/lockfile 三方一致。"
+    },
+    {
+      "id": "IR3-04",
+      "blocking": false,
+      "status": "resolved",
+      "file": "specs/slices.json",
+      "issue": "implementation_status 陈旧且无人维护。",
+      "resolution": "删除该字段（全仓无引用）；任务状态唯一权威为 tasks.json。"
+    },
+    {
+      "id": "IR3-05",
+      "blocking": false,
+      "status": "open",
+      "file": "tools/check_specs.py",
+      "issue": "tasks.json 的未知键（任务对象或顶层）对两个摘要与门禁不可见，可携带未申报内容；门禁行为不受影响。",
+      "deferred_to": "下一次触及 tools/ 或 specs/ 的变更（最迟 SLC-002 就绪细化时）增加键白名单：任务对象仅允许 id + 8 个定义字段 + status/evidence/note，顶层仅允许 tasks。note 为自由文本运行态，本就不受门禁控制，该项不改变现有门禁行为，延后零额外成本。"
+    },
+    {
+      "id": "IR3-06",
+      "blocking": false,
+      "status": "resolved",
+      "file": "README.md",
+      "issue": "CHG-003 与 README 的测试计数不一致（25 vs 26），README 引用的 baseline-check 证据绑旧摘要。",
+      "resolution": "重绑同批修正计数为 26；重跑检查器与自测，新证据 EV-SPEC-003（evidence/baseline-check.*）绑定本次两个摘要，EV-SPEC-002 归档为 baseline-check-002.*。"
+    },
+    {
+      "id": "IR3-07",
+      "blocking": false,
+      "status": "closed",
+      "file": "reviews/001-slice-readiness.json",
+      "issue": "能写文件者可自我认证（先改规约再写绑正确摘要的伪造审查；或削弱检查器后用新摘要重绑）。固有信任边界，非本次变更引入。",
+      "resolution": "无本地门禁可修。缓解：两个冻结摘要值同时写入本记录 history 与 changes/003“当前文件快照及执行证据”栏，外部比对为一行命令；独立性由人工/独立 Agent 核验（workflow.md、evidence/README.md）。"
+    }
+  ],
+  "history": [
+    {
+      "spec_digest": "3ae958d14081736b1c280fd0ec3d078b922db6934b30d5a36aacd618b9b85ab6",
+      "reviewer": "独立AI审查 sdd_baseline_review",
+      "change": "CHG-001 基线",
+      "evidence": "evidence/baseline-check-001.json",
+      "timestamp": "2026-12-01T03:09:31+00:00",
+      "note": "已归档；因 CHG-002 修改 AGENTS.md 与 specs/workflow.md 而过期。"
+    },
+    {
+      "spec_digest": "cd98fcbdc5bd3b4fb6db97a74c838384763db5ed84c3b6b399e3e8b263da1239",
+      "reviewer": "claude-sonnet-5-5 (Claude Code)",
+      "change": "CHG-002",
+      "verdict": "rebind_ready",
+      "summary": "快照 16 个输入中仅 AGENTS.md 与 specs/workflow.md 在基线审查冻结后变化，均为执行指引文本，不含操作、字段、状态码、AC 期望或门槛语义；SLC-001 四操作、INV-001/INV-008、AC-001~014（均 specified）、TASK-001/002 阻断决策逐项核对一致。首次委托 codex/gpt-6.2-sol 因额度未执行，非审查失败。",
+      "evidence": "evidence/baseline-check.json"
+    },
+    {
+      "spec_digest": "07d79afd30b36510c89db61bbe6310d7a4a7103e162cb497589dfb8f0f27819c",
+      "task_definitions_digest": null,
+      "reviewer": "claude-sonnet-5-5 (Claude Code)",
+      "change": "CHG-003 第一轮",
+      "verdict": "blocked",
+      "summary": "三项采纳无越权、IR2-01/03 充分；IR3-01 阻断：排除 tasks.json 后任务定义弱化静默通过（副本实证）。",
+      "evidence": "changes/003-decisions-toolchain-digest.md"
+    },
+    {
+      "spec_digest": "82fffdbbb802567e5341940aae7e74301b7589ca37516d60c7626c12c92a44d9",
+      "task_definitions_digest": "1f825e0a2358f79e9e82ca3b2121b813f267d795039dada1f3979c42e988b21d",
+      "reviewer": "claude-sonnet-5-5 (Claude Code)",
+      "change": "CHG-003 第二轮",
+      "verdict": "rebind_ready",
+      "summary": "IR3-01~04 全部解决并实证：12 种定义弱化/新增任务变体被新门禁拒绝，运行态豁免面恰如设计；副本模拟重绑后 PASS + 26/26。残余 IR3-05 延后、IR3-06 同批修、IR3-07 固有边界已记录。首次委托 codex 因额度未执行。",
+      "evidence": "evidence/baseline-check.json",
+      "timestamp": "2026-12-01T05:11:10+00:00"
+    }
+  ],
+  "resolution_owner": "主代理",
+  "limitations": "基线：独立静态审查后由主代理修复并运行检查器测试。CHG-002：无 git 历史无法 diff。CHG-003 两轮：审查者只读未执行重绑，“重绑后 PASS + 26/26”系第二轮在 /tmp 副本上的模拟，由主代理实际重跑证实（evidence/baseline-check.log）；审查者未实际重跑 verify-toolchain.mjs（避免覆盖证据），靠 log/json/lockfile 三方一致性核实；自我认证旁路（IR3-07）无法被本地门禁阻止；畸形 tasks.json 使检查器崩溃而非输出 FAIL（响亮失败）；未重新评审基线语义质量与完整 OpenAPI 合规；无产品、集成、真机证据。",
+  "task_definitions_digest": "1f825e0a2358f79e9e82ca3b2121b813f267d795039dada1f3979c42e988b21d"
+}

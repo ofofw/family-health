@@ -1,0 +1,86 @@
+{
+  "tasks": [
+    {
+      "id": "TASK-001",
+      "title": "实现首切片授权与家庭患者API",
+      "slice": "SLC-001",
+      "status": "done",
+      "blocking_decisions": [
+        "DEC-004",
+        "DEC-010"
+      ],
+      "requirements": [
+        "RQ-002",
+        "RQ-003"
+      ],
+      "cases": [
+        "AC-001",
+        "AC-002",
+        "AC-003",
+        "AC-004",
+        "AC-005",
+        "AC-006",
+        "AC-007",
+        "AC-008",
+        "AC-009",
+        "AC-010",
+        "AC-011",
+        "AC-012",
+        "AC-013",
+        "AC-014"
+      ],
+      "allowed_paths": [
+        "services/api/",
+        "tests/integration/"
+      ],
+      "required_evidence": [
+        "contract",
+        "integration",
+        "independent_review"
+      ],
+      "evidence": [
+        "evidence/task-001-contract.json",
+        "evidence/task-001-integration.json",
+        "evidence/task-001-review-3.json"
+      ],
+      "note": "完成：contract + integration（AC-001~014 全部）+ independent_review 三层证据绑定 SPEC 82fffdbb… / CODE 1eba3783…。命令：cd services/api && npm ci && npm test（集成依赖需先在 tests/integration 执行 npm ci）。三轮审查（claude-sonnet-5-5）：review-1 IR1-01/02/03/05/06 已修，review-2 核实并新增 IR2-01（已修，见 toolchain-002）与 IR2-02，review-3 核实 IR2-01。仍 open 且非阻断、延后到下次规约/契约变更：IR1-04（X-Request-Id 响应头契约未声明）、IR2-02（校验器缓存键无回归断言，固有限制）、IR3-01（verify-toolchain.mjs 缺省输出路径会覆盖 toolchain-001，应改为必填参数）。身份为测试夹具，不代表 DEC-005 真实登录验收；AC 状态仍为 specified（标 verified 属规约变更，需重绑）。",
+      "depends_on": []
+    },
+    {
+      "id": "TASK-002",
+      "title": "Android 家庭档案连接首切片",
+      "slice": "SLC-001",
+      "status": "planned",
+      "blocking_decisions": [
+        "DEC-006",
+        "DEC-008"
+      ],
+      "requirements": [
+        "RQ-001",
+        "RQ-002",
+        "RQ-003",
+        "RQ-014"
+      ],
+      "cases": [
+        "AC-003",
+        "AC-004",
+        "AC-005",
+        "AC-401"
+      ],
+      "allowed_paths": [
+        "apps/android/",
+        "tests/android/"
+      ],
+      "required_evidence": [
+        "integration",
+        "device",
+        "independent_review"
+      ],
+      "evidence": [],
+      "note": "DEC-006/DEC-008 已采纳；需 TASK-001 完成并提供契约实现；不得把HTML模拟当真机验收。AC-401 属 SLC-005 的设备验收用例，按基线设计由本任务提前执行（Android 连接首切片时验证可读性），SLC-005 实现时复用该证据、不重复声称。",
+      "depends_on": [
+        "TASK-001"
+      ]
+    }
+  ]
+}

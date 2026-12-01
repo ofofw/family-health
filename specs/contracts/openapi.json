@@ -1,0 +1,1059 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "家庭病历管理 SLC-001 家庭与患者契约",
+    "version": "0.1.0",
+    "description": "已审规约基线，尚无对应服务实现。首次切片仅覆盖已认证账号创建家庭、创建患者、列出患者、读取患者。认证由可信适配器输出内部 accountId；Bearer 仅为传输契约，不指定 JWT、短信、微信或供应商。未实现邀请、成员移除、登录、病历文件和其他后续切片。规范关键词 MUST/必须为本切片实现约束，不冒充已完成验收。"
+  },
+  "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "SLC-001",
+      "description": "家庭与患者档案身份边界"
+    }
+  ],
+  "paths": {
+    "/families": {
+      "post": {
+        "operationId": "createFamily",
+        "summary": "创建家庭与首个管理员资格",
+        "description": "可信已认证账号可以创建家庭，无需已有家庭资格。Family 与当前账号 admin/active Membership 必须同事务创建；任一步失败不得留下孤立家庭。首个成功返回201；幂等重放必须重新验证会话，并检查已创建家庭的当前有效资格，资格被撤销后返回404，不能回放缓存。创建请求不接受 accountId、role、status 或 id 字段。",
+        "tags": [
+          "SLC-001"
+        ],
+        "x-slice": "SLC-001",
+        "x-requirements": [
+          "RQ-002",
+          "RQ-003"
+        ],
+        "x-invariants": [
+          "INV-001",
+          "INV-008"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "家庭及首个管理员资格已原子创建。",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "禁止缓存家庭或患者数据。"
+              },
+              "Idempotency-Replayed": {
+                "schema": {
+                  "type": "boolean"
+                },
+                "description": "首个成功响应为 false，同键同请求重放为 true；重放保持原 HTTP 201 与同一对象 ID。"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FamilyCreated"
+                },
+                "examples": {
+                  "success": {
+                    "value": {
+                      "family": {
+                        "id": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                        "displayName": "我们的家",
+                        "version": 1
+                      },
+                      "currentMembership": {
+                        "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                        "accountId": "78c4b180-3d77-4287-b2c8-18c065736149",
+                        "role": "admin",
+                        "status": "active",
+                        "version": 1
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyConflict"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FamilyCreate"
+              },
+              "examples": {
+                "normal": {
+                  "value": {
+                    "displayName": "我们的家"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/families/{familyId}/patients": {
+      "post": {
+        "operationId": "createPatient",
+        "summary": "创建患者档案",
+        "description": "目标家庭的任意有效成员（admin 或 member）均可创建患者档案。患者不需要独立账号、手机号、身份证或登录凭证。patient.familyId 从已授权路径确定，不接受请求体覆盖。首次 version=1；相同姓名/生日不自动合并，不自动绑定现有账号。当前资格检查与创建写入具有一致的事务边界，防止资格撤销后继续创建。",
+        "tags": [
+          "SLC-001"
+        ],
+        "x-slice": "SLC-001",
+        "x-requirements": [
+          "RQ-002",
+          "RQ-003"
+        ],
+        "x-invariants": [
+          "INV-001",
+          "INV-008"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FamilyId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "患者档案已创建，与登录账号独立。",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "禁止缓存家庭或患者数据。"
+              },
+              "Idempotency-Replayed": {
+                "schema": {
+                  "type": "boolean"
+                },
+                "description": "首个成功响应为 false，同键同请求重放为 true；重放保持原 HTTP 201 与同一对象 ID。"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Patient"
+                },
+                "examples": {
+                  "success": {
+                    "value": {
+                      "id": "0d71bef4-28a8-4e26-959d-ef20b0c62192",
+                      "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                      "displayName": "爸爸",
+                      "version": 1,
+                      "createdAt": "2026-12-01T02:01:00Z"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/IdempotencyConflict"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatientCreate"
+              },
+              "examples": {
+                "minimal": {
+                  "value": {
+                    "displayName": "爸爸"
+                  }
+                },
+                "knownBirthDate": {
+                  "value": {
+                    "displayName": "小禾",
+                    "birthDate": "2019-05-20"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listPatients",
+        "summary": "列出当前家庭患者档案",
+        "description": "每次包括后续游标请求都检查当前家庭资格。只返回该家庭可见患者，按 createdAt 升序、id 升序稳定排序。首屏建立快照上界，分页期间新建患者不插入该分页序列；资格仍逐页实时验证，快照不是权限快照。到达末页 nextCursor=null；空家庭返回 items=[] 和 nextCursor=null。不给出跨家庭计数或隐藏对象元数据。",
+        "tags": [
+          "SLC-001"
+        ],
+        "x-slice": "SLC-001",
+        "x-requirements": [
+          "RQ-002",
+          "RQ-003"
+        ],
+        "x-invariants": [
+          "INV-001",
+          "INV-008"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FamilyId"
+          },
+          {
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "已授权家庭的患者分页结果。",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "禁止缓存家庭或患者数据。"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatientPage"
+                },
+                "examples": {
+                  "success": {
+                    "value": {
+                      "items": [
+                        {
+                          "id": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+                          "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                          "displayName": "小禾",
+                          "birthDate": "2019-05-20",
+                          "version": 1,
+                          "createdAt": "2026-12-01T02:00:00Z"
+                        },
+                        {
+                          "id": "0d71bef4-28a8-4e26-959d-ef20b0c62192",
+                          "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                          "displayName": "爸爸",
+                          "version": 1,
+                          "createdAt": "2026-12-01T02:01:00Z"
+                        }
+                      ],
+                      "nextCursor": null
+                    }
+                  },
+                  "empty": {
+                    "value": {
+                      "items": [],
+                      "nextCursor": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/families/{familyId}/patients/{patientId}": {
+      "get": {
+        "operationId": "getPatient",
+        "summary": "读取一份患者档案",
+        "description": "先验证会话与路径家庭的当前资格，再在该家庭范围读取 patientId。患者不存在、属于其他家庭或路径家庭不可见均返回相同404。即使账号同时属于两个家庭，也不允许在家庭A路径读取家庭B的患者。响应仅含患者元数据，不包含其他家庭或其他账号详情。",
+        "tags": [
+          "SLC-001"
+        ],
+        "x-slice": "SLC-001",
+        "x-requirements": [
+          "RQ-002",
+          "RQ-003"
+        ],
+        "x-invariants": [
+          "INV-001",
+          "INV-008"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FamilyId"
+          },
+          {
+            "$ref": "#/components/parameters/PatientId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "已授权的患者档案。",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "禁止缓存家庭或患者数据。"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Patient"
+                },
+                "examples": {
+                  "success": {
+                    "value": {
+                      "id": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+                      "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                      "displayName": "小禾",
+                      "birthDate": "2019-05-20",
+                      "version": 1,
+                      "createdAt": "2026-12-01T02:00:00Z"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "不透明访问凭证；由可信认证适配器校验有效性、过期及撤销，并映射内部 accountId。不得信任客户端 X-Account-Id / X-Family-Id 等自报身份。真实供应商尚待决策。"
+      }
+    },
+    "parameters": {
+      "FamilyId": {
+        "name": "familyId",
+        "in": "path",
+        "required": true,
+        "description": "家庭标识不是授权凭证；必须验证当前账号在该家庭的有效资格。",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "example": "138e4d6e-4152-4a20-9336-71ed7f8261fa"
+      },
+      "PatientId": {
+        "name": "patientId",
+        "in": "path",
+        "required": true,
+        "description": "必须同时匹配路径家庭；其他家庭的患者按不可见对象返回404。",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "example": "cd54dc93-1e84-4c72-8b31-88e7c411a020"
+      },
+      "IdempotencyKey": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": true,
+        "description": "由客户端为一次逻辑创建生成并在重试时保持不变。作用域为可信 accountId + operationId + 目标 familyId（createFamily 无目标家庭）。按解析后的请求 JSON 语义比较：键顺序不影响相等，未知字段先拒绝，服务端不静默规范化文本。首次成功将键、请求指纹和结果原子保存；同键同请求重放仍先验证当前会话和当前资源资格。键绑定不得在仍可重试期间自动回收或将撤销资格当成新请求。",
+        "schema": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:-]+$"
+        },
+        "example": "create-patient-7c604174-338d-4f0c-914c-2022f3ed0a03"
+      },
+      "Cursor": {
+        "name": "cursor",
+        "in": "query",
+        "required": false,
+        "description": "服务端签发的不透明游标，绑定账号、家庭、页大小、排序及首屏快照上界。后续页使用相同 pageSize；修改任何绑定条件、无效/过期游标返回422。先校验目标家庭当前资格。无资格的目标返回404，不返回游标信息。",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        }
+      },
+      "PageSize": {
+        "name": "pageSize",
+        "in": "query",
+        "required": false,
+        "description": "每页数量；下一页须与首屏一致。",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 20
+        },
+        "example": 20
+      }
+    },
+    "schemas": {
+      "FamilyCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "\\S",
+            "description": "按 Unicode 码点计数；必须包含至少一个非空白字符。服务端不静默截断或修改值。"
+          }
+        },
+        "required": [
+          "displayName"
+        ],
+        "examples": [
+          {
+            "displayName": "我们的家"
+          }
+        ]
+      },
+      "Family": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "\\S",
+            "description": "按 Unicode 码点计数；必须包含至少一个非空白字符。服务端不静默截断或修改值。"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "id",
+          "displayName",
+          "version"
+        ],
+        "examples": [
+          {
+            "id": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+            "displayName": "我们的家",
+            "version": 1
+          }
+        ]
+      },
+      "Membership": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "familyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "accountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "member"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "removed"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "familyId",
+          "accountId",
+          "role",
+          "status",
+          "version"
+        ]
+      },
+      "FamilyCreated": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "family": {
+            "$ref": "#/components/schemas/Family"
+          },
+          "currentMembership": {
+            "$ref": "#/components/schemas/Membership"
+          }
+        },
+        "required": [
+          "family",
+          "currentMembership"
+        ],
+        "examples": [
+          {
+            "family": {
+              "id": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+              "displayName": "我们的家",
+              "version": 1
+            },
+            "currentMembership": {
+              "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+              "accountId": "78c4b180-3d77-4287-b2c8-18c065736149",
+              "role": "admin",
+              "status": "active",
+              "version": 1
+            }
+          }
+        ]
+      },
+      "PatientCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "\\S",
+            "description": "按 Unicode 码点计数；必须包含至少一个非空白字符。服务端不静默截断或修改值。"
+          },
+          "birthDate": {
+            "type": "string",
+            "format": "date",
+            "description": "可省略；不接受 null、空串、不存在的日历日期或晚于服务端 UTC 当前日期的日期。只有确知年月日时填写，不补造具体日期。"
+          }
+        },
+        "required": [
+          "displayName"
+        ],
+        "examples": [
+          {
+            "displayName": "爸爸"
+          }
+        ]
+      },
+      "Patient": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "familyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "\\S",
+            "description": "按 Unicode 码点计数；必须包含至少一个非空白字符。服务端不静默截断或修改值。"
+          },
+          "birthDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "服务端 UTC 时间，RFC 3339，以 Z 结尾。"
+          }
+        },
+        "required": [
+          "id",
+          "familyId",
+          "displayName",
+          "version",
+          "createdAt"
+        ],
+        "examples": [
+          {
+            "id": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+            "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+            "displayName": "小禾",
+            "birthDate": "2019-05-20",
+            "version": 1,
+            "createdAt": "2026-12-01T02:00:00Z"
+          }
+        ]
+      },
+      "PatientPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Patient"
+            },
+            "maxItems": 100
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 2048,
+            "description": "不透明游标；null 表示没有下一页。"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "examples": [
+          {
+            "items": [
+              {
+                "id": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+                "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                "displayName": "小禾",
+                "birthDate": "2019-05-20",
+                "version": 1,
+                "createdAt": "2026-12-01T02:00:00Z"
+              },
+              {
+                "id": "0d71bef4-28a8-4e26-959d-ef20b0c62192",
+                "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                "displayName": "爸爸",
+                "version": 1,
+                "createdAt": "2026-12-01T02:01:00Z"
+              }
+            ],
+            "nextCursor": null
+          }
+        ]
+      },
+      "Violation": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "field": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "仅公开请求字段路径，不包含值。"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "required",
+              "invalid",
+              "too_long",
+              "out_of_range",
+              "unknown_field"
+            ]
+          }
+        },
+        "required": [
+          "field",
+          "reason"
+        ]
+      },
+      "Error": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "BAD_REQUEST",
+              "UNAUTHENTICATED",
+              "NOT_FOUND",
+              "VALIDATION_FAILED",
+              "IDEMPOTENCY_CONFLICT",
+              "IDEMPOTENCY_IN_PROGRESS",
+              "SERVICE_UNAVAILABLE"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "description": "公开的稳定通用文案，不回显患者、家庭或底层存储信息。"
+          },
+          "requestId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "violations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Violation"
+            },
+            "maxItems": 20
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "requestId"
+        ]
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "400 请求编码/JSON 语法无效。有效认证仍须先完成；不得回显请求正文。",
+        "headers": {
+          "Cache-Control": {
+            "schema": {
+              "type": "string",
+              "const": "no-store"
+            },
+            "description": "所有响应禁止共享缓存或客户端持久缓存。"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "examples": {
+              "default": {
+                "value": {
+                  "code": "BAD_REQUEST",
+                  "message": "请求格式无效。",
+                  "requestId": "req-example-001"
+                }
+              }
+            }
+          }
+        }
+      },
+      "Unauthenticated": {
+        "description": "401 没有有效认证。可信认证适配器验证失败、过期或已撤销的会话均返回此响应；不尝试按对象标识查询业务数据。",
+        "headers": {
+          "Cache-Control": {
+            "schema": {
+              "type": "string",
+              "const": "no-store"
+            },
+            "description": "所有响应禁止共享缓存或客户端持久缓存。"
+          },
+          "WWW-Authenticate": {
+            "schema": {
+              "type": "string",
+              "const": "Bearer"
+            },
+            "description": "Bearer 认证挑战，不包含账户或供应商详情。"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "examples": {
+              "default": {
+                "value": {
+                  "code": "UNAUTHENTICATED",
+                  "message": "请重新登录。",
+                  "requestId": "req-example-001"
+                }
+              }
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "404 资源不存在或当前账号无有效访问资格。相同结构、代码与文案，不能区分其他家庭的存在性；不得包含其元数据。",
+        "headers": {
+          "Cache-Control": {
+            "schema": {
+              "type": "string",
+              "const": "no-store"
+            },
+            "description": "所有响应禁止共享缓存或客户端持久缓存。"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "examples": {
+              "default": {
+                "value": {
+                  "code": "NOT_FOUND",
+                  "message": "资源不可用。",
+                  "requestId": "req-example-001"
+                }
+              }
+            }
+          }
+        }
+      },
+      "ValidationFailed": {
+        "description": "422 已认证且目标家庭授权通过后的字段/参数错误。birthDate 必须经过真实日历与未来日期校验，不能仅依赖 Schema format 注解。无效、已失效或跨家庭游标均使用 cursor 字段的通用错误。",
+        "headers": {
+          "Cache-Control": {
+            "schema": {
+              "type": "string",
+              "const": "no-store"
+            },
+            "description": "所有响应禁止共享缓存或客户端持久缓存。"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "examples": {
+              "default": {
+                "value": {
+                  "code": "VALIDATION_FAILED",
+                  "message": "请检查提交的内容。",
+                  "requestId": "req-example-001",
+                  "violations": [
+                    {
+                      "field": "displayName",
+                      "reason": "required"
+                    }
+                  ]
+                }
+              },
+              "invalidCursor": {
+                "value": {
+                  "code": "VALIDATION_FAILED",
+                  "message": "请检查提交的内容。",
+                  "requestId": "req-example-001",
+                  "violations": [
+                    {
+                      "field": "cursor",
+                      "reason": "invalid"
+                    }
+                  ]
+                }
+              },
+              "invalidBirthDate": {
+                "value": {
+                  "code": "VALIDATION_FAILED",
+                  "message": "请检查提交的内容。",
+                  "requestId": "req-example-001",
+                  "violations": [
+                    {
+                      "field": "birthDate",
+                      "reason": "invalid"
+                    }
+                  ]
+                }
+              },
+              "missingIdempotencyKey": {
+                "value": {
+                  "code": "VALIDATION_FAILED",
+                  "message": "请检查提交的内容。",
+                  "requestId": "req-example-001",
+                  "violations": [
+                    {
+                      "field": "Idempotency-Key",
+                      "reason": "required"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "IdempotencyConflict": {
+        "description": "409 相同作用域的幂等键已绑定不同有效请求体，返回 IDEMPOTENCY_CONFLICT；相同请求仍处理中，返回 IDEMPOTENCY_IN_PROGRESS 及 Retry-After，客户端用同一键重试。不得返回第一次请求的敏感参数。",
+        "headers": {
+          "Cache-Control": {
+            "schema": {
+              "type": "string",
+              "const": "no-store"
+            },
+            "description": "所有响应禁止共享缓存或客户端持久缓存。"
+          },
+          "Retry-After": {
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "仅 IDEMPOTENCY_IN_PROGRESS 时必须返回；等待秒数。"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "examples": {
+              "default": {
+                "value": {
+                  "code": "IDEMPOTENCY_CONFLICT",
+                  "message": "该请求标识已用于其他内容。",
+                  "requestId": "req-example-001"
+                }
+              },
+              "inProgress": {
+                "value": {
+                  "code": "IDEMPOTENCY_IN_PROGRESS",
+                  "message": "请求仍在处理中，请稍后重试。",
+                  "requestId": "req-example-001"
+                }
+              }
+            }
+          }
+        }
+      },
+      "Unavailable": {
+        "description": "503 依赖或持久化服务不可用；客户端保留同一幂等键重试。不得返回部分提交的成功结果。",
+        "headers": {
+          "Cache-Control": {
+            "schema": {
+              "type": "string",
+              "const": "no-store"
+            },
+            "description": "所有响应禁止共享缓存或客户端持久缓存。"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "examples": {
+              "default": {
+                "value": {
+                  "code": "SERVICE_UNAVAILABLE",
+                  "message": "服务暂时不可用，请稍后重试。",
+                  "requestId": "req-example-001"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "x-slice": "SLC-001",
+  "x-status": "reviewed_specification",
+  "x-idempotency": {
+    "scope": [
+      "authenticatedAccountId",
+      "operationId",
+      "targetFamilyId when present"
+    ],
+    "authorizationBeforeReplay": true,
+    "samePayload": "replay committed response with original 201 and object ID",
+    "differentPayload": "409 IDEMPOTENCY_CONFLICT",
+    "concurrentSamePayload": "409 IDEMPOTENCY_IN_PROGRESS with Retry-After or replay committed response",
+    "retention": "不得在关联资源生命周期内复用已成功绑定的键；后续删除/账户关闭切片必须定义墓碑及清理规则，不能静默允许重复创建。"
+  }
+}

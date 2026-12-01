@@ -1,0 +1,45 @@
+{
+  "timestamp": "2026-12-01T05:02:57.344Z",
+  "node": "v24.22.3",
+  "platform": "linux x64",
+  "packages": {
+    "fastify": "5.12.8",
+    "pg": "8.23.1",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
+    "embedded-postgres": "19.0.0-beta.20",
+    "typescript": "5.9.3"
+  },
+  "steps": [
+    {
+      "name": "start",
+      "ok": true,
+      "port": 54469
+    },
+    {
+      "name": "connect_over_tcp",
+      "ok": true,
+      "version": "PostgreSQL 19.0 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit"
+    },
+    {
+      "name": "transaction_rollback",
+      "ok": true,
+      "rows_after_rollback": 0
+    },
+    {
+      "name": "write_read",
+      "ok": true,
+      "rows": 2
+    },
+    {
+      "name": "stop",
+      "ok": true
+    },
+    {
+      "name": "tsc_available",
+      "ok": true,
+      "version": "Version 5.9.3"
+    }
+  ],
+  "ok": true
+}

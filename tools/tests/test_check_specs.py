@@ -1,0 +1,184 @@
+import importlib.util
+import json
+from pathlib import Path
+import shutil
+import tempfile
+import unittest
+
+SOURCE = Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location('checker', SOURCE / 'tools/check_specs.py')
+checker = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(checker)
+
+
+class SpecificationChecks(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        shutil.copytree(SOURCE / 'specs', self.root / 'specs')
+        shutil.copy2(SOURCE / 'AGENTS.md', self.root / 'AGENTS.md')
+        shutil.copytree(SOURCE / 'tools', self.root / 'tools', ignore=shutil.ignore_patterns('__pycache__'))
+        shutil.copytree(SOURCE / 'reviews', self.root / 'reviews')
+
+    def change(self, name, update):
+        p = self.root / name
+        value = json.loads(p.read_text())
+        update(value)
+        p.write_text(json.dumps(value, ensure_ascii=False))
+
+    def reject(self, fragment):
+        errors = checker.validate(self.root)
+        self.assertTrue(any(fragment in e for e in errors), errors)
+
+    def test_baseline(self):
+        self.assertEqual(checker.validate(self.root), [])
+
+    def test_task_status_evidence_note_change_keeps_digest_and_review(self):
+        before, before_defs = checker.spec_digest(self.root), checker.task_definitions_digest(self.root)
+        self.change('specs/tasks.json', lambda d: d['tasks'][0].update(status='planned', note='changed', evidence=[{'id':'EV-X','layer':'contract','cases':[]}] ))
+        self.assertEqual(checker.spec_digest(self.root), before)
+        self.assertEqual(checker.task_definitions_digest(self.root), before_defs)
+        self.assertEqual(checker.validate(self.root), [])
+
+    def test_task_definition_weakening_invalidates_review(self):
+        # IR3-01：排除运行态后，任务定义弱化不得静默通过（就绪审查须过期）。
+        baseline_errors = checker.validate(self.root)
+        for field, value in [('cases', ['AC-001']), ('required_evidence', ['independent_review']),
+                             ('allowed_paths', ['services/']), ('depends_on', ['TASK-002']), ('blocking_decisions', ['DEC-003'])]:
+            with self.subTest(field=field):
+                before = json.loads((self.root / 'specs/tasks.json').read_text())
+                self.change('specs/tasks.json', lambda d: d['tasks'][0].update({field: value}))
+                self.reject('任务定义已变化')
+                (self.root / 'specs/tasks.json').write_text(json.dumps(before, ensure_ascii=False))
+        self.assertEqual(checker.validate(self.root), baseline_errors)
+
+    def test_operational_state_cannot_hide_semantic_spec(self):
+        self.change('specs/snapshot-inputs.json', lambda d: d.update(operational_state=['specs/acceptance.json']))
+        self.reject('运行态清单')
+
+    def test_operational_state_is_required(self):
+        self.change('specs/snapshot-inputs.json', lambda d: d.pop('operational_state'))
+        self.reject('运行态清单')
+
+    def test_acceptance_change_invalidates_review(self):
+        self.change('specs/acceptance.json', lambda d: d['cases'][0].update(title='changed'))
+        self.reject('ready审查缺失或过期')
+
+    def test_dangling_requirement(self):
+        self.change('specs/acceptance.json', lambda d: d['cases'][0]['requirements'].append('RQ-999'))
+        self.reject('未知引用 RQ-999')
+
+    def test_duplicate_id(self):
+        self.change('specs/requirements.json', lambda d: d['requirements'].append(d['requirements'][0]))
+        self.reject('重复 ID')
+
+    def test_missing_coverage(self):
+        def edit(d):
+            for c in d['cases']:
+                c['requirements'] = [r for r in c['requirements'] if r != 'RQ-014']
+        self.change('specs/acceptance.json', edit)
+        self.reject('RQ-014 缺验收映射')
+
+    def test_broken_openapi_reference(self):
+        self.change('specs/contracts/openapi.json', lambda d: d['components']['schemas']['Patient'].update({'$ref':'#/missing'}))
+        self.reject('断开的契约引用')
+
+    def test_anonymous_operation(self):
+        self.change('specs/contracts/openapi.json', lambda d: d['paths']['/families']['post'].update({'security':[]}))
+        self.reject('意外允许匿名')
+
+    def test_invalid_example(self):
+        self.change('specs/contracts/openapi.json', lambda d: d['components']['schemas']['PatientCreate']['examples'].append({'displayName':'小禾','birthDate':'2026-02-30'}))
+        self.reject('示例format不符')
+
+    def test_task_cannot_start_with_open_decision(self):
+        # 自包含：不依赖真实工作区中哪个决策恰好是 open。
+        self.change('specs/tasks.json', lambda d: d['tasks'][0].update({'status': 'in_progress', 'blocking_decisions': ['DEC-001']}))
+        self.change('specs/decisions.json', lambda d: d['decisions'][0].update({'status': 'open'}))
+        self.reject('依赖未决决策')
+
+    def test_done_without_evidence(self):
+        self.change('specs/tasks.json', lambda d: d['tasks'][0].update({'status':'done'}))
+        self.reject('缺必要证据层')
+
+    def test_cannot_delete_done_gates(self):
+        self.change('specs/tasks.json', lambda d: d['tasks'][0].update({'required_evidence':[], 'cases':[]}))
+        self.reject('缺运行及独立审查门槛')
+
+    def test_ready_without_review(self):
+        self.change('specs/slices.json', lambda d: d['slices'][0].update({'status':'ready','review':None}))
+        self.reject('ready缺独立语义审查')
+
+    def test_verified_case_without_runtime_evidence(self):
+        self.change('specs/acceptance.json', lambda d: d['cases'][0].update({'status':'verified'}))
+        self.reject('无真实验证证据')
+
+    def test_stale_evidence_rejected(self):
+        evidence = self.root / 'evidence'
+        evidence.mkdir()
+        (evidence / 'run.log').write_text('Example output for checker fault injection, not a product run.')
+        (evidence / 'old.json').write_text(json.dumps({'id':'EV-001','layer':'integration','task':'TASK-001',
+            'spec_digest':'old','code_digest':'old','cases':['AC-001'],'command':'example',
+            'exit_code':0,'output_path':'evidence/run.log','timestamp':'2026-12-01T00:00:00Z','environment':'fault-injection'}))
+        self.change('specs/tasks.json', lambda d: d['tasks'][0].update({'status':'done','evidence':['evidence/old.json']}))
+        self.reject('证据规约快照过期')
+
+    def test_hash_changes_when_contract_changes(self):
+        before = checker.spec_digest(self.root)
+        self.change('specs/contracts/openapi.json', lambda d: d['info'].update({'version':'0.2.0'}))
+        self.assertNotEqual(before, checker.spec_digest(self.root))
+
+    def ready_review(self, findings=None, slice_id='SLC-001'):
+        self.change('specs/slices.json', lambda d: d['slices'][0].update({'status':'ready','review':'reviews/test.json'}))
+        (self.root / 'reviews').mkdir(exist_ok=True)
+        sl = json.loads((self.root / 'specs/slices.json').read_text())['slices'][0]
+        (self.root / 'reviews/test.json').write_text(json.dumps({'slice':slice_id,'verdict':'ready',
+            'reviewer':'test reviewer','spec_digest':checker.spec_digest(self.root),
+            'task_definitions_digest':checker.task_definitions_digest(self.root),'findings':findings or [],
+            'scope':{'operations':sl['operations'],'invariants':sl['invariants']}}))
+
+    def test_open_blocker_with_correct_hash(self):
+        self.ready_review([{'id':'F1','blocking':True,'status':'open'}])
+        self.reject('仍有未解决的阻断审查项')
+
+    def test_borrowed_review(self):
+        self.ready_review(slice_id='SLC-002')
+        self.reject('借用其他切片审查')
+
+    def test_task_dependency_blocks_start(self):
+        self.change('specs/tasks.json', lambda d: d['tasks'][1].update({'status':'in_progress'}))
+        self.reject('前置任务未完成')
+
+    def test_dependency_cycle(self):
+        self.change('specs/tasks.json', lambda d: d['tasks'][0].update({'depends_on':['TASK-002']}))
+        self.reject('任务依赖成环')
+
+    def test_root_lock_and_script_change_code_hash(self):
+        (self.root / 'services').mkdir()
+        (self.root / 'services/main.txt').write_text('test fixture')
+        lock = self.root / 'package-lock.json'
+        lock.write_text('version A')
+        a = checker.code_digest(self.root)
+        lock.write_text('version B')
+        b = checker.code_digest(self.root)
+        self.assertNotEqual(a, b)
+        (self.root / 'scripts').mkdir()
+        (self.root / 'scripts/check.sh').write_text('exit 1')
+        self.assertNotEqual(b, checker.code_digest(self.root))
+
+    def test_check_tool_change_spec_hash(self):
+        (self.root / 'tools').mkdir(exist_ok=True)
+        tool = self.root / 'tools/check.py'
+        tool.write_text('version A')
+        before = checker.spec_digest(self.root)
+        tool.write_text('version B')
+        self.assertNotEqual(before, checker.spec_digest(self.root))
+
+    def test_snapshot_cannot_drop_source_inputs(self):
+        self.change('specs/snapshot-inputs.json', lambda d: d['implementation'].update({'include':['*']}))
+        self.reject('快照遗漏构建或执行依赖')
+
+
+if __name__ == '__main__':
+    unittest.main()

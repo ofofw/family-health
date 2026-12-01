@@ -1,0 +1,81 @@
+{
+  "id": "EV-TASK-001-REVIEW-2",
+  "layer": "independent_review",
+  "task": "TASK-001",
+  "spec_digest": "82fffdbbb802567e5341940aae7e74301b7589ca37516d60c7626c12c92a44d9",
+  "code_digest": "0b020d2d618fb29cb45bf778787480ecd2fb64c84ed034ce1df220a755791281",
+  "cases": [
+    "AC-001",
+    "AC-002",
+    "AC-003",
+    "AC-004",
+    "AC-005",
+    "AC-006",
+    "AC-007",
+    "AC-008",
+    "AC-009",
+    "AC-010",
+    "AC-011",
+    "AC-012",
+    "AC-013",
+    "AC-014"
+  ],
+  "command": "cd services/api && npm test（2 轮，完整输出见 log）；python3 tools/check_specs.py；check_specs spec_digest/code_digest 复算并与 evidence/task-001-contract.json、evidence/task-001-integration.json 逐字比对、log 与 JSON 声明核对；只读探针：scripts/verify-toolchain.mjs 位置的 embedded-postgres 模块解析（MODULE_NOT_FOUND）、dist/cursor.js 过期游标构造签名有效性（decodeCursor 非 null）、Number(undefined)>=1 断言敏感性；第一轮审查后改动文件 mtime 清单与 TASK-001 allowed_paths 核对；逐条源码走读 IR1-01/02/03/05/06 修复并做会变红分析；见 evidence/task-001-review-2.log",
+  "exit_code": 0,
+  "output_path": "evidence/task-001-review-2.log",
+  "timestamp": "2026-12-01T14:01:38+08:00",
+  "environment": "Linux x86_64 (6.8.0-31-generic); Node v24.22.3 (/opt/node-v24.22.3-linux-x64); PostgreSQL 19.0 (embedded-postgres 19.0.0-beta.20, 仅测试夹具); 依赖由 tests/integration/package-lock.json 锁定（services/api 依赖已按 IR1-06 修复收窄并重新 npm ci）; Python 3.12.3 (check_specs.py 门禁); 无真实登录供应商、无真机；无 git 历史，范围核对基于文件 mtime 清单与规约 SHA",
+  "reviewer": "claude-sonnet-5-5 via T3 delegate，独立于实现代理",
+  "verdict": "ready",
+  "previous_review": "evidence/task-001-review.json",
+  "findings": [
+    {
+      "id": "IR1-01",
+      "status": "resolved",
+      "resolution": "已核实修复。slc001.test.mjs:378-417 新增两个确定性 409 用例：情形 1 用独立 pg Client 在事务内持有同 (account, operation, family, key)（idempotency_keys 主键，migrations.ts:58）未提交插入，请求等锁至 lock_timeout(3s, repository.ts:131) 后返回 409 IDEMPOTENCY_IN_PROGRESS，断言 Retry-After≥1（头缺失时 Number(undefined)>=1 为 false 必红）、等待≥2500ms（lock_timeout 为服务端 3s 强制，非调度依赖，无 CI 抖动风险）、body 键恰为 code/message/requestId（对象字段泄露必红）、不泄露占键者指纹 'holder'，释放后同键 fresh 201；情形 2 直接插入已提交 status=in_progress 残留 → 409（repository.ts:149 对非 completed 行抛 IN_PROGRESS，与指纹无关），删除占键后同键 fresh 201，末尾断言该家庭患者数=2（若 409 路径误建对象必红）。两轮实跑与 evidence/task-001-integration.log 的 PG 日志均含 'canceling statement due to lock timeout'，证明分支真实执行；AC-011 耗时 3397ms/3657ms/3444ms（三轮均 >3s）。残留说明：原 10 路并发段的 inProgress 断言仍为数据相关（该段可能无 409），现由确定性段兜底，符合 AC-011『409 或 201』的契约。"
+    },
+    {
+      "id": "IR1-02",
+      "status": "resolved",
+      "resolution": "已核实修复。slc001.test.mjs:273-282 用 harness 的 CURSOR_SECRET 与 services/api/dist/cursor.js 的 encodeCursor 重签 exp=now-1000 的游标 → 422 且 violations 恰为 [{field:'cursor',reason:'invalid'}]、无 items 键；同一载荷 exp=now+60s → 200 作对照。审查者独立探针证实该过期游标构造签名有效（decodeCursor 返回原载荷，篡改签名仍被拒），故 422 只能来自 routes.ts:126 的 c.exp >= Date.now() 检查——若删去该检查，cursorOk 成立、查询返回 200，ok(exp,422) 必红；对照 200 同时排除『载荷构造错误导致假红/假绿』。"
+    },
+    {
+      "id": "IR1-03",
+      "status": "resolved",
+      "resolution": "已核实修复（源码级）。contract.ts:94-106 validateParam 签名改为 (id, location, field, raw)，缓存键 param:${id}:${location}:${field}（contract.ts:98），契约未定义的参数抛错（contract.ts:96）；全部调用点同步更新（routes.ts:43、routes.ts:119；contract.test.mjs:104-116），并新增 assert.throws(/契约未定义参数/)（contract.test.mjs:116）。已知残留：若缓存键退回按字段名，现有断言无一变红——当前契约无同名参数不同 schema 的组合（Idempotency-Key 两操作引用同一 $ref），黑盒红例不可构造，记为新发现 IR2-02 跟踪。"
+    },
+    {
+      "id": "IR1-04",
+      "status": "open",
+      "resolution": "实现未改（app.ts:46 仍写 X-Request-Id，specs/ 无该响应头声明，探针 grep 复核），按声明延后至下次契约修订。审查判断：延后处置可接受为非阻断——(1) AGENTS.md 执行约束 4/6 要求契约修订走 templates/change.md 流程，实现阶段直接改 specs 反而是违规；(2) 该头为基础设施关联 ID，与契约不冲突且运维有益，Error.requestId 已入契约，harness.mjs:130 已对每个错误响应强制 requestId===X-Request-Id；(3) 条件是不得静默遗失：本记录保持 status=open 作为仓库内持久追踪，下次契约变更时按 templates/change.md 补声明 X-Request-Id 响应头（或明确记录为不占契约的基础设施头）。"
+    },
+    {
+      "id": "IR1-05",
+      "status": "resolved",
+      "resolution": "已核实修复。AC-004（slc001.test.mjs:93-107）：从首屏起以 nextCursor 循环翻页至 null，断言每页 1~2 条且 items.familyId 均为路径家庭、合并后恰 5 个 id、集合互异且与种子 patientIds 排序后 deepEqual、pages<5 终止护栏（游标链不终止必红；漏页/重页由长度与集合相等断言必红）。AC-007（slc001.test.mjs:187-198）：两处患者重放（同序与键序重排 raw）后各断言 counts(h) 与重放前 deepEqual；counts 覆盖 families/patients/memberships/idem 四表，重放路径新增任何行（含幂等键行）必红。"
+    },
+    {
+      "id": "IR1-06",
+      "status": "resolved",
+      "resolution": "已核实修复本体：services/api/package.json devDependencies 不再声明 embedded-postgres，package-lock.json 中零引用（grep 复核），node_modules 已按新锁文件重装（services/api/node_modules 无 embedded-postgres/@embedded-postgres 目录）；tests/integration/package.json 保留唯一定义并自带 lock；npm test 两轮 18/18 通过。但修复遗留 scripts/verify-toolchain.mjs 失效（其 require 与清单读取均指向 services/api/node_modules），记为新发现 IR2-01 跟踪。"
+    },
+    {
+      "id": "IR2-01",
+      "severity": "low",
+      "blocking": false,
+      "status": "open",
+      "title": "IR1-06 修复遗留 scripts/verify-toolchain.mjs 不可运行，DEC-010 工具链证据（toolchain-001.json）失去再生路径",
+      "detail": "services/api/scripts/verify-toolchain.mjs 第 7 行 createRequire(import.meta.url)('embedded-postgres') 在依赖移除并 npm ci 后解析失败（审查者只读探针实测 MODULE_NOT_FOUND），第 14 行读取 ../node_modules/embedded-postgres/package.json 亦 ENOENT；services/api/node_modules 已无该包，项目根无 node_modules，tests/integration/node_modules 不在其祖先解析链上。该脚本是 evidence/toolchain-001.json（DEC-010『embedded-postgres 可启动并连接』的真实运行输出，evidence/README.md 记载）的唯一生产者；它不在 npm test 内，故 18/18 不受影响，但按现有代码该工具链证据无法再生成，历史证据不可复验。脚本位于 services/api/（TASK-001 allowed_paths 内），可在本任务内修复。",
+      "recommendation": "修正 verify-toolchain.mjs：将 require 基准指向 tests/integration/node_modules（embedded-postgres 现居于此），或删去 embedded-postgres 步骤/清单项并把 PG 启动验证职责指向集成测试夹具；如认为 DEC-010 语义受影响，按 templates/change.md 附注证据生产路径变化；修正后重跑脚本刷新 toolchain 证据。"
+    },
+    {
+      "id": "IR2-02",
+      "severity": "low",
+      "blocking": false,
+      "status": "open",
+      "title": "IR1-03 的缓存键修复无回归锁定断言（当前契约无同名字段对，黑盒红例不可构造）",
+      "detail": "contract.test.mjs:116 新增断言只覆盖『契约未定义参数抛错』分支；若缓存键退回 param:${field}（按字段名静默复用，即 IR1-03 描述的原始风险），现有全部断言无一变红：createFamily 与 createPatient 的 Idempotency-Key 引用同一 $ref schema（复用无害），pageSize/cursor 字段名互异（无碰撞）。IR1-03 的修复正确但属白盒实现细节，无测试护栏；这是当前契约形态下黑盒测试的固有限制，不判修复不完整。",
+      "recommendation": "后续契约若出现同名参数且 schema 不同，补一条『跨操作参数校验器互不串用』断言；或与 IR2-01 同批以白盒方式锁定缓存键格式。"
+    }
+  ]
+}

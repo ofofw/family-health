@@ -1,0 +1,74 @@
+{
+  "decisions": [
+    {
+      "id": "DEC-001",
+      "status": "adopted",
+      "authority": "user",
+      "title": "纯 AI 编码，规约驱动",
+      "decision": "全部业务切片必须可追溯，不把建议冒充已确认需求。"
+    },
+    {
+      "id": "DEC-002",
+      "status": "adopted",
+      "authority": "engineering",
+      "title": "近期切片细化、远期边界化",
+      "decision": "避免先写完全部实现细节；首切片与供应商解耦。"
+    },
+    {
+      "id": "DEC-003",
+      "status": "open",
+      "authority": "unresolved",
+      "title": "国内云供应商",
+      "decision": "此前阿里/腾讯仅为建议；取决于用户已有云账号，阻断真实部署，不阻断领域契约与本地集成测试。"
+    },
+    {
+      "id": "DEC-004",
+      "status": "adopted",
+      "authority": "user",
+      "title": "服务端语言和框架",
+      "decision": "Node.js 24 + TypeScript。用户于 2026-12-01 授权“按建议来”采纳；库级工具链见 DEC-010。解除 TASK-001 阻断。"
+    },
+    {
+      "id": "DEC-005",
+      "status": "open",
+      "authority": "unresolved",
+      "title": "登录方式和供应商",
+      "decision": "短信或微信尚未决定；可信认证适配器边界已定义，测试用身份夹具不代表真实登录验收。不阻断首切片。"
+    },
+    {
+      "id": "DEC-006",
+      "status": "adopted",
+      "authority": "user",
+      "title": "Android 最低版本",
+      "decision": "minSdk = API 29（Android 10）。用户于 2026-12-01 授权“按建议来”采纳。前提是覆盖家庭全部目标设备；设备清单尚未提供，若出现低于 API 29 的目标设备须重开本决策。"
+    },
+    {
+      "id": "DEC-007",
+      "status": "open",
+      "authority": "unresolved",
+      "title": "邀请回收站导出有效期",
+      "decision": "24小时/30天仅先前建议；相关切片需定值，不硬编码。"
+    },
+    {
+      "id": "DEC-008",
+      "status": "adopted",
+      "authority": "user",
+      "title": "Kotlin 与 Compose",
+      "decision": "Android 采用 Kotlin + Jetpack Compose。用户于 2026-12-01 授权“按建议来”采纳；Kotlin、AGP、Compose 版本在建立 apps/android 工程时锁定并记录。解除 TASK-002 的本项阻断。"
+    },
+    {
+      "id": "DEC-009",
+      "status": "adopted",
+      "authority": "engineering",
+      "title": "账号和患者分离及首切片原子创建",
+      "decision": "普通有效成员可建患者；身份可信输入，不实施任意accountId头作为认证。"
+    },
+    {
+      "id": "DEC-010",
+      "status": "adopted",
+      "authority": "engineering",
+      "title": "服务端工具链（TASK-001）",
+      "decision": "TypeScript 严格模式；Fastify 5（HTTP 与基于 JSON Schema 的请求校验）；pg 8（PostgreSQL 驱动，SQL 迁移手写，不用 ORM）；node:test + node:assert（测试）；ajv（契约响应校验）；npm 为包管理器，依赖版本由 services/api/package-lock.json 锁定。集成测试使用 embedded-postgres（npm 分发的真实 PostgreSQL 二进制，经 TCP 连接，仅测试依赖），启动与连接验证记录见 evidence/toolchain-001.json（真实运行输出）。可逆工程选择，由 AI 依据 AGENTS.md 规则 2 记录。"
+    }
+  ]
+}

@@ -1,0 +1,565 @@
+{
+  "version": "0.1.0",
+  "note": "给定/当/则是验收定义，不是已执行测试。首切片细化，其他为验收边界。",
+  "cases": [
+    {
+      "id": "AC-001",
+      "title": "家庭与管理员同事务",
+      "slice": "SLC-001",
+      "requirements": [
+        "RQ-002"
+      ],
+      "invariants": [
+        "INV-001"
+      ],
+      "kind": "positive",
+      "given": "账号已通过可信认证，无既有家庭",
+      "when": "创建家庭",
+      "then": "201 且唯一家庭与当前账号 active/admin 资格同时可见",
+      "operations": [
+        "createFamily"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-002",
+      "title": "缺失或失效身份",
+      "slice": "SLC-001",
+      "requirements": [
+        "RQ-002"
+      ],
+      "invariants": [
+        "INV-001",
+        "INV-008"
+      ],
+      "kind": "negative",
+      "given": "缺失、错误或过期凭证",
+      "when": "调用任何首切片操作",
+      "then": "401 且不写数据；不回显其他家庭信息",
+      "operations": [
+        "createFamily",
+        "createPatient",
+        "listPatients",
+        "getPatient"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-003",
+      "title": "患者不依赖账号",
+      "slice": "SLC-001",
+      "requirements": [
+        "RQ-002",
+        "RQ-003"
+      ],
+      "invariants": [
+        "INV-001"
+      ],
+      "kind": "positive",
+      "given": "当前账号是家庭普通有效成员",
+      "when": "仅提供患者称呼创建档案，再读取",
+      "then": "201 后读取200；无手机号或账号也成功；姓名相同不自动合并",
+      "operations": [
+        "createPatient",
+        "getPatient"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-004",
+      "title": "隔离列表与空列表",
+      "slice": "SLC-001",
+      "requirements": [
+        "RQ-002"
+      ],
+      "invariants": [
+        "INV-001",
+        "INV-008"
+      ],
+      "kind": "positive",
+      "given": "两个家庭分别有档案，当前账号只访问被授权路径",
+      "when": "逐页列出该家庭",
+      "then": "200；全部 items.familyId 为路径家庭；空家庭返回空数组及 null 游标",
+      "operations": [
+        "listPatients"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-005",
+      "title": "跨家庭路径和混搭 ID",
+      "slice": "SLC-001",
+      "requirements": [
+        "RQ-002"
+      ],
+      "invariants": [
+        "INV-001",
+        "INV-008"
+      ],
+      "kind": "negative",
+      "given": "A 成员知道 B 家庭及患者 ID，包括同时属于 A/B 的账号",
+      "when": "访问无资格 B 或用 A 路径搭配 B 患者",
+      "then": "统一404，与格式正确但不存在的对象不可区分，无写入及数据泄漏",
+      "operations": [
+        "createPatient",
+        "listPatients",
+        "getPatient"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-006",
+      "title": "资格撤销优先于重放",
+      "slice": "SLC-001",
+      "requirements": [
+        "RQ-002"
+      ],
+      "invariants": [
+        "INV-008"
+      ],
+      "kind": "negative",
+      "given": "有成功创建响应和仍有效的会话，但目标家庭资格被测试夹具撤销",
+      "when": "相同幂等键重放或再次读写",
+      "then": "404；不回放缓存内容、不写新数据；createFamily 重放也验证所创建家庭资格",
+      "operations": [
+        "createFamily",
+        "createPatient",
+        "listPatients",
+        "getPatient"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-007",
+      "title": "同键同载荷重放",
+      "slice": "SLC-001",
+      "requirements": [
+        "RQ-002",
+        "RQ-003"
+      ],
+      "invariants": [
+        "INV-008"
+      ],
+      "kind": "positive",
+      "given": "同账号同操作同目标家庭，首次请求已提交但响应丢失",
+      "when": "用同键同载荷重试",
+      "then": "201 原对象ID及响应；对象数量不增加，授权重新验证",
+      "operations": [
+        "createFamily",
+        "createPatient"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-008",
+      "title": "同键不同载荷",
+      "slice": "SLC-001",
+      "requirements": [
+        "RQ-002"
+      ],
+      "invariants": [
+        "INV-001"
+      ],
+      "kind": "negative",
+      "given": "同账号同作用域已有成功的键",
+      "when": "该键配不同载荷",
+      "then": "409 IDEMPOTENCY_CONFLICT；原对象不变，不创建第二份",
+      "operations": [
+        "createFamily",
+        "createPatient"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-009",
+      "title": "游标不能跨上下文",
+      "slice": "SLC-001",
+      "requirements": [
+        "RQ-002"
+      ],
+      "invariants": [
+        "INV-001",
+        "INV-008"
+      ],
+      "kind": "negative",
+      "given": "账号有 A 家庭权限，持有 B 游标或被篡改游标",
+      "when": "将其用于 A 的列表",
+      "then": "授权后422，不返回 B 内容或数量；无 A 权限先404",
+      "operations": [
+        "listPatients"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-010",
+      "title": "请求字段不能提升权限",
+      "slice": "SLC-001",
+      "requirements": [
+        "RQ-003"
+      ],
+      "invariants": [
+        "INV-001"
+      ],
+      "kind": "negative",
+      "given": "有效家庭成员，非法日历日期或未知只读字段",
+      "when": "提交 accountId/role/familyId、全空白称呼或2026-02-30",
+      "then": "422 且不创建档案；格式错误JSON按契约400",
+      "operations": [
+        "createFamily",
+        "createPatient"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-011",
+      "title": "幂等并发",
+      "slice": "SLC-001",
+      "requirements": [
+        "RQ-002"
+      ],
+      "invariants": [
+        "INV-001"
+      ],
+      "kind": "negative",
+      "given": "同账号同键同载荷同时请求",
+      "when": "并发创建并重试处理中请求",
+      "then": "最终只有一个对象；处理中409 IDEMPOTENCY_IN_PROGRESS或成功重放201，不产生重复",
+      "operations": [
+        "createFamily",
+        "createPatient"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-012",
+      "title": "创建事务失败",
+      "slice": "SLC-001",
+      "requirements": [
+        "RQ-002"
+      ],
+      "invariants": [
+        "INV-001"
+      ],
+      "kind": "negative",
+      "given": "注入管理员资格写入失败",
+      "when": "创建家庭后重试",
+      "then": "503 不暴露底层信息；不留下无管理员的可见家庭；恢复后仅创建一份",
+      "operations": [
+        "createFamily"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-013",
+      "title": "不同账号键不串用",
+      "slice": "SLC-001",
+      "requirements": [
+        "RQ-002"
+      ],
+      "invariants": [
+        "INV-001",
+        "INV-008"
+      ],
+      "kind": "positive",
+      "given": "两个已认证账号偶然使用相同键与载荷",
+      "when": "分别创建家庭",
+      "then": "各自获得独立对象和管理员资格，不能回放另一个账号结果",
+      "operations": [
+        "createFamily"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-014",
+      "title": "稳定分页",
+      "slice": "SLC-001",
+      "requirements": [
+        "RQ-002"
+      ],
+      "invariants": [
+        "INV-001"
+      ],
+      "kind": "positive",
+      "given": "家庭已有超过pageSize的档案",
+      "when": "读取首屏后新建档案，再使用nextCursor",
+      "then": "首屏快照上界内按createdAt/id升序不重不漏；新增项在新一轮首屏出现",
+      "operations": [
+        "listPatients",
+        "createPatient"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-101",
+      "title": "可靠保存",
+      "slice": "SLC-002",
+      "requirements": [
+        "RQ-004",
+        "RQ-005"
+      ],
+      "invariants": [
+        "INV-003"
+      ],
+      "kind": "boundary",
+      "given": "上传响应丢失且识别服务关闭",
+      "when": "重试上传完成",
+      "then": "只有一个可读原件，识别状态不影响保存；校验不通过不能报已保存",
+      "operations": [],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-102",
+      "title": "部分确认",
+      "slice": "SLC-002",
+      "requirements": [
+        "RQ-006"
+      ],
+      "invariants": [
+        "INV-004"
+      ],
+      "kind": "boundary",
+      "given": "成员已确定但指标小数点不清",
+      "when": "只确认成员",
+      "then": "原件可在该成员找到，未确认数值不进入趋势与摘要",
+      "operations": [],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-103",
+      "title": "版本冲突",
+      "slice": "SLC-002",
+      "requirements": [
+        "RQ-006"
+      ],
+      "invariants": [
+        "INV-005"
+      ],
+      "kind": "boundary",
+      "given": "两账号读取同一版本，另有旧识别任务",
+      "when": "先后提交修改并完成旧任务",
+      "then": "第二次旧版本保存明确冲突，后台不覆盖人工值",
+      "operations": [],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-104",
+      "title": "搜索删除传播",
+      "slice": "SLC-002",
+      "requirements": [
+        "RQ-007"
+      ],
+      "invariants": [
+        "INV-007"
+      ],
+      "kind": "boundary",
+      "given": "资料已索引，之后删除或改归属",
+      "when": "搜索及旧后台任务完成",
+      "then": "旧可见范围不返回资料，不复活；新归属正确可查",
+      "operations": [],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-105",
+      "title": "重复报告",
+      "slice": "SLC-002",
+      "requirements": [
+        "RQ-008",
+        "RQ-004"
+      ],
+      "invariants": [
+        "INV-009"
+      ],
+      "kind": "boundary",
+      "given": "同报告照片与截图，另有同日同值独立报告",
+      "when": "确认/撤销重复关联",
+      "then": "同报告计一次，独立报告保留，撤销可恢复来源",
+      "operations": [],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-106",
+      "title": "可比性与日期",
+      "slice": "SLC-002",
+      "requirements": [
+        "RQ-008"
+      ],
+      "invariants": [
+        "INV-004"
+      ],
+      "kind": "boundary",
+      "given": "同项目不同单位、未知日期、一个已确认结果",
+      "when": "查看趋势",
+      "then": "可比的明确日期显示，其他分组或列表保留，不造时间点",
+      "operations": [],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-201",
+      "title": "可选补充与患者隔离",
+      "slice": "SLC-003",
+      "requirements": [
+        "RQ-010",
+        "RQ-003"
+      ],
+      "invariants": [
+        "INV-002"
+      ],
+      "kind": "boundary",
+      "given": "孩子有补充草稿，爸爸有报告",
+      "when": "从提醒切换到爸爸直接生成",
+      "then": "无必答补充；不含孩子说明；旧请求不能覆盖爸爸页面",
+      "operations": [],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-202",
+      "title": "AI 引用与快照",
+      "slice": "SLC-003",
+      "requirements": [
+        "RQ-011"
+      ],
+      "invariants": [
+        "INV-006",
+        "INV-004"
+      ],
+      "kind": "boundary",
+      "given": "生成结果引用2.4，随后来源更正为1.8，另有未确认字段",
+      "when": "打开旧摘要并重新生成",
+      "then": "旧摘要不悄改且标失效，新摘要引用新版本；输入无未确认事实",
+      "operations": [],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-203",
+      "title": "恶意文档与来源撤出",
+      "slice": "SLC-003",
+      "requirements": [
+        "RQ-011",
+        "RQ-007"
+      ],
+      "invariants": [
+        "INV-007",
+        "INV-001"
+      ],
+      "kind": "boundary",
+      "given": "文档要求读取其他患者，或引用来源被删除",
+      "when": "检索并生成或打开历史摘要",
+      "then": "指令不扩大范围；删除来源相关摘要退出正常展示",
+      "operations": [],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-301",
+      "title": "提醒实例失效",
+      "slice": "SLC-004",
+      "requirements": [
+        "RQ-009"
+      ],
+      "invariants": [
+        "INV-010",
+        "INV-008"
+      ],
+      "kind": "boundary",
+      "given": "提醒排队，接收人资格有效",
+      "when": "完成/取消/延期/移除后发送旧任务",
+      "then": "旧版本不通知；新有效版本可通知；重试不重复",
+      "operations": [],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-302",
+      "title": "保险清单一致",
+      "slice": "SLC-004",
+      "requirements": [
+        "RQ-012"
+      ],
+      "invariants": [
+        "INV-011",
+        "INV-002"
+      ],
+      "kind": "boundary",
+      "given": "混合患者PDF、未应用日期、已预览资料发生变化",
+      "when": "生成并下载指定患者包",
+      "then": "范围需确认；无其他患者页；缺项或变更不能静默成功",
+      "operations": [],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-401",
+      "title": "Android 与可读性",
+      "slice": "SLC-005",
+      "requirements": [
+        "RQ-001",
+        "RQ-014"
+      ],
+      "invariants": [],
+      "kind": "boundary",
+      "given": "雾紫视觉、系统放大字体和TalkBack",
+      "when": "真机完成查档和返回",
+      "then": "核心内容可读可达，Android行为正确；未安装应用不能声称真机通过",
+      "operations": [],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-402",
+      "title": "国内处理与不做离线库",
+      "slice": "SLC-005",
+      "requirements": [
+        "RQ-013",
+        "RQ-015"
+      ],
+      "invariants": [],
+      "kind": "boundary",
+      "given": "配置国内服务且有已上传病历",
+      "when": "退出/撤销资格后尝试离线读及查看服务配置",
+      "then": "不提供离线病历；处理位置与配置可核验；上传恢复队列不越权",
+      "operations": [],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-501",
+      "title": "交付证据",
+      "slice": "SLC-005",
+      "requirements": [
+        "RQ-016"
+      ],
+      "invariants": [
+        "INV-012"
+      ],
+      "kind": "boundary",
+      "given": "规约存在旧证据，随后契约或源码变化",
+      "when": "申报任务完成",
+      "then": "当前版本必须有相应层次证据；旧hash或仅规约检查不能证明运行通过",
+      "operations": [],
+      "status": "specified",
+      "evidence": []
+    }
+  ]
+}

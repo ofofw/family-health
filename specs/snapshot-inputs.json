@@ -1,0 +1,47 @@
+{
+  "specification": [
+    "AGENTS.md",
+    "specs/**",
+    "tools/**/*.py"
+  ],
+  "implementation": {
+    "required_source_roots": [
+      "apps",
+      "services",
+      "tests"
+    ],
+    "include": [
+      "apps/**",
+      "services/**",
+      "tests/**",
+      "scripts/**",
+      "ci/**",
+      ".github/**",
+      "*"
+    ],
+    "exclude_components": [
+      ".git",
+      ".venv",
+      "node_modules",
+      "__pycache__",
+      ".gradle",
+      "build",
+      "dist",
+      "target"
+    ],
+    "exclude_names": [
+      ".gitignore"
+    ],
+    "exclude_suffixes": [
+      ".md",
+      ".pyc"
+    ],
+    "exclude_prefixes": [
+      ".env"
+    ]
+  },
+  "note": "实现证据覆盖源码、测试、迁移、根构建清单/锁文件及脚本；日志只放evidence，不作为代码输入。任何新增构建依赖必须同步此表。 operational_state 列出只保存任务状态、证据引用与备注的运行态文件，不进入规约摘要，使任务状态流转不作废就绪审查；任务定义由门禁按当前 tasks.json 结构化实时校验。只允许且必须是 specs/tasks.json。",
+  "operational_state": [
+    "specs/tasks.json"
+  ]
+}

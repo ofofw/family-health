@@ -1,0 +1,184 @@
+// 测试夹具：真实 PostgreSQL + services/api 构建产物。
+// 身份适配器与 SQL 种子都是测试夹具，只用于验证切片边界，不代表真实登录（DEC-005 未决）或真机验收。
+import EmbeddedPostgres from 'embedded-postgres';
+import { Pool } from 'pg';
+import { randomUUID } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import assert from 'node:assert';
+import { buildApp } from '../../services/api/dist/http/app.js';
+import { migrate } from '../../services/api/dist/db/migrations.js';
+import { validateResponse } from '../../services/api/dist/contract.js';
+
+import contract from '../../services/api/dist/http/contract.generated.json' with { type: 'json' };
+
+export const CURSOR_SECRET = randomUUID() + randomUUID();
+export const key = () => 'k-' + randomUUID();
+
+/** 夹具身份：`ok.<name>` 为有效会话，`revoked.<name>` 与其他一切为失效/错误凭证（字符集遵循 RFC 6750 b64token）。 */
+export function fixtureAuth(accounts) {
+  return {
+    async verify(token) {
+      const m = /^ok\.(.+)$/.exec(token ?? '');
+      if (!m || !accounts.has(m[1])) return null;
+      return { accountId: accounts.get(m[1]) };
+    },
+  };
+}
+
+export async function startHarness() {
+  const port = 55000 + Math.floor(Math.random() * 4000);
+  const dir = mkdtempSync(join(tmpdir(), 'fh-pg-'));
+  // PG 日志走 stderr：node --test 的子进程用 stdout 传序列化结果，日志打到 stdout 会偶发污染报告流
+  const pg = new EmbeddedPostgres({
+    databaseDir: dir, user: 'postgres', password: 'test', port, persistent: false,
+    initdbFlags: ['-A', 'trust'], postgresFlags: ['-k', dir],
+    onLog: msg => process.stderr.write(`[pg] ${msg}`),
+  });
+  await pg.initialise();
+  await pg.start();
+  await pg.createDatabase('slc001');
+  const pool = new Pool({ host: '127.0.0.1', port, user: 'postgres', password: 'test', database: 'slc001', max: 16 });
+  const client = await pool.connect();
+  await migrate(client);
+  client.release();
+
+  const accounts = new Map();
+  const app = await buildApp({ pool, auth: fixtureAuth(accounts), cursorSecret: CURSOR_SECRET });
+  const h = {
+    app,
+    pool,
+    port,
+    account(name) {
+      if (!accounts.has(name)) accounts.set(name, randomUUID());
+      return accounts.get(name);
+    },
+    token(name) {
+      h.account(name);
+      return `ok.${name}`;
+    },
+    /** 把已登记账号写入 accounts 表（memberships 外键需要）。 */
+    async ensureAccounts() {
+      for (const id of accounts.values()) await h.pool.query('insert into accounts (id) values ($1) on conflict (id) do nothing', [id]);
+    },
+    async stop() {
+      await app.close();
+      await pool.end();
+      await pg.stop();
+      rmSync(dir, { recursive: true, force: true });
+    },
+  };
+  h.api = makeClient(h);
+  return h;
+}
+
+const OPERATIONS = Object.entries(contract.operations).map(([id, op]) => ({
+  id,
+  method: op.method,
+  regex: new RegExp('^' + op.path.replace(/\{[^/}]+\}/g, '[^/]+') + '$'),
+  responses: op.responses,
+}));
+
+/** 调用并做契约级断言：状态码必须在契约内、body 符合 schema、Cache-Control 与契约声明的响应头齐全。 */
+export function makeClient(h) {
+  return async function api(method, url, { as, headers = {}, body, raw, query } = {}) {
+    await h.ensureAccounts();
+    const target = query ? `${url}?${new URLSearchParams(query)}` : url;
+    const payload = { method, url: target, headers: { ...headers } };
+    if (as !== undefined) payload.headers.authorization = `Bearer ${h.token(as)}`;
+    if (raw !== undefined) {
+      payload.headers['content-type'] = 'application/json';
+      payload.payload = raw;
+    } else if (body !== undefined) {
+      payload.payload = JSON.stringify(body);
+    }
+    const res = await h.app.inject(payload);
+    const ctx = `${method} ${target} → ${res.statusCode}`;
+    const op = OPERATIONS.find(o => o.method === method && o.regex.test(url.split('?')[0]));
+    assert.ok(op, `契约无此操作 ${ctx}`);
+    const declared = op.responses[String(res.statusCode)];
+    assert.ok(declared, `契约外状态码 ${ctx}: ${res.body}`);
+    let parsed;
+    try {
+      parsed = JSON.parse(res.body);
+    } catch {
+      assert.fail(`响应不是 JSON ${ctx}: ${res.body}`);
+    }
+    const violations = validateResponse(op.id, res.statusCode, parsed);
+    assert.equal(violations, null, `响应不符合契约 ${op.id} ${res.statusCode}: ${JSON.stringify(violations)}\n${res.body}`);
+    assert.equal(res.headers['cache-control'], 'no-store', `缺 Cache-Control: no-store (${ctx})`);
+    // 契约正文规定的条件必备头（openapi 的 header 对象未标 required，语义在描述里）
+    const mandatory = [];
+    if (res.statusCode === 401) mandatory.push('WWW-Authenticate');
+    if (res.statusCode === 201) mandatory.push('Idempotency-Replayed');
+    if (res.statusCode === 409 && parsed.code === 'IDEMPOTENCY_IN_PROGRESS') mandatory.push('Retry-After');
+    for (const [name, spec] of Object.entries(declared.headers)) {
+      if (name === 'Cache-Control') continue;
+      const value = res.headers[name.toLowerCase()];
+      if (mandatory.includes(name)) assert.ok(value !== undefined, `缺响应头 ${name} (${ctx})`);
+      if (value === undefined) continue;
+      const schema = spec.schema;
+      if (schema.type === 'boolean') assert.ok(['true', 'false'].includes(value), `${name} 应为布尔 ${ctx}`);
+      if (schema.type === 'integer') assert.ok(/^\d+$/.test(value), `${name} 应为整数 ${ctx}`);
+      if (schema.minimum !== undefined) assert.ok(Number(value) >= schema.minimum, `${name} 应 ≥ ${schema.minimum} ${ctx}`);
+      if (schema.const !== undefined) assert.equal(value, schema.const, `${name} 常量不符 ${ctx}`);
+    }
+    // Retry-After 仅 IDEMPOTENCY_IN_PROGRESS 必须返回；其他 409/4xx 不得携带
+    if (res.statusCode === 409 && parsed.code !== 'IDEMPOTENCY_IN_PROGRESS') assert.equal(res.headers['retry-after'], undefined, `CONFLICT 不应带 Retry-After (${ctx})`);
+    if (res.statusCode >= 400) {
+      assert.equal(parsed.requestId, res.headers['x-request-id'], `requestId 应与 X-Request-Id 一致 ${ctx}`);
+    }
+    return { status: res.statusCode, headers: res.headers, body: parsed, text: res.body, ctx };
+  };
+}
+
+// ---------- SQL 夹具 ----------
+
+export async function seedFamily(h, { displayName = '种子家庭', members = [], patients = [] } = {}) {
+  // members: 'name' | { name, role?, status? } | { accountId, role?, status? }
+  const memberRows = members.map(m =>
+    typeof m === 'string' ? { accountId: h.account(m), role: 'member', status: 'active' }
+    : { accountId: m.accountId ?? h.account(m.name), role: m.role ?? 'member', status: m.status ?? 'active' },
+  );
+  await h.ensureAccounts();
+  const familyId = randomUUID();
+  await h.pool.query(`insert into families (id, display_name) values ($1, $2)`, [familyId, displayName]);
+  for (const m of memberRows) {
+    await h.pool.query(
+      `insert into memberships (family_id, account_id, role, status) values ($1, $2, $3, $4)
+       on conflict (family_id, account_id) do update set role = excluded.role, status = excluded.status`,
+      [familyId, m.accountId, m.role, m.status],
+    );
+  }
+  const patientIds = [];
+  for (const p of patients) {
+    const id = randomUUID();
+    await h.pool.query(
+      `insert into patients (id, family_id, display_name, birth_date, created_at) values ($1, $2, $3, $4, $5)`,
+      [id, familyId, p.displayName ?? '种子患者', p.birthDate ?? null, p.createdAt ?? new Date()],
+    );
+    patientIds.push(id);
+  }
+  return { familyId, patientIds };
+}
+
+export async function revoke(h, familyId, accountId) {
+  const r = await h.pool.query(`update memberships set status = 'removed', version = version + 1 where family_id = $1 and account_id = $2 and status = 'active'`, [familyId, accountId]);
+  assert.equal(r.rowCount, 1, '夹具：应有 1 条有效资格被撤销');
+}
+
+export async function counts(h) {
+  const q = async t => Number((await h.pool.query(`select count(*)::int as n from ${t}`)).rows[0].n);
+  return { families: await q('families'), patients: await q('patients'), memberships: await q('memberships'), idem: await q('idempotency_keys') };
+}
+
+export function familiesPath(familyId) {
+  return `/families/${familyId}`;
+}
+export function patientsPath(familyId) {
+  return `/families/${familyId}/patients`;
+}
+export function patientPath(familyId, patientId) {
+  return `/families/${familyId}/patients/${patientId}`;
+}

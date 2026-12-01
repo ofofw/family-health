@@ -1,0 +1,14 @@
+{
+  "id": "EV-SPEC-001",
+  "layer": "spec_check",
+  "task": null,
+  "spec_digest": "3ae958d14081736b1c280fd0ec3d078b922db6934b30d5a36aacd618b9b85ab6",
+  "code_digest": null,
+  "cases": [],
+  "command": "python3 tools/check_specs.py && python3 -m unittest discover -s tools/tests -v",
+  "exit_code": 0,
+  "output_path": "evidence/baseline-check-001.log",
+  "timestamp": "2026-12-01T03:09:31.730585+00:00",
+  "environment": "Python 3.12.3 on Linux; no product service or device",
+  "note": "【已归档】digest 3ae958d1… 的基线检查记录；CHG-002 使其过期，当前记录见 baseline-check.json。检查器基线和21项故障注入测试；不是AC产品验收通过。"
+}

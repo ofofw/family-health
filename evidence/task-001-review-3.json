@@ -1,0 +1,69 @@
+{
+  "id": "EV-TASK-001-REVIEW-3",
+  "layer": "independent_review",
+  "task": "TASK-001",
+  "spec_digest": "82fffdbbb802567e5341940aae7e74301b7589ca37516d60c7626c12c92a44d9",
+  "code_digest": "1eba3783bd6186460a04a56484a553674942ea3896f92648f785cd704a77d9d5",
+  "cases": [
+    "AC-001",
+    "AC-002",
+    "AC-003",
+    "AC-004",
+    "AC-005",
+    "AC-006",
+    "AC-007",
+    "AC-008",
+    "AC-009",
+    "AC-010",
+    "AC-011",
+    "AC-012",
+    "AC-013",
+    "AC-014"
+  ],
+  "command": "cd services/api && npm test（2 轮，完整输出见 log）；python3 tools/check_specs.py；check_specs spec_digest/code_digest 复算并与 evidence/task-001-contract.json、evidence/task-001-integration.json 程序化逐字比对，evidence/toolchain-002.json 与 toolchain-002.log 内嵌 JSON 深度相等校验；审查者独立复跑 node scripts/verify-toolchain.mjs /tmp/toolchain-verify-r3.json（stdout/stderr 分离：stdout 纯 JSON 且与输出文件一致、6 步全 ok、.data 清理检查、双包 npm ls 版本核对、PG 二进制路径归属确认）；find -newermt 列出 review-2 后改动文件并按 TASK-001 allowed_paths 分类；contract.ts validateParam 与 tests/integration/slc001.test.mjs AC-009/AC-011 以 mtime+内容比对确认第二轮之后未改动；日志中全部 64 位十六进制串程序化回查；见 evidence/task-001-review-3.log",
+  "exit_code": 0,
+  "output_path": "evidence/task-001-review-3.log",
+  "timestamp": "2026-12-01T14:16:39+08:00",
+  "environment": "Linux x86_64 (6.8.0-31-generic); Node v24.22.3 (/opt/node-v24.22.3-linux-x64); PostgreSQL 19.0 (embedded-postgres 19.0.0-beta.20, 仅测试夹具); 依赖由 services/api/package-lock.json 与 tests/integration/package-lock.json 锁定; Python 3.12.3 (check_specs.py 门禁); 无真实登录供应商、无真机; 无 git 历史，范围核对基于文件 mtime 与规约 SHA",
+  "reviewer": "claude-sonnet-5-5 via T3 delegate，独立于实现代理",
+  "verdict": "ready",
+  "previous_review": "evidence/task-001-review-2.json",
+  "findings": [
+    {
+      "id": "IR1-04",
+      "severity": "low",
+      "blocking": false,
+      "status": "open",
+      "title": "实现写 X-Request-Id 响应头而契约未声明（维持 open，延后至下次契约修订）",
+      "detail": "第三轮复核：app.ts:46 仍写 X-Request-Id，specs/contracts/openapi.json 无该响应头声明（grep 计数 0）；两文件自第二轮以来未改动。第二轮已判定延后处置可接受——AGENTS.md 执行约束 4/6 要求契约修订走 templates/change.md 流程，实现阶段直接改 specs 反而违规；该头为基础设施关联 ID，Error.requestId 已入契约且 harness.mjs 对每个错误响应强制 requestId===X-Request-Id。open 状态继续作为仓库内持久追踪，不得静默遗失。",
+      "recommendation": "下次契约变更时按 templates/change.md 补声明 X-Request-Id 响应头（或明确记录为不占契约的基础设施头）。"
+    },
+    {
+      "id": "IR2-01",
+      "severity": "low",
+      "blocking": false,
+      "status": "resolved",
+      "title": "（第二轮发现）IR1-06 移除 embedded-postgres 后 verify-toolchain.mjs 失效——本轮核实重写修复",
+      "resolution": "已独立复跑核实。脚本按依赖归属解析：fastify/pg/ajv/ajv-formats/typescript 经 services/api 的 createRequire，embedded-postgres 经 tests/integration 的 createRequire（OWNERS 清单与两份 package.json 逐项一致）；版本从入口文件向上查找同名 package.json 解析，绕开 exports 不暴露 ./package.json 的限制且带根目录终止条件。审查者以新路径 /tmp/toolchain-verify-r3.json 独立运行：exit 0；stdout 为纯 JSON 且与输出文件逐字一致；6 步（start/connect_over_tcp/transaction_rollback/write_read/stop/tsc_available）全 ok；services/api/.data 已清理；版本与 npm ls 双包逐包一致（fastify 5.12.8、pg 8.23.1、ajv 8.20.0、ajv-formats 3.0.1、typescript 5.9.3、embedded-postgres 19.0.0-beta.20）；本次运行的 PG 二进制路径来自 tests/integration/node_modules/@embedded-postgres；services/api/node_modules 无 embedded* 目录。实现者生成的 evidence/toolchain-002.json 与 toolchain-002.log 内嵌 JSON 深度相等、全步骤 ok、版本一致；toolchain-001.* 原样保留（mtime 未变）。无任何路径仍隐含 embedded-postgres 属于 services/api。",
+      "recommendation": "无进一步要求。缺省输出路径的历史证据覆盖风险另记 IR3-01 跟踪。"
+    },
+    {
+      "id": "IR2-02",
+      "severity": "low",
+      "blocking": false,
+      "status": "open",
+      "title": "IR1-03 缓存键修复无回归锁定断言（当前契约无同名字段对，黑盒红例不可构造——固有限制）",
+      "detail": "第三轮确认：contract.ts 的 validateParam 缓存键仍为 param:${id}:${location}:${field}，contract.test.mjs（mtime 13:53:14，第二轮之后未改动）仍只有『契约未定义参数抛错』断言，无新增亦无削弱。维持第二轮判定：若缓存键退回按字段名静默复用，现有黑盒断言无一变红——当前契约 createFamily 与 createPatient 的 Idempotency-Key 引用同一 $ref、pageSize/cursor 字段名互异，红例不可构造。修复本体正确，属白盒实现细节缺测试护栏的固有限制。",
+      "recommendation": "后续契约若出现同名参数且 schema 不同，补『跨操作参数校验器互不串用』断言；或与 IR3-01 同批以白盒方式锁定缓存键格式。"
+    },
+    {
+      "id": "IR3-01",
+      "severity": "low",
+      "blocking": false,
+      "status": "open",
+      "title": "verify-toolchain.mjs 缺省输出路径指向被保留的历史证据 toolchain-001.json，无参数运行会覆盖历史记录",
+      "detail": "脚本第 59 行 outFile = process.argv[2] ?? '../../evidence/toolchain-001.json'：不带参数运行会直接覆盖 evidence/toolchain-001.json——evidence/README.md 明言其为『原始历史记录』且应原样保留——而脚本不生成对应 .log，覆盖后证据对不再成对；且该缺省路径相对 CWD，若未按头部注释在 services/api 下执行，文件会被写到项目外。本次复审结束时 toolchain-001.* mtime 仍为 13:03，未发生覆盖；脚本头部注释已警示，故记为低危操作风险而非缺陷。本次审查者验证均使用显式新路径。",
+      "recommendation": "将缺省改为带时间戳的新文件（如 ../../evidence/toolchain-<时间戳>.json），或拒绝覆盖已存在文件/要求显式传参；可与 IR2-02 同批低优先级处理。"
+    }
+  ]
+}

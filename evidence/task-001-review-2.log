@@ -1,0 +1,295 @@
+# TASK-001 第二轮独立复审运行日志 (review round 2)
+# reviewer: claude-sonnet-5-5 via T3 delegate，独立于实现代理
+# date: 2026-12-01T13:56:12+08:00
+
+$ cd /workspace/t3dev/family-health/services/api && npm test   # 第 1 轮
+
+> family-health-api@0.1.0 test
+> npm run build && npm run test:contract && npm run test:integration
+
+
+> family-health-api@0.1.0 build
+> node scripts/gen-contract.mjs && tsc -p tsconfig.json
+
+contract.generated.json: 4 operations, source daaf868e872c…
+
+> family-health-api@0.1.0 test:contract
+> node --test ../../tests/integration/contract.test.mjs
+
+✔ 生成物新鲜：重新生成与入库文件逐字节一致，sourceSha256 与 openapi.json 一致 (129.045445ms)
+✔ 生成物覆盖 openapi 全部操作：路径、方法、参数、状态码与响应头 (3.636381ms)
+✔ 运行时 Ajv 接受契约全部示例，并拒绝被破坏的示例 (570.514275ms)
+✔ 参数校验器：Idempotency-Key 与 pageSize 的格式与边界 (306.089678ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1615.444771
+
+> family-health-api@0.1.0 test:integration
+> node --test ../../tests/integration/slc001.test.mjs
+
+[pg] The files belonging to this database system will be owned by user "t3dev".
+This user must also own the server process.
+
+[pg] The database cluster will be initialized with this locale configuration:
+  locale provider:   libc
+  LC_COLLATE:  en_US.UTF-8
+  LC_CTYPE:    en_US.UTF-8
+  LC_MESSAGES: en_US.utf8
+  LC_MONETARY: en_US.UTF-8
+  LC_NUMERIC:  en_US.UTF-8
+  LC_TIME:     en_US.UTF-8
+The default database encoding has accordingly been set to "UTF8".
+The default text search configuration will be set to "english".
+
+Data page checksums are enabled.
+
+fixing permissions on existing directory /tmp/fh-pg-kMS4D4 ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... [pg] posix
+selecting default "max_connections" ... [pg] 100
+selecting default "shared_buffers" ... [pg] 128MB
+selecting default time zone ... [pg] Asia/Shanghai
+creating configuration files ... [pg] ok
+running bootstrap script ... [pg] ok
+[pg] performing post-bootstrap initialization ... [pg] ok
+syncing data to disk ... [pg] ok
+[pg] 
+Success. You can now start the database server using:
+
+    '/workspace/t3dev/family-health/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl' -D /tmp/fh-pg-kMS4D4 -l logfile start
+
+[pg] 2026-12-01 13:56:27.250 CST [270580] LOG:  starting PostgreSQL 19.0 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
+[pg] 2026-12-01 13:56:27.252 CST [270580] LOG:  listening on IPv6 address "::1", port 57415
+2026-12-01 13:56:27.252 CST [270580] LOG:  listening on IPv4 address "127.0.0.1", port 57415
+[pg] 2026-12-01 13:56:27.254 CST [270580] LOG:  listening on Unix socket "/tmp/fh-pg-kMS4D4/.s.PGSQL.57415"
+[pg] 2026-12-01 13:56:27.263 CST [270585] LOG:  database system was shut down at 2026-12-01 13:56:27 CST
+[pg] 2026-12-01 13:56:27.268 CST [270580] LOG:  database system is ready to accept connections
+✔ AC-001 家庭与管理员同事务：201 且家庭与当前账号 active/admin 资格同时可见 (2839.271733ms)
+✔ AC-002 缺失或失效身份：任何操作 401、不写数据、不回显其他家庭信息 (343.749719ms)
+✔ AC-003 患者不依赖账号：普通成员仅提供称呼即可创建并读取；同名不合并不 (200.870821ms)
+✔ AC-004 隔离列表与空列表：全部 items 属路径家庭；空家庭为空数组与 null 游标 (194.132196ms)
+✔ AC-005 跨家庭路径和混搭 ID：统一 404，与不存在对象不可区分，无写入 (295.138099ms)
+✔ AC-006 资格撤销优先于重放：同键重放与再次读写均 404，不回放缓存 (129.048793ms)
+✔ AC-007 同键同载荷重放：201 原对象与原响应，数量不增加，授权重新验证 (74.229437ms)
+✔ AC-008 同键不同载荷：409 IDEMPOTENCY_CONFLICT，原对象不变 (184.571758ms)
+✔ AC-009 游标不能跨上下文：他人/篡改/页大小不一致 → 422；无家庭权限先 404 (188.339924ms)
+✔ AC-010 请求字段不能提升权限：未知只读字段/非法日期/空白称呼 → 422；格式错误 JSON → 400 (372.368687ms)
+[pg] 2026-12-01 13:56:31.263 CST [270598] LOG:  process 270598 still waiting for ShareLock on transaction 741 after 1000.227 ms
+2026-12-01 13:56:31.263 CST [270598] DETAIL:  Process holding the lock: 270600. Wait queue: 270598.
+2026-12-01 13:56:31.263 CST [270598] CONTEXT:  waiting for ShareLock on transaction 741
+	while inserting index tuple (0,25) in relation "idempotency_keys"
+2026-12-01 13:56:31.263 CST [270598] STATEMENT:  insert into idempotency_keys (account_id, operation, family_id, key, payload_fingerprint, status)
+	       values ($1, $2, $3, $4, $5, 'in_progress') on conflict do nothing
+[pg] 2026-12-01 13:56:33.263 CST [270598] ERROR:  canceling statement due to lock timeout
+2026-12-01 13:56:33.263 CST [270598] CONTEXT:  waiting for ShareLock on transaction 741
+	while inserting index tuple (0,25) in relation "idempotency_keys"
+2026-12-01 13:56:33.263 CST [270598] STATEMENT:  insert into idempotency_keys (account_id, operation, family_id, key, payload_fingerprint, status)
+	       values ($1, $2, $3, $4, $5, 'in_progress') on conflict do nothing
+✔ AC-011 幂等并发：同键同载荷同时请求最终只有一个对象 (3397.395905ms)
+[pg] 2026-12-01 13:56:33.353 CST [270598] ERROR:  INJECTED-SECRET memberships failure
+2026-12-01 13:56:33.353 CST [270598] CONTEXT:  PL/pgSQL function fh_fail_admin() line 1 at RAISE
+2026-12-01 13:56:33.353 CST [270598] STATEMENT:  insert into memberships (family_id, account_id, role, status) values ($1, $2, 'admin', 'active')
+	     returning family_id as "familyId", account_id as "accountId", role, status, version
+✔ AC-012 创建事务失败：503 不暴露底层信息，无残留；恢复后仅创建一份 (143.128328ms)
+✔ AC-013 不同账号键不串用：各自独立对象与管理员资格，不能回放对方结果 (90.302448ms)
+✔ AC-014 稳定分页：首屏快照上界内按 (createdAt, id) 升序不重不漏；新增项只在新首屏出现 (80.923184ms)
+[pg] 2026-12-01 13:56:33.655 CST [270580] LOG:  received fast shutdown request
+[pg] 2026-12-01 13:56:33.659 CST [270580] LOG:  aborting any active transactions
+[pg] 2026-12-01 13:56:33.674 CST [270580] LOG:  background worker "logical replication launcher" (PID 270588) exited with exit code 1
+2026-12-01 13:56:33.674 CST [270583] LOG:  shutting down
+[pg] 2026-12-01 13:56:33.675 CST [270583] LOG:  checkpoint starting: shutdown fast
+[pg] 2026-12-01 13:56:33.742 CST [270583] LOG:  checkpoint complete: shutdown fast: wrote 988 buffers (6.0%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.040 s, sync=0.024 s, total=0.069 s; sync files=328, longest=0.001 s, average=0.001 s; distance=4647 kB, estimate=4647 kB; lsn=0/01BE7538, redo lsn=0/01BE7538
+[pg] 2026-12-01 13:56:33.759 CST [270580] LOG:  database system is shut down
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9619.788112
+[round-1 wall time: 21.786141042s exit=0]
+
+$ cd /workspace/t3dev/family-health/services/api && npm test   # 第 2 轮
+
+> family-health-api@0.1.0 test
+> npm run build && npm run test:contract && npm run test:integration
+
+
+> family-health-api@0.1.0 build
+> node scripts/gen-contract.mjs && tsc -p tsconfig.json
+
+contract.generated.json: 4 operations, source daaf868e872c…
+
+> family-health-api@0.1.0 test:contract
+> node --test ../../tests/integration/contract.test.mjs
+
+✔ 生成物新鲜：重新生成与入库文件逐字节一致，sourceSha256 与 openapi.json 一致 (154.328229ms)
+✔ 生成物覆盖 openapi 全部操作：路径、方法、参数、状态码与响应头 (3.084834ms)
+✔ 运行时 Ajv 接受契约全部示例，并拒绝被破坏的示例 (601.110896ms)
+✔ 参数校验器：Idempotency-Key 与 pageSize 的格式与边界 (296.534076ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1547.070737
+
+> family-health-api@0.1.0 test:integration
+> node --test ../../tests/integration/slc001.test.mjs
+
+[pg] The files belonging to this database system will be owned by user "t3dev".
+This user must also own the server process.
+
+The database cluster will be initialized with this locale configuration:
+  locale provider:   libc
+  LC_COLLATE:  en_US.UTF-8
+  LC_CTYPE:    en_US.UTF-8
+  LC_MESSAGES: en_US.utf8
+  LC_MONETARY: en_US.UTF-8
+  LC_NUMERIC:  en_US.UTF-8
+  LC_TIME:     en_US.UTF-8
+The default database encoding has accordingly been set to "UTF8".
+The default text search configuration will be set to "english".
+
+Data page checksums are enabled.
+
+fixing permissions on existing directory /tmp/fh-pg-l114KL ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... [pg] 100
+selecting default "shared_buffers" ... [pg] 128MB
+selecting default time zone ... [pg] Asia/Shanghai
+creating configuration files ... [pg] ok
+running bootstrap script ... [pg] ok
+[pg] performing post-bootstrap initialization ... [pg] ok
+[pg] syncing data to disk ... [pg] ok
+[pg] 
+Success. You can now start the database server using:
+
+    '/workspace/t3dev/family-health/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl' -D /tmp/fh-pg-l114KL -l logfile start
+
+[pg] 2026-12-01 13:56:58.873 CST [270728] LOG:  starting PostgreSQL 19.0 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
+[pg] 2026-12-01 13:56:58.877 CST [270728] LOG:  listening on IPv6 address "::1", port 58157
+2026-12-01 13:56:58.877 CST [270728] LOG:  listening on IPv4 address "127.0.0.1", port 58157
+[pg] 2026-12-01 13:56:58.880 CST [270728] LOG:  listening on Unix socket "/tmp/fh-pg-l114KL/.s.PGSQL.58157"
+[pg] 2026-12-01 13:56:58.895 CST [270733] LOG:  database system was shut down at 2026-12-01 13:56:58 CST
+[pg] 2026-12-01 13:56:58.901 CST [270728] LOG:  database system is ready to accept connections
+✔ AC-001 家庭与管理员同事务：201 且家庭与当前账号 active/admin 资格同时可见 (2881.338537ms)
+✔ AC-002 缺失或失效身份：任何操作 401、不写数据、不回显其他家庭信息 (424.918634ms)
+✔ AC-003 患者不依赖账号：普通成员仅提供称呼即可创建并读取；同名不合并不 (296.650874ms)
+✔ AC-004 隔离列表与空列表：全部 items 属路径家庭；空家庭为空数组与 null 游标 (249.301957ms)
+✔ AC-005 跨家庭路径和混搭 ID：统一 404，与不存在对象不可区分，无写入 (420.154234ms)
+✔ AC-006 资格撤销优先于重放：同键重放与再次读写均 404，不回放缓存 (145.546173ms)
+✔ AC-007 同键同载荷重放：201 原对象与原响应，数量不增加，授权重新验证 (97.500256ms)
+✔ AC-008 同键不同载荷：409 IDEMPOTENCY_CONFLICT，原对象不变 (213.177569ms)
+✔ AC-009 游标不能跨上下文：他人/篡改/页大小不一致 → 422；无家庭权限先 404 (289.439627ms)
+✔ AC-010 请求字段不能提升权限：未知只读字段/非法日期/空白称呼 → 422；格式错误 JSON → 400 (436.371736ms)
+[pg] 2026-12-01 13:57:03.883 CST [270739] LOG:  process 270739 still waiting for ShareLock on transaction 741 after 1000.092 ms
+2026-12-01 13:57:03.883 CST [270739] DETAIL:  Process holding the lock: 270748. Wait queue: 270739.
+2026-12-01 13:57:03.883 CST [270739] CONTEXT:  waiting for ShareLock on transaction 741
+	while inserting index tuple (0,25) in relation "idempotency_keys"
+2026-12-01 13:57:03.883 CST [270739] STATEMENT:  insert into idempotency_keys (account_id, operation, family_id, key, payload_fingerprint, status)
+	       values ($1, $2, $3, $4, $5, 'in_progress') on conflict do nothing
+[pg] 2026-12-01 13:57:05.884 CST [270739] ERROR:  canceling statement due to lock timeout
+2026-12-01 13:57:05.884 CST [270739] CONTEXT:  waiting for ShareLock on transaction 741
+	while inserting index tuple (0,25) in relation "idempotency_keys"
+2026-12-01 13:57:05.884 CST [270739] STATEMENT:  insert into idempotency_keys (account_id, operation, family_id, key, payload_fingerprint, status)
+	       values ($1, $2, $3, $4, $5, 'in_progress') on conflict do nothing
+✔ AC-011 幂等并发：同键同载荷同时请求最终只有一个对象 (3657.403742ms)
+[pg] 2026-12-01 13:57:06.062 CST [270739] ERROR:  INJECTED-SECRET memberships failure
+2026-12-01 13:57:06.062 CST [270739] CONTEXT:  PL/pgSQL function fh_fail_admin() line 1 at RAISE
+2026-12-01 13:57:06.062 CST [270739] STATEMENT:  insert into memberships (family_id, account_id, role, status) values ($1, $2, 'admin', 'active')
+	     returning family_id as "familyId", account_id as "accountId", role, status, version
+✔ AC-012 创建事务失败：503 不暴露底层信息，无残留；恢复后仅创建一份 (260.403311ms)
+✔ AC-013 不同账号键不串用：各自独立对象与管理员资格，不能回放对方结果 (137.635919ms)
+✔ AC-014 稳定分页：首屏快照上界内按 (createdAt, id) 升序不重不漏；新增项只在新首屏出现 (243.62555ms)
+[pg] 2026-12-01 13:57:06.671 CST [270728] LOG:  received fast shutdown request
+2026-12-01 13:57:06.681 CST [270728] LOG:  aborting any active transactions
+[pg] 2026-12-01 13:57:06.706 CST [270728] LOG:  background worker "logical replication launcher" (PID 270736) exited with exit code 1
+2026-12-01 13:57:06.707 CST [270731] LOG:  shutting down
+2026-12-01 13:57:06.710 CST [270731] LOG:  checkpoint starting: shutdown fast
+[pg] 2026-12-01 13:57:06.828 CST [270731] LOG:  checkpoint complete: shutdown fast: wrote 988 buffers (6.0%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.063 s, sync=0.044 s, total=0.121 s; sync files=328, longest=0.006 s, average=0.001 s; distance=4647 kB, estimate=4647 kB; lsn=0/01BE7538, redo lsn=0/01BE7538
+[pg] 2026-12-01 13:57:06.855 CST [270728] LOG:  database system is shut down
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 10605.697887
+[round-2 wall time: 27.104758162s exit=0]
+
+$ 探针（只读）：模拟 scripts/verify-toolchain.mjs 的模块解析（services/api/scripts 位置 require('embedded-postgres')），不执行脚本本体、不写任何文件
+$ node -e createRequire(.../services/api/scripts/verify-toolchain.mjs).resolve('embedded-postgres')
+REQUIRE FAILED code=MODULE_NOT_FOUND : Cannot find module 'embedded-postgres'
+packages 清单读取失败 code=ENOENT : verify-toolchain.mjs 第 14 行同样会失败
+
+$ cd /workspace/t3dev/family-health && python3 tools/check_specs.py
+PASS: 规约结构、ID映射、本地契约引用、示例及完成证据规则一致。
+SPEC_SHA256=82fffdbbb802567e5341940aae7e74301b7589ca37516d60c7626c12c92a44d9
+TASK_DEFINITIONS_SHA256=1f825e0a2358f79e9e82ca3b2121b813f267d795039dada1f3979c42e988b21d
+产品实现/集成/真机：未验证。本检查不能替代独立语义审查。
+GATE_EXIT=0
+
+$ cd /workspace/t3dev/family-health && python3 -c "import importlib.util,pathlib;s=importlib.util.spec_from_file_location('cs','tools/check_specs.py');m=importlib.util.module_from_spec(s);s.loader.exec_module(m);print(m.spec_digest(pathlib.Path('.').resolve()), m.code_digest(pathlib.Path('.').resolve()))"
+82fffdbbb802567e5341940aae7e74301b7589ca37516d60c7626c12c92a44d9 0b020d2d618fb29cb45bf778787480ecd2fb64c84ed034ce1df220a755791281
+DIGEST_EXIT=0
+
+$ 允许路径核对：列出第一轮审查（13:48:30）之后被修改的文件（排除 node_modules/dist/__pycache__）
+2026-12-01+13:48:38.9495640410 ./evidence/task-001-review.log
+2026-12-01+13:48:59.1964442710 ./evidence/task-001-review.json
+2026-12-01+13:49:34.7257425480 ./reviews/001-implementation.md
+2026-12-01+13:51:50.3493207940 ./services/api/src/contract.ts
+2026-12-01+13:51:50.3503208870 ./services/api/src/http/routes.ts
+2026-12-01+13:51:50.3513209790 ./tests/integration/slc001.test.mjs
+2026-12-01+13:51:52.8275504760 ./services/api/package.json
+2026-12-01+13:51:52.8805553880 ./services/api/package-lock.json
+2026-12-01+13:53:14.8731516750 ./tests/integration/contract.test.mjs
+2026-12-01+13:54:33.4424262540 ./evidence/task-001-contract.log
+2026-12-01+13:54:42.8392960240 ./evidence/task-001-integration.log
+2026-12-01+13:54:44.4674467200 ./evidence/task-001-contract.json
+2026-12-01+13:54:44.4674467200 ./evidence/task-001-integration.json
+2026-12-01+13:56:55.0325265650 ./services/api/src/http/contract.generated.json
+2026-12-01+14:01:10.0861026230 ./evidence/task-001-review-2.log
+
+$ IR1-03 核对：validateParam 全部调用点（src 与测试，排除 dist）
+services/api/src/contract.ts:94:export function validateParam(id: OperationId, location: 'header' | 'query' | 'path', field: string, raw: string): Violation[] {
+services/api/src/http/routes.ts:7:import { operation, parameter, validateBody, validateParam } from '../contract.js';
+services/api/src/http/routes.ts:43:  else violations.push(...validateParam(op, 'header', 'Idempotency-Key', raw));
+services/api/src/http/routes.ts:119:      if (q.pageSize !== undefined) violations.push(...(pageSizeRaw === undefined ? [{ field: 'pageSize', reason: 'invalid' } as Violation] : validateParam('listPatients', 'query', 'pageSize', pageSizeRaw)));
+tests/integration/contract.test.mjs:104:  assert.deepEqual(validateParam(K, ...KH, 'a'.repeat(16)), []);
+tests/integration/contract.test.mjs:105:  assert.deepEqual(validateParam(K, ...KH, 'a'.repeat(128)), []);
+tests/integration/contract.test.mjs:106:  assert.deepEqual(validateParam(K, ...KH, 'short'), [{ field: 'Idempotency-Key', reason: 'out_of_range' }]);
+tests/integration/contract.test.mjs:107:  assert.deepEqual(validateParam(K, ...KH, ''), [{ field: 'Idempotency-Key', reason: 'required' }]);
+tests/integration/contract.test.mjs:108:  assert.ok(validateParam(K, ...KH, 'has space in it and long').some(v => v.reason === 'invalid'));
+tests/integration/contract.test.mjs:109:  assert.ok(validateParam(K, ...KH, 'a'.repeat(129)).some(v => v.reason === 'too_long'));
+tests/integration/contract.test.mjs:111:    assert.deepEqual(validateParam('listPatients', ...Q, raw), [{ field: 'pageSize', reason }]);
+tests/integration/contract.test.mjs:113:  assert.deepEqual(validateParam('listPatients', ...Q, '50'), []);
+tests/integration/contract.test.mjs:114:  assert.ok(validateParam('listPatients', 'query', 'cursor', 'x'.repeat(5000))[0].reason === 'too_long');
+tests/integration/contract.test.mjs:116:  assert.throws(() => validateParam('createFamily', 'query', 'nope', 'x'), /契约未定义参数/);
+
+$ 探针（只读）：用 dist/cursor.js 验证 AC-009 过期游标构造为"签名有效但 exp 已过"（若服务端删去 exp 检查，该游标将 200，用例必红）
+过期游标签名有效（decodeCursor 非 null 且 exp 保留）: true
+篡改签名仍被拒: true
+
+$ 探针：Retry-After 断言敏感性（JS 语义，AC-011 头缺失时断言必红）
+$ node -e "console.log(Number(undefined) >= 1)"
+false
+
+=== 复审汇总（命令均实际执行） ===
+- npm test 第 1 轮：契约 4/4 + 集成 14/14 = 18/18，exit 0；AC-011 耗时 3397ms，PG 日志含 "canceling statement due to lock timeout"（确定性 409 分支真实执行）
+- npm test 第 2 轮：18/18，exit 0；AC-011 耗时 3657ms，同样含 lock timeout 日志
+- 门禁：PASS，SPEC_SHA256=82fffdbbb802567e5341940aae7e74301b7589ca37516d60c7626c12c92a44d9，TASK_DEFINITIONS_SHA256=1f825e0a2358f79e9e82ca3b2121b813f267d795039dada1f3979c42e988b21d
+- 摘要复算：spec=82fffdbbb802567e5341940aae7e74301b7589ca37516d60c7626c12c92a44d9，code=0b020d2d618fb29cb45bf778787480ecd2fb64c84ed034ce1df220a755791281；与 evidence/task-001-contract.json、evidence/task-001-integration.json 逐字一致；两份 log 通过数/exit_code=0 与 JSON 声明一致
+- 探针：verify-toolchain.mjs 位置 require('embedded-postgres') → MODULE_NOT_FOUND；其第 14 行清单读取 → ENOENT；过期游标构造签名有效；Number(undefined)>=1 为 false
+- 允许路径：修复波次仅触及 services/api/（src/contract.ts、src/http/routes.ts、package.json、package-lock.json）与 tests/integration/（slc001.test.mjs、contract.test.mjs），另有 evidence/ 下两层证据重生成；specs/、tools/、templates/、AGENTS.md 无改动（门禁 SHA 一致佐证）
+exit_code=0

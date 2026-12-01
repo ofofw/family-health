@@ -1,0 +1,138 @@
+{
+  "slices": [
+    {
+      "id": "SLC-001",
+      "status": "ready",
+      "path": "specs/slices/001-family-access.md",
+      "requirements": [
+        "RQ-002",
+        "RQ-003"
+      ],
+      "invariants": [
+        "INV-001",
+        "INV-008"
+      ],
+      "operations": [
+        "createFamily",
+        "createPatient",
+        "listPatients",
+        "getPatient"
+      ],
+      "cases": [
+        "AC-001",
+        "AC-002",
+        "AC-003",
+        "AC-004",
+        "AC-005",
+        "AC-006",
+        "AC-007",
+        "AC-008",
+        "AC-009",
+        "AC-010",
+        "AC-011",
+        "AC-012",
+        "AC-013",
+        "AC-014"
+      ],
+      "blocking_decisions": [],
+      "review": "reviews/001-slice-readiness.json"
+    },
+    {
+      "id": "SLC-002",
+      "title": "原件识别搜索指标",
+      "status": "outline",
+      "requirements": [
+        "RQ-004",
+        "RQ-005",
+        "RQ-006",
+        "RQ-007",
+        "RQ-008"
+      ],
+      "invariants": [
+        "INV-003",
+        "INV-004",
+        "INV-005",
+        "INV-007",
+        "INV-009"
+      ],
+      "operations": [],
+      "cases": [
+        "AC-101",
+        "AC-102",
+        "AC-103",
+        "AC-104",
+        "AC-105",
+        "AC-106"
+      ],
+      "blocking_decisions": []
+    },
+    {
+      "id": "SLC-003",
+      "title": "复诊摘要",
+      "status": "outline",
+      "requirements": [
+        "RQ-003",
+        "RQ-007",
+        "RQ-010",
+        "RQ-011"
+      ],
+      "invariants": [
+        "INV-001",
+        "INV-002",
+        "INV-004",
+        "INV-006",
+        "INV-007"
+      ],
+      "operations": [],
+      "cases": [
+        "AC-201",
+        "AC-202",
+        "AC-203"
+      ],
+      "blocking_decisions": []
+    },
+    {
+      "id": "SLC-004",
+      "title": "提醒导出",
+      "status": "outline",
+      "requirements": [
+        "RQ-009",
+        "RQ-012"
+      ],
+      "invariants": [
+        "INV-002",
+        "INV-008",
+        "INV-010",
+        "INV-011"
+      ],
+      "operations": [],
+      "cases": [
+        "AC-301",
+        "AC-302"
+      ],
+      "blocking_decisions": []
+    },
+    {
+      "id": "SLC-005",
+      "title": "设备与交付验收",
+      "status": "outline",
+      "requirements": [
+        "RQ-001",
+        "RQ-013",
+        "RQ-014",
+        "RQ-015",
+        "RQ-016"
+      ],
+      "invariants": [
+        "INV-012"
+      ],
+      "operations": [],
+      "cases": [
+        "AC-401",
+        "AC-402",
+        "AC-501"
+      ],
+      "blocking_decisions": []
+    }
+  ]
+}

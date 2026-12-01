@@ -1,0 +1,260 @@
+{
+  "version": "0.1.0",
+  "requirements": [
+    {
+      "id": "RQ-001",
+      "title": "Android 首发",
+      "origin": "user_confirmed",
+      "status": "confirmed",
+      "source": "用户明确：先 Android app。",
+      "statement": "Android 首版，不把 HTML 原型包装成已完成应用。"
+    },
+    {
+      "id": "RQ-002",
+      "title": "家庭共同管理与隔离",
+      "origin": "user_confirmed",
+      "status": "confirmed",
+      "source": "用户明确：以家庭为单位，一个家庭里面都可以拍照录入家人的；共同查看；希望以后其他家也可以使用。",
+      "statement": "一个家庭内共同查看与录入，多个家庭独立使用。"
+    },
+    {
+      "id": "RQ-003",
+      "title": "健康档案独立于登录账号",
+      "origin": "derived",
+      "status": "adopted_constraint",
+      "source": "由家庭共同管理且包含未满10岁儿童推导；账号与患者分离在已审开发规格中提出，并非用户逐字指定实现。",
+      "statement": "孩子或老人可仅有档案，不要求逐人注册，不按姓名自动关联账号。",
+      "derived_from": [
+        "RQ-002"
+      ]
+    },
+    {
+      "id": "RQ-004",
+      "title": "混合资料批量收纳",
+      "origin": "user_confirmed",
+      "status": "confirmed",
+      "source": "用户说明：几百张，有些是截图，有些是拍照，少量的能导出PDF；由一个人集中整理。",
+      "statement": "支持照片、截图、PDF，批量保存；允许未知日期和待归档。"
+    },
+    {
+      "id": "RQ-005",
+      "title": "原件可靠保存",
+      "origin": "derived",
+      "status": "adopted_constraint",
+      "source": "由找不到旧报告导致重复检查的痛点与批量保存目标推导；可靠保存标准属于工程约束。",
+      "statement": "原件可读及元数据提交后才显示已保存，识别失败不影响查阅。",
+      "derived_from": [
+        "RQ-004"
+      ]
+    },
+    {
+      "id": "RQ-006",
+      "title": "只核对疑点",
+      "origin": "user_confirmed",
+      "status": "confirmed",
+      "source": "用户选择导入方案B：先保存全部原件，只集中确认识别不清或可能冲突的内容。",
+      "statement": "先收纳，只集中处理疑点；已确认归属和仍待确认指标可分别保存。"
+    },
+    {
+      "id": "RQ-007",
+      "title": "成员查档与全家搜索",
+      "origin": "user_confirmed",
+      "status": "confirmed",
+      "source": "用户选择先点家人再找报告，并明确提出：缺少一个搜索功能；搜索加入后确认核心流程没问题。",
+      "statement": "按人、日期、类型找资料，家庭搜索覆盖已知元数据和可用识别正文。"
+    },
+    {
+      "id": "RQ-008",
+      "title": "可配置指标趋势",
+      "origin": "user_confirmed",
+      "status": "confirmed",
+      "source": "用户明确：可以配置一个指标跟踪趋势。",
+      "statement": "用户选择跟踪指标；可比结果展示趋势并回溯原报告。"
+    },
+    {
+      "id": "RQ-009",
+      "title": "复查提醒",
+      "origin": "user_confirmed",
+      "status": "confirmed",
+      "source": "用户明确：只需要提示复查日期就行；后续提醒操作原型获得认可。",
+      "statement": "以家人设置或确认的日期提醒，支持完成、取消、延期及接收人。"
+    },
+    {
+      "id": "RQ-010",
+      "title": "复诊准备且补充可选",
+      "origin": "user_confirmed",
+      "status": "confirmed",
+      "source": "用户指定孩子复诊前整理病史与要问医生的问题；明确补充不是必填、可选，提示不作为必须回答的问题。",
+      "statement": "依据已有资料整理病史与待问问题；补充提示可跳过，不要求必答。"
+    },
+    {
+      "id": "RQ-011",
+      "title": "AI 有来源可追溯",
+      "origin": "derived",
+      "status": "adopted_constraint",
+      "source": "由AI整理真实病史且仅作参考推导；来源、版本和缺失语义是对抗审查提出的工程约束。",
+      "statement": "每条事实有输入来源；版本快照和失效状态可追踪，缺失不推断为没有。",
+      "derived_from": [
+        "RQ-010"
+      ]
+    },
+    {
+      "id": "RQ-012",
+      "title": "保险材料整理",
+      "origin": "user_confirmed",
+      "status": "confirmed",
+      "source": "用户说明：报销交发票和病例，商业保险，一年一次；后续勾选预览导出流程获得认可。",
+      "statement": "按成员与时间选病历、发票，预览后导出，不自动提交理赔。"
+    },
+    {
+      "id": "RQ-013",
+      "title": "国内云与模型服务",
+      "origin": "user_confirmed",
+      "status": "confirmed",
+      "source": "用户选择国内云，并明确病例发给大模型可以接受；未确认具体供应商或费用。",
+      "statement": "国内云存储；允许病历交模型分析，不代表任意供应商和费用已授权。"
+    },
+    {
+      "id": "RQ-014",
+      "title": "雾紫视觉基线",
+      "origin": "user_confirmed",
+      "status": "confirmed",
+      "source": "雾紫与珍珠白方案展示后，用户确认：这个风格可以。此前要求采用iOS设计哲学和美感，平台仍Android。",
+      "statement": "使用雾紫与珍珠白、iOS 风格层级与卡片，Android 导航及权限行为。"
+    },
+    {
+      "id": "RQ-015",
+      "title": "首版不含离线病历",
+      "origin": "user_confirmed",
+      "status": "confirmed",
+      "source": "用户明确：首版不需要支持在医院没网络时查看提前下载的病历。",
+      "statement": "无离线下载和离线查阅；临时上传队列不能变成未经授权的离线档案。"
+    },
+    {
+      "id": "RQ-016",
+      "title": "纯 AI 规约驱动交付",
+      "origin": "user_confirmed",
+      "status": "confirmed",
+      "source": "用户明确：这是个纯AI编码的项目，这个项目以规约驱动的编码范式进行，还需要做好规约建设。",
+      "statement": "规约先于业务实现；实现、测试、审查及证据可追溯，不伪报完成。"
+    }
+  ],
+  "invariants": [
+    {
+      "id": "INV-001",
+      "title": "家庭隔离",
+      "statement": "任何数据、搜索、原件、缓存与任务都由服务端当前身份及家庭范围授权。",
+      "requirements": [
+        "RQ-002"
+      ],
+      "status": "adopted_constraint"
+    },
+    {
+      "id": "INV-002",
+      "title": "患者上下文",
+      "statement": "草稿、选择、摘要、请求响应和导出均绑定家庭及患者；切换不串用。",
+      "requirements": [
+        "RQ-003",
+        "RQ-010",
+        "RQ-012"
+      ],
+      "status": "adopted_constraint"
+    },
+    {
+      "id": "INV-003",
+      "title": "原件与持久化",
+      "statement": "原件不可原地覆盖；服务端验证可靠保存；上传与识别任务分别幂等。",
+      "requirements": [
+        "RQ-004",
+        "RQ-005"
+      ],
+      "status": "adopted_constraint"
+    },
+    {
+      "id": "INV-004",
+      "title": "字段可信度",
+      "statement": "未确认字段不能作为确定事实进入趋势和 AI 输入；确认可按字段进行。",
+      "requirements": [
+        "RQ-006",
+        "RQ-008",
+        "RQ-011"
+      ],
+      "status": "adopted_constraint"
+    },
+    {
+      "id": "INV-005",
+      "title": "并发不丢更正",
+      "statement": "写入携带预期版本；后台任务不覆盖人工确认，不静默覆盖并发修改。",
+      "requirements": [
+        "RQ-006"
+      ],
+      "status": "adopted_constraint"
+    },
+    {
+      "id": "INV-006",
+      "title": "摘要快照",
+      "statement": "生成正文及引用版本不可随原件更正被悄悄改写；来源变化标记失效。",
+      "requirements": [
+        "RQ-011"
+      ],
+      "status": "adopted_constraint"
+    },
+    {
+      "id": "INV-007",
+      "title": "删除传播",
+      "statement": "删除、改归属须撤出搜索、指标、摘要；旧任务不能让对象复活。",
+      "requirements": [
+        "RQ-007",
+        "RQ-011"
+      ],
+      "status": "adopted_constraint"
+    },
+    {
+      "id": "INV-008",
+      "title": "资格实时校验",
+      "statement": "旧会话、幂等重放、任务执行与下载均检查当前家庭资格。",
+      "requirements": [
+        "RQ-002",
+        "RQ-012"
+      ],
+      "status": "adopted_constraint"
+    },
+    {
+      "id": "INV-009",
+      "title": "重复不混同",
+      "statement": "同份报告多原件可合并计数；同日同值独立检查不静默合并。",
+      "requirements": [
+        "RQ-004",
+        "RQ-008"
+      ],
+      "status": "adopted_constraint"
+    },
+    {
+      "id": "INV-010",
+      "title": "通知版本",
+      "statement": "通知实例绑定提醒版本及接收资格；延期、取消、完成使旧实例失效。",
+      "requirements": [
+        "RQ-009"
+      ],
+      "status": "adopted_constraint"
+    },
+    {
+      "id": "INV-011",
+      "title": "导出清单一致",
+      "statement": "范围、患者、资料版本与页段固定；缺失或变化不得静默略过。",
+      "requirements": [
+        "RQ-012"
+      ],
+      "status": "adopted_constraint"
+    },
+    {
+      "id": "INV-012",
+      "title": "证据分层",
+      "statement": "规约检查、模拟测试、集成、真机、上线证据分开；过期证据不能支撑完成。",
+      "requirements": [
+        "RQ-016"
+      ],
+      "status": "adopted_constraint"
+    }
+  ]
+}

@@ -1,0 +1,2214 @@
+{
+  "generatedFrom": "../../specs/contracts/openapi.json",
+  "sourceSha256": "daaf868e872ceec8cfd895d971b590cd9967a54fca596e45481ec1264e0c9514",
+  "operations": {
+    "createFamily": {
+      "method": "POST",
+      "path": "/families",
+      "parameters": [
+        {
+          "name": "Idempotency-Key",
+          "in": "header",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        }
+      ],
+      "request": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "\\S",
+            "description": "按 Unicode 码点计数；必须包含至少一个非空白字符。服务端不静默截断或修改值。"
+          }
+        },
+        "required": [
+          "displayName"
+        ],
+        "examples": [
+          {
+            "displayName": "我们的家"
+          }
+        ]
+      },
+      "responses": {
+        "201": {
+          "description": "家庭及首个管理员资格已原子创建。",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "type": "string",
+                "const": "no-store"
+              },
+              "required": false
+            },
+            "Idempotency-Replayed": {
+              "schema": {
+                "type": "boolean"
+              },
+              "required": false
+            }
+          },
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "family": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "displayName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "pattern": "\\S",
+                    "description": "按 Unicode 码点计数；必须包含至少一个非空白字符。服务端不静默截断或修改值。"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "id",
+                  "displayName",
+                  "version"
+                ],
+                "examples": [
+                  {
+                    "id": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                    "displayName": "我们的家",
+                    "version": 1
+                  }
+                ]
+              },
+              "currentMembership": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "familyId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "accountId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "admin",
+                      "member"
+                    ]
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "removed"
+                    ]
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "familyId",
+                  "accountId",
+                  "role",
+                  "status",
+                  "version"
+                ]
+              }
+            },
+            "required": [
+              "family",
+              "currentMembership"
+            ],
+            "examples": [
+              {
+                "family": {
+                  "id": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                  "displayName": "我们的家",
+                  "version": 1
+                },
+                "currentMembership": {
+                  "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                  "accountId": "78c4b180-3d77-4287-b2c8-18c065736149",
+                  "role": "admin",
+                  "status": "active",
+                  "version": 1
+                }
+              }
+            ]
+          }
+        },
+        "400": {
+          "description": "400 请求编码/JSON 语法无效。有效认证仍须先完成；不得回显请求正文。",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "type": "string",
+                "const": "no-store"
+              },
+              "required": false
+            }
+          },
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "BAD_REQUEST",
+                  "UNAUTHENTICATED",
+                  "NOT_FOUND",
+                  "VALIDATION_FAILED",
+                  "IDEMPOTENCY_CONFLICT",
+                  "IDEMPOTENCY_IN_PROGRESS",
+                  "SERVICE_UNAVAILABLE"
+                ]
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "description": "公开的稳定通用文案，不回显患者、家庭或底层存储信息。"
+              },
+              "requestId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "violations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "field": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120,
+                      "description": "仅公开请求字段路径，不包含值。"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "required",
+                        "invalid",
+                        "too_long",
+                        "out_of_range",
+                        "unknown_field"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "field",
+                    "reason"
+                  ]
+                },
+                "maxItems": 20
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "requestId"
+            ]
+          }
+        },
+        "401": {
+          "description": "401 没有有效认证。可信认证适配器验证失败、过期或已撤销的会话均返回此响应；不尝试按对象标识查询业务数据。",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "type": "string",
+                "const": "no-store"
+              },
+              "required": false
+            },
+            "WWW-Authenticate": {
+              "schema": {
+                "type": "string",
+                "const": "Bearer"
+              },
+              "required": false
+            }
+          },
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "BAD_REQUEST",
+                  "UNAUTHENTICATED",
+                  "NOT_FOUND",
+                  "VALIDATION_FAILED",
+                  "IDEMPOTENCY_CONFLICT",
+                  "IDEMPOTENCY_IN_PROGRESS",
+                  "SERVICE_UNAVAILABLE"
+                ]
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "description": "公开的稳定通用文案，不回显患者、家庭或底层存储信息。"
+              },
+              "requestId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "violations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "field": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120,
+                      "description": "仅公开请求字段路径，不包含值。"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "required",
+                        "invalid",
+                        "too_long",
+                        "out_of_range",
+                        "unknown_field"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "field",
+                    "reason"
+                  ]
+                },
+                "maxItems": 20
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "requestId"
+            ]
+          }
+        },
+        "404": {
+          "description": "404 资源不存在或当前账号无有效访问资格。相同结构、代码与文案，不能区分其他家庭的存在性；不得包含其元数据。",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "type": "string",
+                "const": "no-store"
+              },
+              "required": false
+            }
+          },
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "BAD_REQUEST",
+                  "UNAUTHENTICATED",
+                  "NOT_FOUND",
+                  "VALIDATION_FAILED",
+                  "IDEMPOTENCY_CONFLICT",
+                  "IDEMPOTENCY_IN_PROGRESS",
+                  "SERVICE_UNAVAILABLE"
+                ]
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "description": "公开的稳定通用文案，不回显患者、家庭或底层存储信息。"
+              },
+              "requestId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "violations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "field": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120,
+                      "description": "仅公开请求字段路径，不包含值。"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "required",
+                        "invalid",
+                        "too_long",
+                        "out_of_range",
+                        "unknown_field"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "field",
+                    "reason"
+                  ]
+                },
+                "maxItems": 20
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "requestId"
+            ]
+          }
+        },
+        "409": {
+          "description": "409 相同作用域的幂等键已绑定不同有效请求体，返回 IDEMPOTENCY_CONFLICT；相同请求仍处理中，返回 IDEMPOTENCY_IN_PROGRESS 及 Retry-After，客户端用同一键重试。不得返回第一次请求的敏感参数。",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "type": "string",
+                "const": "no-store"
+              },
+              "required": false
+            },
+            "Retry-After": {
+              "schema": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "required": false
+            }
+          },
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "BAD_REQUEST",
+                  "UNAUTHENTICATED",
+                  "NOT_FOUND",
+                  "VALIDATION_FAILED",
+                  "IDEMPOTENCY_CONFLICT",
+                  "IDEMPOTENCY_IN_PROGRESS",
+                  "SERVICE_UNAVAILABLE"
+                ]
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "description": "公开的稳定通用文案，不回显患者、家庭或底层存储信息。"
+              },
+              "requestId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "violations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "field": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120,
+                      "description": "仅公开请求字段路径，不包含值。"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "required",
+                        "invalid",
+                        "too_long",
+                        "out_of_range",
+                        "unknown_field"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "field",
+                    "reason"
+                  ]
+                },
+                "maxItems": 20
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "requestId"
+            ]
+          }
+        },
+        "422": {
+          "description": "422 已认证且目标家庭授权通过后的字段/参数错误。birthDate 必须经过真实日历与未来日期校验，不能仅依赖 Schema format 注解。无效、已失效或跨家庭游标均使用 cursor 字段的通用错误。",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "type": "string",
+                "const": "no-store"
+              },
+              "required": false
+            }
+          },
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "BAD_REQUEST",
+                  "UNAUTHENTICATED",
+                  "NOT_FOUND",
+                  "VALIDATION_FAILED",
+                  "IDEMPOTENCY_CONFLICT",
+                  "IDEMPOTENCY_IN_PROGRESS",
+                  "SERVICE_UNAVAILABLE"
+                ]
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "description": "公开的稳定通用文案，不回显患者、家庭或底层存储信息。"
+              },
+              "requestId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "violations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "field": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120,
+                      "description": "仅公开请求字段路径，不包含值。"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "required",
+                        "invalid",
+                        "too_long",
+                        "out_of_range",
+                        "unknown_field"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "field",
+                    "reason"
+                  ]
+                },
+                "maxItems": 20
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "requestId"
+            ]
+          }
+        },
+        "503": {
+          "description": "503 依赖或持久化服务不可用；客户端保留同一幂等键重试。不得返回部分提交的成功结果。",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "type": "string",
+                "const": "no-store"
+              },
+              "required": false
+            }
+          },
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "BAD_REQUEST",
+                  "UNAUTHENTICATED",
+                  "NOT_FOUND",
+                  "VALIDATION_FAILED",
+                  "IDEMPOTENCY_CONFLICT",
+                  "IDEMPOTENCY_IN_PROGRESS",
+                  "SERVICE_UNAVAILABLE"
+                ]
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "description": "公开的稳定通用文案，不回显患者、家庭或底层存储信息。"
+              },
+              "requestId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "violations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "field": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120,
+                      "description": "仅公开请求字段路径，不包含值。"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "required",
+                        "invalid",
+                        "too_long",
+                        "out_of_range",
+                        "unknown_field"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "field",
+                    "reason"
+                  ]
+                },
+                "maxItems": 20
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "requestId"
+            ]
+          }
+        }
+      }
+    },
+    "createPatient": {
+      "method": "POST",
+      "path": "/families/{familyId}/patients",
+      "parameters": [
+        {
+          "name": "familyId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "Idempotency-Key",
+          "in": "header",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          }
+        }
+      ],
+      "request": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "\\S",
+            "description": "按 Unicode 码点计数；必须包含至少一个非空白字符。服务端不静默截断或修改值。"
+          },
+          "birthDate": {
+            "type": "string",
+            "format": "date",
+            "description": "可省略；不接受 null、空串、不存在的日历日期或晚于服务端 UTC 当前日期的日期。只有确知年月日时填写，不补造具体日期。"
+          }
+        },
+        "required": [
+          "displayName"
+        ],
+        "examples": [
+          {
+            "displayName": "爸爸"
+          }
+        ]
+      },
+      "responses": {
+        "201": {
+          "description": "患者档案已创建，与登录账号独立。",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "type": "string",
+                "const": "no-store"
+              },
+              "required": false
+            },
+            "Idempotency-Replayed": {
+              "schema": {
+                "type": "boolean"
+              },
+              "required": false
+            }
+          },
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "familyId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "displayName": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "\\S",
+                "description": "按 Unicode 码点计数；必须包含至少一个非空白字符。服务端不静默截断或修改值。"
+              },
+              "birthDate": {
+                "type": "string",
+                "format": "date"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "服务端 UTC 时间，RFC 3339，以 Z 结尾。"
+              }
+            },
+            "required": [
+              "id",
+              "familyId",
+              "displayName",
+              "version",
+              "createdAt"
+            ],
+            "examples": [
+              {
+                "id": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+                "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                "displayName": "小禾",
+                "birthDate": "2019-05-20",
+                "version": 1,
+                "createdAt": "2026-12-01T02:00:00Z"
+              }
+            ]
+          }
+        },
+        "400": {
+          "description": "400 请求编码/JSON 语法无效。有效认证仍须先完成；不得回显请求正文。",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "type": "string",
+                "const": "no-store"
+              },
+              "required": false
+            }
+          },
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "BAD_REQUEST",
+                  "UNAUTHENTICATED",
+                  "NOT_FOUND",
+                  "VALIDATION_FAILED",
+                  "IDEMPOTENCY_CONFLICT",
+                  "IDEMPOTENCY_IN_PROGRESS",
+                  "SERVICE_UNAVAILABLE"
+                ]
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "description": "公开的稳定通用文案，不回显患者、家庭或底层存储信息。"
+              },
+              "requestId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "violations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "field": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120,
+                      "description": "仅公开请求字段路径，不包含值。"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "required",
+                        "invalid",
+                        "too_long",
+                        "out_of_range",
+                        "unknown_field"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "field",
+                    "reason"
+                  ]
+                },
+                "maxItems": 20
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "requestId"
+            ]
+          }
+        },
+        "401": {
+          "description": "401 没有有效认证。可信认证适配器验证失败、过期或已撤销的会话均返回此响应；不尝试按对象标识查询业务数据。",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "type": "string",
+                "const": "no-store"
+              },
+              "required": false
+            },
+            "WWW-Authenticate": {
+              "schema": {
+                "type": "string",
+                "const": "Bearer"
+              },
+              "required": false
+            }
+          },
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "BAD_REQUEST",
+                  "UNAUTHENTICATED",
+                  "NOT_FOUND",
+                  "VALIDATION_FAILED",
+                  "IDEMPOTENCY_CONFLICT",
+                  "IDEMPOTENCY_IN_PROGRESS",
+                  "SERVICE_UNAVAILABLE"
+                ]
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "description": "公开的稳定通用文案，不回显患者、家庭或底层存储信息。"
+              },
+              "requestId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "violations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "field": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120,
+                      "description": "仅公开请求字段路径，不包含值。"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "required",
+                        "invalid",
+                        "too_long",
+                        "out_of_range",
+                        "unknown_field"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "field",
+                    "reason"
+                  ]
+                },
+                "maxItems": 20
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "requestId"
+            ]
+          }
+        },
+        "404": {
+          "description": "404 资源不存在或当前账号无有效访问资格。相同结构、代码与文案，不能区分其他家庭的存在性；不得包含其元数据。",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "type": "string",
+                "const": "no-store"
+              },
+              "required": false
+            }
+          },
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "BAD_REQUEST",
+                  "UNAUTHENTICATED",
+                  "NOT_FOUND",
+                  "VALIDATION_FAILED",
+                  "IDEMPOTENCY_CONFLICT",
+                  "IDEMPOTENCY_IN_PROGRESS",
+                  "SERVICE_UNAVAILABLE"
+                ]
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "description": "公开的稳定通用文案，不回显患者、家庭或底层存储信息。"
+              },
+              "requestId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "violations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "field": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120,
+                      "description": "仅公开请求字段路径，不包含值。"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "required",
+                        "invalid",
+                        "too_long",
+                        "out_of_range",
+                        "unknown_field"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "field",
+                    "reason"
+                  ]
+                },
+                "maxItems": 20
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "requestId"
+            ]
+          }
+        },
+        "409": {
+          "description": "409 相同作用域的幂等键已绑定不同有效请求体，返回 IDEMPOTENCY_CONFLICT；相同请求仍处理中，返回 IDEMPOTENCY_IN_PROGRESS 及 Retry-After，客户端用同一键重试。不得返回第一次请求的敏感参数。",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "type": "string",
+                "const": "no-store"
+              },
+              "required": false
+            },
+            "Retry-After": {
+              "schema": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "required": false
+            }
+          },
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "BAD_REQUEST",
+                  "UNAUTHENTICATED",
+                  "NOT_FOUND",
+                  "VALIDATION_FAILED",
+                  "IDEMPOTENCY_CONFLICT",
+                  "IDEMPOTENCY_IN_PROGRESS",
+                  "SERVICE_UNAVAILABLE"
+                ]
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "description": "公开的稳定通用文案，不回显患者、家庭或底层存储信息。"
+              },
+              "requestId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "violations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "field": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120,
+                      "description": "仅公开请求字段路径，不包含值。"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "required",
+                        "invalid",
+                        "too_long",
+                        "out_of_range",
+                        "unknown_field"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "field",
+                    "reason"
+                  ]
+                },
+                "maxItems": 20
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "requestId"
+            ]
+          }
+        },
+        "422": {
+          "description": "422 已认证且目标家庭授权通过后的字段/参数错误。birthDate 必须经过真实日历与未来日期校验，不能仅依赖 Schema format 注解。无效、已失效或跨家庭游标均使用 cursor 字段的通用错误。",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "type": "string",
+                "const": "no-store"
+              },
+              "required": false
+            }
+          },
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "BAD_REQUEST",
+                  "UNAUTHENTICATED",
+                  "NOT_FOUND",
+                  "VALIDATION_FAILED",
+                  "IDEMPOTENCY_CONFLICT",
+                  "IDEMPOTENCY_IN_PROGRESS",
+                  "SERVICE_UNAVAILABLE"
+                ]
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "description": "公开的稳定通用文案，不回显患者、家庭或底层存储信息。"
+              },
+              "requestId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "violations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "field": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120,
+                      "description": "仅公开请求字段路径，不包含值。"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "required",
+                        "invalid",
+                        "too_long",
+                        "out_of_range",
+                        "unknown_field"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "field",
+                    "reason"
+                  ]
+                },
+                "maxItems": 20
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "requestId"
+            ]
+          }
+        },
+        "503": {
+          "description": "503 依赖或持久化服务不可用；客户端保留同一幂等键重试。不得返回部分提交的成功结果。",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "type": "string",
+                "const": "no-store"
+              },
+              "required": false
+            }
+          },
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "BAD_REQUEST",
+                  "UNAUTHENTICATED",
+                  "NOT_FOUND",
+                  "VALIDATION_FAILED",
+                  "IDEMPOTENCY_CONFLICT",
+                  "IDEMPOTENCY_IN_PROGRESS",
+                  "SERVICE_UNAVAILABLE"
+                ]
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "description": "公开的稳定通用文案，不回显患者、家庭或底层存储信息。"
+              },
+              "requestId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "violations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "field": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120,
+                      "description": "仅公开请求字段路径，不包含值。"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "required",
+                        "invalid",
+                        "too_long",
+                        "out_of_range",
+                        "unknown_field"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "field",
+                    "reason"
+                  ]
+                },
+                "maxItems": 20
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "requestId"
+            ]
+          }
+        }
+      }
+    },
+    "listPatients": {
+      "method": "GET",
+      "path": "/families/{familyId}/patients",
+      "parameters": [
+        {
+          "name": "familyId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "cursor",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          }
+        },
+        {
+          "name": "pageSize",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          }
+        }
+      ],
+      "request": null,
+      "responses": {
+        "200": {
+          "description": "已授权家庭的患者分页结果。",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "type": "string",
+                "const": "no-store"
+              },
+              "required": false
+            }
+          },
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "familyId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "displayName": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80,
+                      "pattern": "\\S",
+                      "description": "按 Unicode 码点计数；必须包含至少一个非空白字符。服务端不静默截断或修改值。"
+                    },
+                    "birthDate": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "服务端 UTC 时间，RFC 3339，以 Z 结尾。"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "familyId",
+                    "displayName",
+                    "version",
+                    "createdAt"
+                  ],
+                  "examples": [
+                    {
+                      "id": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+                      "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                      "displayName": "小禾",
+                      "birthDate": "2019-05-20",
+                      "version": 1,
+                      "createdAt": "2026-12-01T02:00:00Z"
+                    }
+                  ]
+                },
+                "maxItems": 100
+              },
+              "nextCursor": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 2048,
+                "description": "不透明游标；null 表示没有下一页。"
+              }
+            },
+            "required": [
+              "items",
+              "nextCursor"
+            ],
+            "examples": [
+              {
+                "items": [
+                  {
+                    "id": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+                    "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                    "displayName": "小禾",
+                    "birthDate": "2019-05-20",
+                    "version": 1,
+                    "createdAt": "2026-12-01T02:00:00Z"
+                  },
+                  {
+                    "id": "0d71bef4-28a8-4e26-959d-ef20b0c62192",
+                    "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                    "displayName": "爸爸",
+                    "version": 1,
+                    "createdAt": "2026-12-01T02:01:00Z"
+                  }
+                ],
+                "nextCursor": null
+              }
+            ]
+          }
+        },
+        "400": {
+          "description": "400 请求编码/JSON 语法无效。有效认证仍须先完成；不得回显请求正文。",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "type": "string",
+                "const": "no-store"
+              },
+              "required": false
+            }
+          },
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "BAD_REQUEST",
+                  "UNAUTHENTICATED",
+                  "NOT_FOUND",
+                  "VALIDATION_FAILED",
+                  "IDEMPOTENCY_CONFLICT",
+                  "IDEMPOTENCY_IN_PROGRESS",
+                  "SERVICE_UNAVAILABLE"
+                ]
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "description": "公开的稳定通用文案，不回显患者、家庭或底层存储信息。"
+              },
+              "requestId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "violations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "field": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120,
+                      "description": "仅公开请求字段路径，不包含值。"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "required",
+                        "invalid",
+                        "too_long",
+                        "out_of_range",
+                        "unknown_field"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "field",
+                    "reason"
+                  ]
+                },
+                "maxItems": 20
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "requestId"
+            ]
+          }
+        },
+        "401": {
+          "description": "401 没有有效认证。可信认证适配器验证失败、过期或已撤销的会话均返回此响应；不尝试按对象标识查询业务数据。",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "type": "string",
+                "const": "no-store"
+              },
+              "required": false
+            },
+            "WWW-Authenticate": {
+              "schema": {
+                "type": "string",
+                "const": "Bearer"
+              },
+              "required": false
+            }
+          },
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "BAD_REQUEST",
+                  "UNAUTHENTICATED",
+                  "NOT_FOUND",
+                  "VALIDATION_FAILED",
+                  "IDEMPOTENCY_CONFLICT",
+                  "IDEMPOTENCY_IN_PROGRESS",
+                  "SERVICE_UNAVAILABLE"
+                ]
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "description": "公开的稳定通用文案，不回显患者、家庭或底层存储信息。"
+              },
+              "requestId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "violations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "field": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120,
+                      "description": "仅公开请求字段路径，不包含值。"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "required",
+                        "invalid",
+                        "too_long",
+                        "out_of_range",
+                        "unknown_field"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "field",
+                    "reason"
+                  ]
+                },
+                "maxItems": 20
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "requestId"
+            ]
+          }
+        },
+        "404": {
+          "description": "404 资源不存在或当前账号无有效访问资格。相同结构、代码与文案，不能区分其他家庭的存在性；不得包含其元数据。",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "type": "string",
+                "const": "no-store"
+              },
+              "required": false
+            }
+          },
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "BAD_REQUEST",
+                  "UNAUTHENTICATED",
+                  "NOT_FOUND",
+                  "VALIDATION_FAILED",
+                  "IDEMPOTENCY_CONFLICT",
+                  "IDEMPOTENCY_IN_PROGRESS",
+                  "SERVICE_UNAVAILABLE"
+                ]
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "description": "公开的稳定通用文案，不回显患者、家庭或底层存储信息。"
+              },
+              "requestId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "violations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "field": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120,
+                      "description": "仅公开请求字段路径，不包含值。"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "required",
+                        "invalid",
+                        "too_long",
+                        "out_of_range",
+                        "unknown_field"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "field",
+                    "reason"
+                  ]
+                },
+                "maxItems": 20
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "requestId"
+            ]
+          }
+        },
+        "422": {
+          "description": "422 已认证且目标家庭授权通过后的字段/参数错误。birthDate 必须经过真实日历与未来日期校验，不能仅依赖 Schema format 注解。无效、已失效或跨家庭游标均使用 cursor 字段的通用错误。",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "type": "string",
+                "const": "no-store"
+              },
+              "required": false
+            }
+          },
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "BAD_REQUEST",
+                  "UNAUTHENTICATED",
+                  "NOT_FOUND",
+                  "VALIDATION_FAILED",
+                  "IDEMPOTENCY_CONFLICT",
+                  "IDEMPOTENCY_IN_PROGRESS",
+                  "SERVICE_UNAVAILABLE"
+                ]
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "description": "公开的稳定通用文案，不回显患者、家庭或底层存储信息。"
+              },
+              "requestId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "violations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "field": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120,
+                      "description": "仅公开请求字段路径，不包含值。"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "required",
+                        "invalid",
+                        "too_long",
+                        "out_of_range",
+                        "unknown_field"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "field",
+                    "reason"
+                  ]
+                },
+                "maxItems": 20
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "requestId"
+            ]
+          }
+        },
+        "503": {
+          "description": "503 依赖或持久化服务不可用；客户端保留同一幂等键重试。不得返回部分提交的成功结果。",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "type": "string",
+                "const": "no-store"
+              },
+              "required": false
+            }
+          },
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "BAD_REQUEST",
+                  "UNAUTHENTICATED",
+                  "NOT_FOUND",
+                  "VALIDATION_FAILED",
+                  "IDEMPOTENCY_CONFLICT",
+                  "IDEMPOTENCY_IN_PROGRESS",
+                  "SERVICE_UNAVAILABLE"
+                ]
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "description": "公开的稳定通用文案，不回显患者、家庭或底层存储信息。"
+              },
+              "requestId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "violations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "field": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120,
+                      "description": "仅公开请求字段路径，不包含值。"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "required",
+                        "invalid",
+                        "too_long",
+                        "out_of_range",
+                        "unknown_field"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "field",
+                    "reason"
+                  ]
+                },
+                "maxItems": 20
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "requestId"
+            ]
+          }
+        }
+      }
+    },
+    "getPatient": {
+      "method": "GET",
+      "path": "/families/{familyId}/patients/{patientId}",
+      "parameters": [
+        {
+          "name": "familyId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "patientId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "request": null,
+      "responses": {
+        "200": {
+          "description": "已授权的患者档案。",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "type": "string",
+                "const": "no-store"
+              },
+              "required": false
+            }
+          },
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "familyId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "displayName": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "\\S",
+                "description": "按 Unicode 码点计数；必须包含至少一个非空白字符。服务端不静默截断或修改值。"
+              },
+              "birthDate": {
+                "type": "string",
+                "format": "date"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "服务端 UTC 时间，RFC 3339，以 Z 结尾。"
+              }
+            },
+            "required": [
+              "id",
+              "familyId",
+              "displayName",
+              "version",
+              "createdAt"
+            ],
+            "examples": [
+              {
+                "id": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+                "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                "displayName": "小禾",
+                "birthDate": "2019-05-20",
+                "version": 1,
+                "createdAt": "2026-12-01T02:00:00Z"
+              }
+            ]
+          }
+        },
+        "400": {
+          "description": "400 请求编码/JSON 语法无效。有效认证仍须先完成；不得回显请求正文。",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "type": "string",
+                "const": "no-store"
+              },
+              "required": false
+            }
+          },
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "BAD_REQUEST",
+                  "UNAUTHENTICATED",
+                  "NOT_FOUND",
+                  "VALIDATION_FAILED",
+                  "IDEMPOTENCY_CONFLICT",
+                  "IDEMPOTENCY_IN_PROGRESS",
+                  "SERVICE_UNAVAILABLE"
+                ]
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "description": "公开的稳定通用文案，不回显患者、家庭或底层存储信息。"
+              },
+              "requestId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "violations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "field": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120,
+                      "description": "仅公开请求字段路径，不包含值。"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "required",
+                        "invalid",
+                        "too_long",
+                        "out_of_range",
+                        "unknown_field"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "field",
+                    "reason"
+                  ]
+                },
+                "maxItems": 20
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "requestId"
+            ]
+          }
+        },
+        "401": {
+          "description": "401 没有有效认证。可信认证适配器验证失败、过期或已撤销的会话均返回此响应；不尝试按对象标识查询业务数据。",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "type": "string",
+                "const": "no-store"
+              },
+              "required": false
+            },
+            "WWW-Authenticate": {
+              "schema": {
+                "type": "string",
+                "const": "Bearer"
+              },
+              "required": false
+            }
+          },
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "BAD_REQUEST",
+                  "UNAUTHENTICATED",
+                  "NOT_FOUND",
+                  "VALIDATION_FAILED",
+                  "IDEMPOTENCY_CONFLICT",
+                  "IDEMPOTENCY_IN_PROGRESS",
+                  "SERVICE_UNAVAILABLE"
+                ]
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "description": "公开的稳定通用文案，不回显患者、家庭或底层存储信息。"
+              },
+              "requestId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "violations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "field": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120,
+                      "description": "仅公开请求字段路径，不包含值。"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "required",
+                        "invalid",
+                        "too_long",
+                        "out_of_range",
+                        "unknown_field"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "field",
+                    "reason"
+                  ]
+                },
+                "maxItems": 20
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "requestId"
+            ]
+          }
+        },
+        "404": {
+          "description": "404 资源不存在或当前账号无有效访问资格。相同结构、代码与文案，不能区分其他家庭的存在性；不得包含其元数据。",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "type": "string",
+                "const": "no-store"
+              },
+              "required": false
+            }
+          },
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "BAD_REQUEST",
+                  "UNAUTHENTICATED",
+                  "NOT_FOUND",
+                  "VALIDATION_FAILED",
+                  "IDEMPOTENCY_CONFLICT",
+                  "IDEMPOTENCY_IN_PROGRESS",
+                  "SERVICE_UNAVAILABLE"
+                ]
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "description": "公开的稳定通用文案，不回显患者、家庭或底层存储信息。"
+              },
+              "requestId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "violations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "field": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120,
+                      "description": "仅公开请求字段路径，不包含值。"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "required",
+                        "invalid",
+                        "too_long",
+                        "out_of_range",
+                        "unknown_field"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "field",
+                    "reason"
+                  ]
+                },
+                "maxItems": 20
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "requestId"
+            ]
+          }
+        },
+        "422": {
+          "description": "422 已认证且目标家庭授权通过后的字段/参数错误。birthDate 必须经过真实日历与未来日期校验，不能仅依赖 Schema format 注解。无效、已失效或跨家庭游标均使用 cursor 字段的通用错误。",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "type": "string",
+                "const": "no-store"
+              },
+              "required": false
+            }
+          },
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "BAD_REQUEST",
+                  "UNAUTHENTICATED",
+                  "NOT_FOUND",
+                  "VALIDATION_FAILED",
+                  "IDEMPOTENCY_CONFLICT",
+                  "IDEMPOTENCY_IN_PROGRESS",
+                  "SERVICE_UNAVAILABLE"
+                ]
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "description": "公开的稳定通用文案，不回显患者、家庭或底层存储信息。"
+              },
+              "requestId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "violations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "field": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120,
+                      "description": "仅公开请求字段路径，不包含值。"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "required",
+                        "invalid",
+                        "too_long",
+                        "out_of_range",
+                        "unknown_field"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "field",
+                    "reason"
+                  ]
+                },
+                "maxItems": 20
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "requestId"
+            ]
+          }
+        },
+        "503": {
+          "description": "503 依赖或持久化服务不可用；客户端保留同一幂等键重试。不得返回部分提交的成功结果。",
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "type": "string",
+                "const": "no-store"
+              },
+              "required": false
+            }
+          },
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "BAD_REQUEST",
+                  "UNAUTHENTICATED",
+                  "NOT_FOUND",
+                  "VALIDATION_FAILED",
+                  "IDEMPOTENCY_CONFLICT",
+                  "IDEMPOTENCY_IN_PROGRESS",
+                  "SERVICE_UNAVAILABLE"
+                ]
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1,
+                "description": "公开的稳定通用文案，不回显患者、家庭或底层存储信息。"
+              },
+              "requestId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "violations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "field": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120,
+                      "description": "仅公开请求字段路径，不包含值。"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "required",
+                        "invalid",
+                        "too_long",
+                        "out_of_range",
+                        "unknown_field"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "field",
+                    "reason"
+                  ]
+                },
+                "maxItems": 20
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "requestId"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

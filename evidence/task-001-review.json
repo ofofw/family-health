@@ -1,0 +1,86 @@
+{
+  "id": "EV-TASK-001-REVIEW-1",
+  "layer": "independent_review",
+  "task": "TASK-001",
+  "spec_digest": "82fffdbbb802567e5341940aae7e74301b7589ca37516d60c7626c12c92a44d9",
+  "code_digest": "0a44ec9de535dad187bcec9db7dd7abead7bd5665db57e8752525cdcbf4d354f",
+  "cases": [
+    "AC-001",
+    "AC-002",
+    "AC-003",
+    "AC-004",
+    "AC-005",
+    "AC-006",
+    "AC-007",
+    "AC-008",
+    "AC-009",
+    "AC-010",
+    "AC-011",
+    "AC-012",
+    "AC-013",
+    "AC-014"
+  ],
+  "command": "cd services/api && npm test（2 轮）；python3 tools/check_specs.py；check_specs spec_digest/code_digest 复算；sha256(openapi.json) vs contract.generated.json sourceSha256；独立探针（过期游标/页大小绑定/lock_timeout 幂等占用）；生产入口缺环境启动拒绝验证；见 evidence/task-001-review.log",
+  "exit_code": 0,
+  "output_path": "evidence/task-001-review.log",
+  "timestamp": "2026-12-01T13:48:30+08:00",
+  "environment": "Linux x86_64 (6.8.0-31-generic); Node v24.22.3 (/opt/node-v24.22.3-linux-x64); PostgreSQL 19.0 (embedded-postgres 19.0.0-beta.20, 仅测试夹具); 依赖由 services/api/package-lock.json 与 tests/integration/package-lock.json 锁定; Python 3.12 (check_specs.py 门禁); 无真实登录供应商、无真机；无 git 历史，范围核对基于文件清单与规约 SHA",
+  "reviewer": "claude-sonnet-5-5 via T3 delegate，独立于实现代理",
+  "verdict": "ready",
+  "findings": [
+    {
+      "id": "IR1-01",
+      "severity": "medium",
+      "blocking": false,
+      "status": "open",
+      "title": "IDEMPOTENCY_IN_PROGRESS（409 + Retry-After）分支无已提交测试覆盖，AC-011 中相关断言组实际为空转",
+      "detail": "tests/integration/slc001.test.mjs:317-349（AC-011）以 10 路并发同键请求验证幂等并发，但服务端单事务在毫秒级完成，先占键者在 3s lock_timeout（services/api/src/db/repository.ts:131）内提交，其余请求全部落入 replay 分支：inProgress 数组在两轮全量运行中均为空，slc001.test.mjs:327-331 的 IDEMPOTENCY_IN_PROGRESS/Retry-After/无对象字段断言从未执行（Vacuous 语义，断言本身并非永真，但守卫条件实际不发生）。审查者以独立探针证实实现正确：用未提交事务占用同键超 3s 后，请求返回 409 IDEMPOTENCY_IN_PROGRESS、Retry-After: 1、body 无 id（waitedMs=3191，见 task-001-review.log 探针段）；释放后同键重试 fresh 201。AC-011 契约允许“处理中 409 或成功重放 201”，故测试不违反验收，但该契约行为的执行证据目前仅存在于审查探针，不在任务证据链中，回归时 55P03→409 映射与 Retry-After 头（errors.ts:50-52）可被无声破坏而不被发现。",
+      "recommendation": "在 slc001.test.mjs 增加确定性用例：独立连接 begin + insert idempotency_keys('in_progress') 并持有超过 3s，断言请求 409 IDEMPOTENCY_IN_PROGRESS、Retry-After ≥ 1、body 无对象字段；释放（rollback）后同键重试为 fresh 201。"
+    },
+    {
+      "id": "IR1-02",
+      "severity": "low",
+      "blocking": false,
+      "status": "open",
+      "title": "游标 TTL 过期路径无测试覆盖",
+      "detail": "services/api/src/http/routes.ts:126 检查 c.exp >= Date.now()（TTL 24h，cursor.ts:19），AC-009（slc001.test.mjs:217-259）覆盖了篡改载荷、篡改签名、非规范 base64url、垃圾输入、跨账号/跨家庭/页大小不一致，但没有过期游标用例——而篡改类用例无法构造“签名有效但已过期”的载荷，必须用签发密钥重签。审查者探针用 harness 的 CURSOR_SECRET 重签 exp=now-1000 的合法游标 → 422 且 violations=[{cursor, invalid}]，实现行为正确（见 task-001-review.log 探针段）。属测试缺口而非实现缺陷。",
+      "recommendation": "增加过期游标用例：测试夹具以 CURSOR_SECRET 重签 exp 在过去的载荷，断言 422 且 violations 恰为 [{field:'cursor', reason:'invalid'}]。"
+    },
+    {
+      "id": "IR1-03",
+      "severity": "low",
+      "blocking": false,
+      "status": "open",
+      "title": "contract.ts 参数校验器缓存键不含 operationId，存在潜伏的同名参数冲突风险",
+      "detail": "services/api/src/contract.ts:74-81, 94-103：validator 缓存键为 `param:${field}`（仅字段名）。当前 createFamily 与 createPatient 的 Idempotency-Key 引用同一 $ref schema、pageSize/cursor 仅 listPatients 使用，无碰撞且行为正确；但若后续切片在其他操作定义同名字段且 schema 不同，将静默复用第一个编译的校验器，产生难以察觉的错误校验。当前不可触发的潜伏缺陷。",
+      "recommendation": "缓存键加入操作标识，如 `${id}:${location}:${field}`。"
+    },
+    {
+      "id": "IR1-04",
+      "severity": "low",
+      "blocking": false,
+      "status": "open",
+      "title": "X-Request-Id 响应头为契约未声明的实现附加语义",
+      "detail": "services/api/src/http/app.ts:46 对所有响应写 X-Request-Id 头；specs/contracts/openapi.json 仅在 Error.requestId 定义请求标识，未声明该响应头。行为与契约不冲突且运维上有益（harness.mjs:130 已断言错误响应中两者一致），但严格按任务“实现不得私造契约没有的语义”的标准，这是实现引入的契约外语义，应在规约侧留痕。",
+      "recommendation": "在下次契约修订（templates/change.md 流程）中补声明 X-Request-Id，或明确记录其为不占契约的基础设施头。"
+    },
+    {
+      "id": "IR1-05",
+      "severity": "low",
+      "blocking": false,
+      "status": "open",
+      "title": "AC-004 未逐页走完列表；AC-007 患者重放分支未直接断言对象计数不变",
+      "detail": "AC-004（slc001.test.mjs:83-107）对含 5 个患者的 A 家庭只取首屏（pageSize=2）断言 items.familyId 归属与 nextCursor 存在，未循环翻页至 nextCursor=null，“逐页列出该家庭”未完整执行；跨页隔离实际由 AC-014 的全量走页+集合比对间接覆盖。AC-007（slc001.test.mjs:163-190）患者重放仅以 replay.body deepEqual first.body（同 id、同字段）间接保证无重复对象，未像 createFamily 分支那样对 counts 做前后相等断言。两处均为充分性缺口而非错误断言。",
+      "recommendation": "AC-004 循环翻页直到 nextCursor=null，断言每页 items.familyId 均为路径家庭且合并序列不重不漏；AC-007 患者重放后补一次 counts(h) 与重放前一致的断言。"
+    },
+    {
+      "id": "IR1-06",
+      "severity": "low",
+      "blocking": false,
+      "status": "open",
+      "title": "services/api devDependencies 中的 embedded-postgres 冗余声明",
+      "detail": "services/api/package.json:28 声明 embedded-postgres@^19.0.0-beta.20，但 services/api/src 与 scripts 无任何引用（grep 确认）；实际使用者是 tests/integration/harness.mjs，且 tests/integration/package.json:11 已声明并自带 package-lock。双处声明不产生错误行为（Node 解析从 tests/integration/node_modules 命中），但误导依赖归属与安装体积，属依赖卫生问题。",
+      "recommendation": "从 services/api/package.json 移除 embedded-postgres（或在 README 注明仅为本地联调便利保留）。"
+    }
+  ]
+}
