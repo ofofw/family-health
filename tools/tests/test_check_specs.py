@@ -1,7 +1,10 @@
 import importlib.util
 import json
+import os
 from pathlib import Path
 import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -209,6 +212,64 @@ class SpecificationChecks(unittest.TestCase):
         self.reject('缺当前代码证据')
         (evidence / 'i.json').write_text(json.dumps(rec('integration', {'task': 'TASK-999'})))
         self.reject('证据未归属已知任务')
+
+    def outside(self):
+        # 仓库之外的可写目录：符号链接攻击的目标位置
+        path = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, path, True)
+        return path
+
+    def test_symlink_replacing_scoped_file_cannot_escape(self):
+        # IR4-03 f2：范围内真实源文件换成指向范围外的链接——不得因 resolve() 逃出范围摘要而静默放行
+        outside = self.outside()
+        target = root = self.root / 'services/api/src/auth.ts'
+        original = target.read_bytes()
+        (outside / 'auth.ts').write_bytes(original)
+        target.unlink(); os.symlink(outside / 'auth.ts', target)
+        self.assertIsNone(checker.code_digest(self.root, ['services/api/', 'tests/integration/']))
+        self.reject('符号链接'); self.reject('缺当前代码证据')
+        (outside / 'auth.ts').write_bytes(original + b'\n// escaped change\n')
+        self.assertIsNone(checker.code_digest(self.root, ['services/api/', 'tests/integration/']), '重绑后改目标内容也不得放行')
+        cli = subprocess.run([sys.executable, str(self.root / 'tools/check_specs.py'), '--root', str(self.root), '--code-digest', 'TASK-001'], capture_output=True, text=True)
+        self.assertEqual((cli.returncode, cli.stdout), (2, '')); self.assertIn('符号链接', cli.stderr)
+
+    def test_symlink_added_or_directory_link_rejected_globally(self):
+        # IR4-03 f1/f3：范围内新增链接、整个目录换成链接（文件从清单消失后不再被追踪）；范围外的链接同样拒绝
+        outside = self.outside()
+        (outside / 'x.kt').write_text('x')
+        (self.root / 'apps/android').mkdir(parents=True, exist_ok=True); os.symlink(outside / 'x.kt', self.root / 'apps/android/Link.kt')
+        self.reject('apps/android/Link.kt'); self.assertIsNone(checker.code_digest(self.root))
+        (self.root / 'apps/android/Link.kt').unlink()
+        shutil.move(self.root / 'services/api/src/db', outside / 'db'); os.symlink(outside / 'db', self.root / 'services/api/src/db')
+        self.reject('services/api/src/db'); self.reject('缺当前代码证据')
+        (self.root / 'services/api/src/db').unlink(); shutil.move(outside / 'db', self.root / 'services/api/src/db')
+        os.symlink(outside / 'nothing', self.root / 'package.json')  # 悬空链接（include 的根级文件）
+        self.reject('package.json')
+
+    def test_symlinks_inside_excluded_components_ignored(self):
+        # node_modules 等被排除组件内部（含组件本身是指向别处的链接）不进代码清单，也不算逃逸
+        outside = self.outside()
+        (outside / 'pkg').mkdir(); (outside / 'bin').mkdir()
+        os.symlink(outside / 'pkg', outside / 'bin' / 'pkg')
+        os.symlink(outside, self.root / 'services/api/node_modules')
+        before = checker.code_digest(self.root, ['services/api/', 'tests/integration/'])
+        self.assertEqual(checker.code_symlinks(self.root), set())
+        self.assertEqual(checker.code_digest(self.root, ['services/api/', 'tests/integration/']), before)
+
+    def test_tasks_json_structure_is_pinned(self):
+        # IR3-05：未知键对摘要不可见，不得携带未申报内容；缺定义字段同样响亮失败
+        original = (self.root / 'specs/tasks.json').read_text()
+        def restore(): (self.root / 'specs/tasks.json').write_text(original)
+        self.change('specs/tasks.json', lambda d: d['tasks'][0].update(hidden='unreviewed')); self.reject('TASK-001 任务对象含未知键'); restore()
+        self.change('specs/tasks.json', lambda d: d.update(extra={'anything': 1})); self.reject('顶层只能含 tasks'); restore()
+        self.change('specs/tasks.json', lambda d: d['tasks'][1].pop('title')); self.reject('TASK-002 缺任务定义字段'); restore()
+        for text in ('[]', '{}', '{"tasks": {}}', '{"tasks": [1]}', 'not json'):
+            with self.subTest(text=text):
+                (self.root / 'specs/tasks.json').write_text(text)
+                self.assertTrue(checker.validate(self.root), '必须返回错误而非抛出异常')
+                cli = subprocess.run([sys.executable, str(self.root / 'tools/check_specs.py'), '--root', str(self.root)], capture_output=True, text=True)
+                self.assertEqual(cli.returncode, 1); self.assertNotIn('Traceback', cli.stderr); self.assertIn('FAIL:', cli.stdout)
+        restore()
 
     def test_check_tool_change_spec_hash(self):
         (self.root / 'tools').mkdir(exist_ok=True)

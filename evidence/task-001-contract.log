@@ -8,10 +8,10 @@ contract.generated.json: 4 operations, source 6c46f3490f77…
 > family-health-api@0.1.0 test:contract
 > node --test ../../tests/integration/contract.test.mjs
 
-✔ 生成物新鲜：重新生成与入库文件逐字节一致，sourceSha256 与 openapi.json 一致 (141.622798ms)
-✔ 生成物覆盖 openapi 全部操作：路径、方法、参数、状态码与响应头 (3.493676ms)
-✔ 运行时 Ajv 接受契约全部示例，并拒绝被破坏的示例 (586.422444ms)
-✔ 参数校验器：Idempotency-Key 与 pageSize 的格式与边界 (227.886868ms)
+✔ 生成物新鲜：重新生成与入库文件逐字节一致，sourceSha256 与 openapi.json 一致 (168.70075ms)
+✔ 生成物覆盖 openapi 全部操作：路径、方法、参数、状态码与响应头 (4.271686ms)
+✔ 运行时 Ajv 接受契约全部示例，并拒绝被破坏的示例 (582.72218ms)
+✔ 参数校验器：Idempotency-Key 与 pageSize 的格式与边界 (249.829659ms)
 ℹ tests 4
 ℹ suites 0
 ℹ pass 4
@@ -19,6 +19,6 @@ contract.generated.json: 4 operations, source 6c46f3490f77…
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 1433.268365
+ℹ duration_ms 1545.895072
 
 exit_code=0

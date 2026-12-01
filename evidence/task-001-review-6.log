@@ -1,0 +1,16 @@
+# TASK-001 第六轮独立审查运行日志 (review round 6，CHG-005 规约变更后复核)
+# reviewer: claude-sonnet-5-5 via T3 delegate，独立于实现代理（主代理 pi/glm-5.4）
+# report: reviews/001-implementation-6.md（审查员撰写；[审查员结论] 由主代理转录其返回，[主代理] 为主代理在同批收尾时的本地实跑）
+# scope: CHG-005 仅改规约检查工具与措辞（tools/check_specs.py、tools/tests、AGENTS.md 规则 7、specs/workflow.md）；TASK-001 证据因规约快照变化过期，需独立确认本次规约变化不影响 TASK-001
+# project root: /workspace/t3dev/family-health (main@b6af126 + 未提交的 CHG-005 改动)
+# verdict: ready
+[审查员结论] git diff b6af126 -- services tests specs/contracts 为空且无未跟踪文件——契约/实现/测试零改动；evidence/task-001-{contract,integration}.json 已绑新 SPEC 65e2ef64…、
+   code_digest 仍 268fc33a97699643ee4be4cf7c223fe722f56a188cfddcb74a0bcf25f54413c0，log/时间线/sha256 链（6c46f349…）自洽；副本 npm test → build + 4/4 + 14/14 全绿，
+   重新生成的 contract.generated.json 与 dist/http/app.js 与真仓库逐字节一致，.data 无残留；产品代码与检查器零耦合，新门禁规则（符号链接拒绝、tasks.json 结构固定）对现行树零触发。
+[审查员 findings] IR6I-01（info）TASK-001 note 载旧时点信息；IR6I-02（info）evidence/README.md 仍指向 review-5。两项均为收尾文字同步，随本批完成（见 tasks.json note 与 evidence/README.md）。
+[主代理 2026-12-01T21:51:05+08:00] CHG-005 改动后本机实跑（1 CPU，串行）
+$ python3 tools/check_specs.py --code-digest TASK-001 / --code-digest / --task-digest
+CODE 268fc33a97699643ee4be4cf7c223fe722f56a188cfddcb74a0bcf25f54413c0（与 review-5 相同） | 全量 571babe1f8449c65dff71f2d018b97c741341b9846c5d8e1cd0f7a157c0bd4a4 | TASKDEF 1f825e0a…（未变）
+$ 旧版检查器（git show HEAD:tools/check_specs.py）与新版本在无符号链接的真实树上：范围摘要、全量摘要、任务定义摘要逐字节相同
+$ cd services/api && npm run build && npm run test:contract && npm run test:integration → 4/4 + 14/14（evidence/task-001-{contract,integration}.json 按新 SPEC 重生成，exit 0）
+exit_code=0

@@ -4,6 +4,7 @@ import argparse
 import datetime
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import sys
@@ -17,6 +18,9 @@ OPERATIONAL_STATE = ['specs/tasks.json']
 # 运行态文件里的任务定义字段（语义内容）另行汇总为 task_definitions_digest，由切片就绪审查记录绑定：
 # 定义一旦弱化（缩 cases、删 depends_on/证据层、改范围）就绪审查即过期，不会静默通过。
 TASK_DEFINITION_FIELDS = ('title', 'slice', 'requirements', 'cases', 'allowed_paths', 'required_evidence', 'depends_on', 'blocking_decisions')
+# 运行态文件的结构同样固定：顶层只能有 tasks，任务对象只能是定义字段 + id + status/evidence/note。
+# 未知键对两个摘要都不可见，可能携带未申报内容，因此响亮失败（IR3-05）。
+TASK_KEYS = {'id', 'status', 'evidence', 'note', *TASK_DEFINITION_FIELDS}
 
 
 def digest(root, paths):
@@ -35,7 +39,7 @@ def spec_digest(root):
 
 def task_definitions_digest(root):
     tasks = json.loads((root / 'specs/tasks.json').read_text())['tasks']
-    defs = {t['id']: {k: t.get(k) for k in TASK_DEFINITION_FIELDS} for t in tasks}
+    defs = {t['id']: {k: t.get(k) for k in TASK_DEFINITION_FIELDS} for t in tasks if isinstance(t, dict) and isinstance(t.get('id'), str)}
     return hashlib.sha256(json.dumps(defs, sort_keys=True, ensure_ascii=False, separators=(',', ':')).encode()).hexdigest()
 
 
@@ -52,13 +56,42 @@ def code_files(root):
             and not any(p.name.startswith(prefix) for prefix in config['exclude_prefixes'])}
 
 
+def code_symlinks(root):
+    """代码清单范围内出现的符号链接（文件与目录都算，被排除的组件内部不算）。
+    链接会让文件按目标位置解析而逃出任务范围，或让整个目录从清单消失后不再被追踪，因此摘要对它不可信（IR4-03）。"""
+    config = json.loads((root / 'specs/snapshot-inputs.json').read_text())['implementation']
+    components = set(config['exclude_components'])
+    def skipped(p):
+        return (p.name in config['exclude_names'] or p.suffix in config['exclude_suffixes']
+                or any(p.name.startswith(prefix) for prefix in config['exclude_prefixes']))
+    found = set()
+    for pattern in config['include']:
+        top = root if pattern == '*' else root / pattern[:-3]  # 'apps/**' → apps；'*' → 仓库根
+        if top.name in components or not top.is_dir() and not top.is_symlink():
+            if top.is_symlink() and not skipped(top):
+                found.add(top)
+            continue
+        if pattern.endswith('/**'):
+            for folder, dirs, names in os.walk(top, followlinks=False):
+                here = Path(folder)
+                found.update(here / n for n in dirs if (here / n).is_symlink() and n not in components and not skipped(here / n))
+                dirs[:] = [n for n in dirs if n not in components and not skipped(here / n)]  # os.walk 不进入链接目录
+                found.update(here / n for n in names if (here / n).is_symlink() and not skipped(here / n))
+        else:
+            found.update(p for p in top.iterdir() if p.is_symlink() and not skipped(p))
+    return found
+
+
 def code_digest(root, scope=None):
-    """代码快照摘要。scope=None 取整个代码清单；scope 为某任务的 allowed_paths 时只取其下文件：
-    其他范围的改动不作废该任务证据，本任务范围内任何文件变化照样作废。范围内没有任何文件时返回 None，不能支撑完成。"""
+    """代码快照摘要。scope=None 取整个代码清单；scope 为某任务的 allowed_paths 时只取其下文件（按仓库内词法路径判定，
+    不解析符号链接）：其他范围的改动不作废该任务证据，本任务范围内任何文件变化照样作废。
+    范围内没有任何文件、或代码清单含符号链接时返回 None，不能支撑完成。"""
+    if code_symlinks(root):
+        return None
     files = code_files(root)
     if scope is not None:
-        prefixes = [(root / p).resolve() for p in scope]
-        files = {p for p in files if any(p.resolve().is_relative_to(prefix) for prefix in prefixes)}
+        prefixes = [Path(p) for p in scope]
+        files = {p for p in files if any(p.relative_to(root).is_relative_to(prefix) for prefix in prefixes)}
     return digest(root, files) if files else None
 
 
@@ -73,13 +106,18 @@ def validate(root):
         reqs = read('specs/requirements.json')
         scenarios = read('specs/acceptance.json')['cases']
         slices = read('specs/slices.json')['slices']
-        tasks = read('specs/tasks.json')['tasks']
+        task_doc = read('specs/tasks.json')
+        tasks = task_doc['tasks']
         decisions = read('specs/decisions.json')['decisions']
         api = read('specs/contracts/openapi.json')
     except (OSError, ValueError, KeyError, TypeError) as e:
         return [f'无法读取规约: {e}']
+    check(isinstance(task_doc, dict) and set(task_doc) <= {'tasks'}, f'specs/tasks.json 顶层只能含 tasks，发现 {sorted(set(task_doc)) if isinstance(task_doc, dict) else type(task_doc).__name__}')
     def index(rows, prefix):
         result = {}
+        if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+            errors.append(f'{prefix} 清单结构非法（必须是对象数组）')
+            return result
         for row in rows:
             id = row.get('id', '')
             check(bool(re.fullmatch(prefix + r'-\d{3}', id)), f'非法 ID: {id}')
@@ -292,10 +330,15 @@ def validate(root):
                     scope = r.get('scope', {})
                     check(set(row.get('operations', [])).issubset(scope.get('operations', [])) and set(row.get('invariants', [])).issubset(scope.get('invariants', [])), f'{id} 审查范围不足')
                 except (ValueError, OSError, TypeError): errors.append(f'{id} ready审查不可读')
+    links = sorted(p.relative_to(root).as_posix() for p in code_symlinks(root))
+    if links:
+        errors.append('代码清单含符号链接，代码摘要不可信: ' + ', '.join(links))
     for id, row in taskmap.items():
         refs(row.get('requirements', []), rq, id, 'requirements'); refs(row.get('cases', []), ac, id, 'cases')
         refs(row.get('blocking_decisions', []), dec, id, 'blocking_decisions')
         refs(row.get('depends_on', []), taskmap, id, 'depends_on')
+        check(set(row) <= TASK_KEYS, f'{id} 任务对象含未知键 {sorted(set(row) - TASK_KEYS)}')
+        check({'id', *TASK_DEFINITION_FIELDS, 'status'} <= set(row), f'{id} 缺任务定义字段 {sorted({"id", *TASK_DEFINITION_FIELDS, "status"} - set(row))}')
         check(row.get('slice') in sl, f'{id} 任务切片不存在')
         check(row.get('status') in ('blocked','planned','in_progress','done'), f'{id} 任务状态非法')
         check(bool(row.get('allowed_paths')), f'{id} 缺变更范围')
@@ -338,13 +381,19 @@ def main():
     if args.code_digest is not None:
         if args.code_digest == '*':
             print(code_digest(root) or ''); return 0
-        tasks = {t['id']: t for t in json.loads((root / 'specs/tasks.json').read_text())['tasks']}
+        tasks = {t['id']: t for t in json.loads((root / 'specs/tasks.json').read_text())['tasks'] if isinstance(t, dict) and isinstance(t.get('id'), str)}
         if args.code_digest not in tasks:
             print('未知任务: ' + args.code_digest, file=sys.stderr); return 2
+        links = code_symlinks(root)
+        if links:
+            print('代码清单含符号链接，代码摘要不可信: ' + ', '.join(sorted(p.relative_to(root).as_posix() for p in links)), file=sys.stderr); return 2
         print(code_digest(root, tasks[args.code_digest].get('allowed_paths')) or ''); return 0
     if args.task_digest:
         print(task_definitions_digest(root)); return 0
-    errors = validate(root)
+    try:
+        errors = validate(root)
+    except Exception as e:  # 任何未预料的情况都输出 FAIL，不以堆栈代替结论
+        errors = [f'检查器异常（响亮失败）: {type(e).__name__}: {e}']
     if errors:
         print('\n'.join('FAIL: ' + e for e in errors)); return 1
     print('PASS: 规约结构、ID映射、本地契约引用、示例及完成证据规则一致。')

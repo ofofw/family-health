@@ -2,7 +2,7 @@
   "id": "EV-TASK-001-CONTRACT",
   "layer": "contract",
   "task": "TASK-001",
-  "spec_digest": "1725eccf0e90d65c0f0397e6aaa9653f20156e829fdca60e7a0d216727ea4346",
+  "spec_digest": "65e2ef64517d58d2731586a19174dbee2fb96d5aea8c66710f4c3e9af36506f5",
   "code_digest": "268fc33a97699643ee4be4cf7c223fe722f56a188cfddcb74a0bcf25f54413c0",
   "cases": [
     "AC-009",
@@ -11,7 +11,7 @@
   "command": "cd services/api && npm run build && npm run test:contract",
   "exit_code": 0,
   "output_path": "evidence/task-001-contract.log",
-  "timestamp": "2026-12-01T09:02:37+00:00",
+  "timestamp": "2026-12-01T13:26:27+00:00",
   "environment": "Linux x86_64; Node v24.22.3; PostgreSQL 19.0 (embedded-postgres 19.0.0-beta.20, 仅测试); 依赖由 services/api/package-lock.json 与 tests/integration/package-lock.json 锁定; 无真实认证供应商、无真机",
   "note": "4 项：生成物新鲜度（重新生成逐字节一致、sourceSha256=sha256(openapi.json)）；生成物覆盖 openapi 全部操作/参数/状态码/响应头；服务端实际 Ajv 配置接受契约全部示例并拒绝被破坏示例；Idempotency-Key 与 pageSize/cursor 参数校验边界。cases 标注的是其参数/请求体校验语义直接支撑的用例；全部 14 条用例的响应形状由集成测试逐响应做契约校验。"
 }

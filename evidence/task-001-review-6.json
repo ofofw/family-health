@@ -1,0 +1,54 @@
+{
+  "id": "EV-TASK-001-REVIEW-6",
+  "layer": "independent_review",
+  "task": "TASK-001",
+  "spec_digest": "65e2ef64517d58d2731586a19174dbee2fb96d5aea8c66710f4c3e9af36506f5",
+  "code_digest": "268fc33a97699643ee4be4cf7c223fe722f56a188cfddcb74a0bcf25f54413c0",
+  "cases": [
+    "AC-001",
+    "AC-002",
+    "AC-003",
+    "AC-004",
+    "AC-005",
+    "AC-006",
+    "AC-007",
+    "AC-008",
+    "AC-009",
+    "AC-010",
+    "AC-011",
+    "AC-012",
+    "AC-013",
+    "AC-014"
+  ],
+  "command": "审查员在 /tmp/fh-rev6 副本执行：git diff b6af126 -- services tests specs/contracts（空）、npm test（build + 4/4 + 14/14）、两份证据与 log/sha256 链核对、新门禁规则对现行树触发检查；完整报告 reviews/001-implementation-6.md",
+  "exit_code": 0,
+  "output_path": "evidence/task-001-review-6.log",
+  "timestamp": "2026-12-01T21:51:05+08:00",
+  "environment": "Linux x86_64 (6.8.0-31-generic); Node v24.22.3 (/opt/node-v24.22.3-linux-x64); PostgreSQL 19.0 (embedded-postgres 19.0.0-beta.20, 仅测试夹具)；实验在 /tmp 副本进行，真实仓库除报告与证据外无改动；CHG-005 规约变更后第六轮复核（规约摘要 65e2ef64…）",
+  "reviewer": "claude-sonnet-5-5 via T3 delegate，独立于实现代理（主代理 pi/glm-5.4）",
+  "verdict": "ready",
+  "previous_review": "evidence/task-001-review-5.json",
+  "note": "CHG-005 后第六轮：services/、tests/、specs/contracts 自 b6af126（review-5 所审提交）零改动且无未跟踪文件；contract/integration 证据已按新 SPEC 重生成，code_digest 仍为 268fc33a…；新规约（代码清单拒绝符号链接、tasks.json 结构固定）不改变 TASK-001 任何期望行为。IR6I-01/02 为收尾文字同步项，随本批完成。",
+  "findings": [
+    {
+      "id": "IR6I-01",
+      "severity": "info",
+      "blocking": false,
+      "status": "resolved",
+      "title": "specs/tasks.json 的 TASK-001 note 仍载旧时点信息（SPEC 1725eccf…、五轮审查、IR4-03/IR3-05 延后）",
+      "detail": "note 为运行态字段，不影响摘要与门禁；审查时未同步。",
+      "recommendation": "重绑同批更新 note。",
+      "evidence": "reviews/001-implementation-6.md §3；本批已更新 specs/tasks.json TASK-001 note"
+    },
+    {
+      "id": "IR6I-02",
+      "severity": "info",
+      "blocking": false,
+      "status": "resolved",
+      "title": "evidence/README.md 仍写“当前有效、被 TASK-001 引用的是 task-001-review-5”",
+      "detail": "review-6 出具并替换引用后该句过时。",
+      "recommendation": "收尾批次改写。",
+      "evidence": "reviews/001-implementation-6.md §3；本批已更新 evidence/README.md"
+    }
+  ]
+}

@@ -41,9 +41,9 @@
       "evidence": [
         "evidence/task-001-contract.json",
         "evidence/task-001-integration.json",
-        "evidence/task-001-review-5.json"
+        "evidence/task-001-review-6.json"
       ],
-      "note": "完成：contract + integration（AC-001~014 全部）+ independent_review 三层证据绑定 SPEC 1725eccf… / TASK-001 范围 CODE 268fc33a…（CHG-004：非 spec_check 层证据按任务 allowed_paths 范围取代码摘要）。命令：cd services/api && npm ci && npm test（集成依赖需先在 tests/integration 执行 npm ci）。五轮审查（claude-sonnet-5-5）：review-1 IR1-01/02/03/05/06 已修；review-2 核实并新增 IR2-01（已修，toolchain-002）与 IR2-02；review-3 核实 IR2-01；review-4（CHG-004 后）blocked：IR4I-01 记录声称的 harness 契约驱动必备头改造不存在——已修复并做变红实验；review-5 复核 ready。已解决：IR1-04（X-Request-Id 入契约且全部响应必备）、IR3-01（verify-toolchain 输出路径必填且不得已存在）、IR4I-03。仍 open 且非阻断：IR2-02（校验器缓存键无回归断言，固有限制）；IR4-03（符号链接逃逸范围摘要）与 IR3-05（tasks.json 未知键不进摘要）延后至 CHG-005 一并加固。身份为测试夹具，不代表 DEC-005 真实登录验收；AC 状态仍为 specified（标 verified 属规约变更）。",
+      "note": "完成：contract + integration（AC-001~014 全部）+ independent_review 三层证据绑定 SPEC 65e2ef64… / TASK-001 范围 CODE 268fc33a…（CHG-004：非 spec_check 层证据按任务 allowed_paths 范围取代码摘要；CHG-005：代码清单出现符号链接即摘要不可信）。命令：cd services/api && npm ci && npm test（集成依赖需先在 tests/integration 执行 npm ci）。六轮审查（claude-sonnet-5-5）：review-1 IR1-01/02/03/05/06 已修；review-2 核实并新增 IR2-01（已修，toolchain-002）与 IR2-02；review-3 核实 IR2-01；review-4（CHG-004 后）blocked：IR4I-01 记录声称的 harness 契约驱动必备头改造不存在——已修复并做变红实验；review-5 复核 ready；review-6（CHG-005 后）ready：契约/实现/测试零改动，证据重绑到新规约。已解决：IR1-04（X-Request-Id 入契约且全部响应必备）、IR3-01（verify-toolchain 输出路径必填且不得已存在）、IR4I-03、IR4-03（符号链接逃逸，CHG-005 加固）、IR3-05（tasks.json 未知键，CHG-005 加固）。仍 open 且非阻断：IR2-02（校验器缓存键无回归断言，固有限制）、IR4-04（范围外/排除面不作废，有意边界）、IR4-04 同族的 IR5-04；规约检查工具的 IR5-01（low，--digest 等参数路径崩溃时输出 Traceback 而非 FAIL 格式）与 IR5-02/03（info）排入下一次 tools/ 变更。身份为测试夹具，不代表 DEC-005 真实登录验收；AC 状态仍为 specified（标 verified 属规约变更）。",
       "depends_on": []
     },
     {
