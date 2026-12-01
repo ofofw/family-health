@@ -108,19 +108,21 @@ export function makeClient(h) {
     const violations = validateResponse(op.id, res.statusCode, parsed);
     assert.equal(violations, null, `响应不符合契约 ${op.id} ${res.statusCode}: ${JSON.stringify(violations)}\n${res.body}`);
     assert.equal(res.headers['cache-control'], 'no-store', `缺 Cache-Control: no-store (${ctx})`);
-    // 契约正文规定的条件必备头（openapi 的 header 对象未标 required，语义在描述里）
-    const mandatory = [];
-    if (res.statusCode === 401) mandatory.push('WWW-Authenticate');
-    if (res.statusCode === 201) mandatory.push('Idempotency-Replayed');
-    if (res.statusCode === 409 && parsed.code === 'IDEMPOTENCY_IN_PROGRESS') mandatory.push('Retry-After');
+    // 必备响应头由生成物的 header.required 驱动（Cache-Control、X-Request-Id、WWW-Authenticate、Idempotency-Replayed）；
+    // Retry-After 仅在 409 + IDEMPOTENCY_IN_PROGRESS 时必备（契约描述语义，openapi 未标 required）
+    const conditional = res.statusCode === 409 && parsed.code === 'IDEMPOTENCY_IN_PROGRESS' ? ['Retry-After'] : [];
     for (const [name, spec] of Object.entries(declared.headers)) {
-      if (name === 'Cache-Control') continue;
       const value = res.headers[name.toLowerCase()];
-      if (mandatory.includes(name)) assert.ok(value !== undefined, `缺响应头 ${name} (${ctx})`);
+      if (spec.required || conditional.includes(name)) assert.ok(value !== undefined, `缺响应头 ${name} (${ctx})`);
       if (value === undefined) continue;
       const schema = spec.schema;
       if (schema.type === 'boolean') assert.ok(['true', 'false'].includes(value), `${name} 应为布尔 ${ctx}`);
       if (schema.type === 'integer') assert.ok(/^\d+$/.test(value), `${name} 应为整数 ${ctx}`);
+      if (schema.type === 'string') {
+        if (schema.minLength !== undefined) assert.ok(value.length >= schema.minLength, `${name} 长度应 ≥ ${schema.minLength} (${ctx})`);
+        if (schema.maxLength !== undefined) assert.ok(value.length <= schema.maxLength, `${name} 长度应 ≤ ${schema.maxLength}，实际 ${value.length} (${ctx})`);
+        if (schema.pattern !== undefined) assert.ok(new RegExp(schema.pattern).test(value), `${name} 不符合 pattern ${schema.pattern} (${ctx})`);
+      }
       if (schema.minimum !== undefined) assert.ok(Number(value) >= schema.minimum, `${name} 应 ≥ ${schema.minimum} ${ctx}`);
       if (schema.const !== undefined) assert.equal(value, schema.const, `${name} 常量不符 ${ctx}`);
     }

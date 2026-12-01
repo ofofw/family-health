@@ -39,17 +39,27 @@ def task_definitions_digest(root):
     return hashlib.sha256(json.dumps(defs, sort_keys=True, ensure_ascii=False, separators=(',', ':')).encode()).hexdigest()
 
 
-def code_digest(root):
+def code_files(root):
+    """代码清单（snapshot-inputs.implementation）：实现证据可能覆盖的全部文件。"""
     config = json.loads((root / 'specs/snapshot-inputs.json').read_text())['implementation']
     sources = [p for folder in config['required_source_roots'] for p in (root / folder).rglob('*')
                if p.is_file() and not (set(p.relative_to(root).parts) & set(config['exclude_components']))]
     if not sources:
-        return None
+        return set()
     files = {p for pattern in config['include'] for p in (root.glob(pattern+'/*') if pattern.endswith('/**') else root.glob(pattern)) if p.is_file()}
-    files = {p for p in files if not (set(p.relative_to(root).parts) & set(config['exclude_components']))
-             and p.name not in config['exclude_names'] and p.suffix not in config['exclude_suffixes']
-             and not any(p.name.startswith(prefix) for prefix in config['exclude_prefixes'])}
-    return digest(root, files)
+    return {p for p in files if not (set(p.relative_to(root).parts) & set(config['exclude_components']))
+            and p.name not in config['exclude_names'] and p.suffix not in config['exclude_suffixes']
+            and not any(p.name.startswith(prefix) for prefix in config['exclude_prefixes'])}
+
+
+def code_digest(root, scope=None):
+    """代码快照摘要。scope=None 取整个代码清单；scope 为某任务的 allowed_paths 时只取其下文件：
+    其他范围的改动不作废该任务证据，本任务范围内任何文件变化照样作废。范围内没有任何文件时返回 None，不能支撑完成。"""
+    files = code_files(root)
+    if scope is not None:
+        prefixes = [(root / p).resolve() for p in scope]
+        files = {p for p in files if any(p.resolve().is_relative_to(prefix) for prefix in prefixes)}
+    return digest(root, files) if files else None
 
 
 def validate(root):
@@ -204,7 +214,7 @@ def validate(root):
     check({'apps/**','services/**','tests/**','scripts/**','ci/**','.github/**','*'}.issubset(code_manifest.get('include', [])), '快照遗漏构建或执行依赖')
     check(not (set(code_manifest.get('exclude_components', [])) & {'apps','services','tests','scripts','ci','.github'}), '快照错误排除源码目录')
     check(manifest.get('operational_state') == OPERATIONAL_STATE, '快照运行态清单只能且必须是 specs/tasks.json')
-    current_spec, current_code = spec_digest(root), code_digest(root)
+    current_spec = spec_digest(root)
     def evidence(paths, owner):
         valid = []
         for name in paths:
@@ -224,7 +234,11 @@ def validate(root):
                 check(e.get('exit_code') == 0, f'{owner} 证据命令失败')
                 check(e.get('spec_digest') == current_spec, f'{owner} 证据规约快照过期')
                 if e.get('layer') != 'spec_check':
-                    check(current_code is not None and e.get('code_digest') == current_code, f'{owner} 缺当前代码证据')
+                    # 证据绑定其所属任务 allowed_paths 范围内的代码快照：别的任务开工不作废本任务证据，本任务范围内任何改动照样作废
+                    owner_task = taskmap.get(e.get('task'))
+                    check(owner_task is not None, f'{owner} 证据未归属已知任务 {name}')
+                    scoped = code_digest(root, owner_task.get('allowed_paths')) if owner_task else None
+                    check(scoped is not None and e.get('code_digest') == scoped, f'{owner} 缺当前代码证据')
                 refs(e.get('cases', []), ac, owner, 'evidence.cases')
                 output = (root / e.get('output_path', '')).resolve()
                 check(output.is_relative_to(root.resolve()) and output.is_file() and bool(output.read_text().strip()), f'{owner} 缺实际输出文件')
@@ -316,10 +330,18 @@ def main():
     parser.add_argument('--root', type=Path, default=ROOT)
     parser.add_argument('--digest', action='store_true')
     parser.add_argument('--task-digest', action='store_true', help='任务定义摘要（由就绪审查记录绑定）')
+    parser.add_argument('--code-digest', nargs='?', const='*', help='代码快照摘要；给定任务ID时只取其 allowed_paths 范围（证据 JSON 的 code_digest）')
     args = parser.parse_args()
     root = args.root.resolve()
     if args.digest:
         print(spec_digest(root)); return 0
+    if args.code_digest is not None:
+        if args.code_digest == '*':
+            print(code_digest(root) or ''); return 0
+        tasks = {t['id']: t for t in json.loads((root / 'specs/tasks.json').read_text())['tasks']}
+        if args.code_digest not in tasks:
+            print('未知任务: ' + args.code_digest, file=sys.stderr); return 2
+        print(code_digest(root, tasks[args.code_digest].get('allowed_paths')) or ''); return 0
     if args.task_digest:
         print(task_definitions_digest(root)); return 0
     errors = validate(root)

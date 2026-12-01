@@ -1,0 +1,29 @@
+# TASK-001 第五轮独立审查运行日志 (review round 5，IR4I-01 修复后复核)
+# reviewer: claude-sonnet-5-5 via T3 delegate，独立于实现代理（主代理 pi/glm-5.4）
+# report: reviews/001-implementation-5.md（审查员撰写；[审查员结论] 由主代理转录其返回，[主代理复现] 为主代理在修复时的本地实跑）
+# scope: IR4I-01 修复（tests/integration/harness.mjs、contract.test.mjs）与按最终树重生成的 contract/integration 证据
+# project root: /workspace/t3dev/family-health (main@4336b47 + 未提交的 CHG-004 改动)
+# verdict: ready
+[审查员结论] harness mandatory 清单已删，必备判定由生成物 header.required 驱动（spec.required || conditional，conditional 仅 409+IDEMPOTENCY_IN_PROGRESS→Retry-After）；
+   注释与 openapi 程序化提取的 24 个 header 声明逐项一致（Retry-After 是全文档唯一 required:false）；旧断言无一丢失；git diff 4336b47 确认范围内仅 4 个文件，services/api/src/*.ts 零改动。
+[审查员变红实验] (/tmp/fh-r5，串行，改后先 grep 源码+dist 再跑)
+  (c)  app.ts onRequest 钩子加 `if (reply.statusCode >= 400)` 守卫 → 14/14 红，AC-001/003/007/013/014 报 "缺响应头 X-Request-Id (POST /families → 201)"（onRequest 阶段 statusCode 恒 200，字面等价"全部不发"）
+  (c2) faithful 变体（onSend 中只在错误响应发）→ 3 绿 11 红，凡含 2xx 的用例全红；3 个纯错误响应用例合法绿；(d) 状态 + surgical 服务端组合下精确复现第四轮原漏洞（14/14 全绿）→ 新断言正是堵口那块
+  (d)  去掉 harness 的 `spec.required ||` → 5 绿 9 红（9 个含 4xx 用例报 requestId 应与 X-Request-Id 一致）—— 断言承重
+  (e)  openapi X-Request-Id maxLength 200→5 重新生成 → 14/14 红："X-Request-Id 长度应 ≤ 5，实际 36"
+  (f)  BadRequest 的 Cache-Control required→false 重新生成 → contract 3/4 红："createFamily 400 必须声明必备响应头 Cache-Control"
+[审查员一致性] CODE 268fc33a97699643ee4be4cf7c223fe722f56a188cfddcb74a0bcf25f54413c0、SPEC 1725eccf0e90d65c0f0397e6aaa9653f20156e829fdca60e7a0d216727ea4346 与复算逐字相同（TASKDEF 1f825e0a… 未变）；command/exit_code/摘要/时间线与 log 自洽；mtime 序（harness 16:56 → evidence 17:02 → changes/004 17:03）吻合；
+   副本 npm test 两轮 4/4+14/14；恢复后生成物与 dist 与真仓库 cmp 逐字节一致；记录与事实一致（IR5I-01 措辞差异已补记于 changes/004）。
+[审查员稳定性] 副本 5 次集成运行（基线 + 连续 3 次 + 收尾）全部 14/14；一过性文件级单元失败未复现。
+[主代理复现 2026-12-01 16:57–17:02 +08:00] (/tmp/fh-mut 副本，已清理；真实仓库同版本)
+$ export PATH=/opt/node-v24.22.3-linux-x64/bin:$PATH; cd services/api && npm test
+ℹ tests 4 ℹ pass 4 ℹ fail 0 | ℹ tests 14 ℹ pass 14 ℹ fail 0   exit=0
+$ python3 tools/check_specs.py --digest / --code-digest TASK-001
+SPEC 1725eccf0e90d65c0f0397e6aaa9653f20156e829fdca60e7a0d216727ea4346
+CODE 268fc33a97699643ee4be4cf7c223fe722f56a188cfddcb74a0bcf25f54413c0
+$ (b) 删除 app.ts 的 .header('X-Request-Id', req.id) → 集成 pass 0 fail 14
+$ (c) app.ts 钩子改为 if (reply.statusCode >= 400) 才发 X-Request-Id → pass 0 fail 14；首报 "缺响应头 X-Request-Id (POST /families → 201)"（等价全部不发，见 IR5I-01）
+$ (d) 在 (c) 基础上去掉 harness 的 spec.required || → pass 5 fail 9
+$ 副本基线连跑 4 次 → 14/14 ×4（此前一次与前两轮审查并发、三套集成同时运行时出现一过性"14 子用例通过但文件级单元失败"，未复现）
+$ cd services/api && npm run build && npm run test:contract && npm run test:integration → 4/4 + 14/14（evidence/task-001-{contract,integration}.json 同次生成）
+exit_code=0

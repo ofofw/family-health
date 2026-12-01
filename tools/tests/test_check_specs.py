@@ -20,6 +20,13 @@ class SpecificationChecks(unittest.TestCase):
         shutil.copy2(SOURCE / 'AGENTS.md', self.root / 'AGENTS.md')
         shutil.copytree(SOURCE / 'tools', self.root / 'tools', ignore=shutil.ignore_patterns('__pycache__'))
         shutil.copytree(SOURCE / 'reviews', self.root / 'reviews')
+        # 已完成任务把证据绑定到其 allowed_paths 范围内的代码快照：夹具必须带上真实证据与源码（node_modules/dist 不进摘要，复制时忽略）
+        for folder in ('evidence', 'services', 'tests', 'apps', 'scripts'):
+            if (SOURCE / folder).exists():
+                shutil.copytree(SOURCE / folder, self.root / folder, ignore=shutil.ignore_patterns('node_modules', 'dist', '.data'))
+        for extra in SOURCE.glob('*'):
+            if extra.is_file() and extra.name != 'AGENTS.md' and not extra.name.startswith('.'):
+                shutil.copy2(extra, self.root / extra.name)
 
     def change(self, name, update):
         p = self.root / name
@@ -99,7 +106,7 @@ class SpecificationChecks(unittest.TestCase):
         self.reject('依赖未决决策')
 
     def test_done_without_evidence(self):
-        self.change('specs/tasks.json', lambda d: d['tasks'][0].update({'status':'done'}))
+        self.change('specs/tasks.json', lambda d: d['tasks'][0].update({'status':'done','evidence':[]}))
         self.reject('缺必要证据层')
 
     def test_cannot_delete_done_gates(self):
@@ -116,7 +123,7 @@ class SpecificationChecks(unittest.TestCase):
 
     def test_stale_evidence_rejected(self):
         evidence = self.root / 'evidence'
-        evidence.mkdir()
+        evidence.mkdir(exist_ok=True)
         (evidence / 'run.log').write_text('Example output for checker fault injection, not a product run.')
         (evidence / 'old.json').write_text(json.dumps({'id':'EV-001','layer':'integration','task':'TASK-001',
             'spec_digest':'old','code_digest':'old','cases':['AC-001'],'command':'example',
@@ -147,7 +154,8 @@ class SpecificationChecks(unittest.TestCase):
         self.reject('借用其他切片审查')
 
     def test_task_dependency_blocks_start(self):
-        self.change('specs/tasks.json', lambda d: d['tasks'][1].update({'status':'in_progress'}))
+        # 夹具自带真实运行态；先把前置任务退回未完成，再验证阻断不受真实状态影响
+        self.change('specs/tasks.json', lambda d: (d['tasks'][0].update({'status':'in_progress','evidence':[]}), d['tasks'][1].update({'status':'in_progress'})))
         self.reject('前置任务未完成')
 
     def test_dependency_cycle(self):
@@ -155,7 +163,7 @@ class SpecificationChecks(unittest.TestCase):
         self.reject('任务依赖成环')
 
     def test_root_lock_and_script_change_code_hash(self):
-        (self.root / 'services').mkdir()
+        (self.root / 'services').mkdir(exist_ok=True)
         (self.root / 'services/main.txt').write_text('test fixture')
         lock = self.root / 'package-lock.json'
         lock.write_text('version A')
@@ -163,9 +171,44 @@ class SpecificationChecks(unittest.TestCase):
         lock.write_text('version B')
         b = checker.code_digest(self.root)
         self.assertNotEqual(a, b)
-        (self.root / 'scripts').mkdir()
+        (self.root / 'scripts').mkdir(exist_ok=True)
         (self.root / 'scripts/check.sh').write_text('exit 1')
         self.assertNotEqual(b, checker.code_digest(self.root))
+
+    def test_scoped_code_digest_ignores_other_paths(self):
+        (self.root / 'services/api').mkdir(parents=True, exist_ok=True); (self.root / 'services/api/a.ts').write_text('a')
+        (self.root / 'tests/integration').mkdir(parents=True, exist_ok=True); (self.root / 'tests/integration/t.mjs').write_text('t')
+        (self.root / 'apps/android').mkdir(parents=True); (self.root / 'apps/android/B.kt').write_text('b')
+        scope = ['services/api/', 'tests/integration/']
+        before = checker.code_digest(self.root, scope)
+        (self.root / 'apps/android/B.kt').write_text('b2'); (self.root / 'package-lock.json').write_text('root change')
+        self.assertEqual(checker.code_digest(self.root, scope), before, '范围外变化不作废')
+        (self.root / 'services/api/a.ts').write_text('a2')
+        self.assertNotEqual(checker.code_digest(self.root, scope), before, '范围内变化必须作废')
+        self.assertIsNone(checker.code_digest(self.root, ['apps/nothing/']), '范围内无文件不能支撑完成')
+        self.assertNotEqual(checker.code_digest(self.root, scope), checker.code_digest(self.root), '范围摘要与全量摘要不同')
+
+    def test_done_evidence_binds_task_scope(self):
+        (self.root / 'services/api').mkdir(parents=True, exist_ok=True); (self.root / 'services/api/a.ts').write_text('a')
+        (self.root / 'tests/integration').mkdir(parents=True, exist_ok=True); (self.root / 'tests/integration/t.mjs').write_text('t')
+        evidence = self.root / 'evidence'; evidence.mkdir(exist_ok=True)
+        (evidence / 'run.log').write_text('Fault-injection fixture output, not a product run.')
+        spec, code = checker.spec_digest(self.root), checker.code_digest(self.root, ['services/api/', 'tests/integration/'])
+        def rec(layer, extra=None):
+            d = {'id': 'EV-' + layer, 'layer': layer, 'task': 'TASK-001', 'spec_digest': spec, 'code_digest': code, 'cases': ['AC-001'], 'command': 'example',
+                 'exit_code': 0, 'output_path': 'evidence/run.log', 'timestamp': '2026-12-01T00:00:00Z', 'environment': 'fault-injection'}
+            if extra: d.update(extra)
+            return d
+        (evidence / 'i.json').write_text(json.dumps(rec('integration')))
+        (evidence / 'r.json').write_text(json.dumps(rec('independent_review', {'reviewer': 'fixture', 'findings': []})))
+        self.change('specs/tasks.json', lambda d: d['tasks'][0].update({'status': 'done', 'evidence': ['evidence/i.json', 'evidence/r.json']}))
+        self.assertFalse(any('缺当前代码证据' in e for e in checker.validate(self.root)))
+        (self.root / 'apps/android').mkdir(parents=True); (self.root / 'apps/android/B.kt').write_text('b')
+        self.assertFalse(any('缺当前代码代码证据' in e or '缺当前代码证据' in e for e in checker.validate(self.root)), '范围外文件不应作废证据')
+        (self.root / 'services/api/a.ts').write_text('a2')
+        self.reject('缺当前代码证据')
+        (evidence / 'i.json').write_text(json.dumps(rec('integration', {'task': 'TASK-999'})))
+        self.reject('证据未归属已知任务')
 
     def test_check_tool_change_spec_hash(self):
         (self.root / 'tools').mkdir(exist_ok=True)

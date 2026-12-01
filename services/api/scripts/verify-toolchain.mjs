@@ -1,10 +1,14 @@
 // 记录 DEC-010 工具链中“embedded-postgres 可启动并连接”这一事实的真实运行输出。
-// 用法：node scripts/verify-toolchain.mjs [输出路径]  （在 services/api 下执行；services/api 与 tests/integration 都需先 npm ci）
-// 输出路径缺省为 ../../evidence/toolchain-001.json（会覆盖历史证据；刷新证据时请传入新路径，如 ../../evidence/toolchain-002.json）。
+// 用法：node scripts/verify-toolchain.mjs <新输出路径.json>  （在 services/api 下执行；services/api 与 tests/integration 都需先 npm ci）
+// 输出路径为必填参数且不得已存在（IR3-01：缺省路径曾指向历史证据，无参数运行会覆盖它）。刷新证据时传入新路径，如 ../../evidence/toolchain-003.json。
 import { createRequire } from 'node:module';
 import { writeFileSync, mkdirSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
+const outFile = process.argv[2];
+if (!outFile || outFile.startsWith('-')) { console.error('用法: node scripts/verify-toolchain.mjs <新输出路径.json>（必填，不允许覆盖已有文件）'); process.exit(2); }
+if (existsSync(outFile)) { console.error(`拒绝覆盖已存在的证据文件: ${outFile}`); process.exit(2); }
+
 const api = createRequire(new URL('../package.json', import.meta.url));
 const test = createRequire(new URL('../../../tests/integration/package.json', import.meta.url));
 // 依赖归属：embedded-postgres 只由 tests/integration 声明（集成测试专用），其余由 services/api 声明
@@ -56,7 +60,6 @@ finally { try { await pg.stop(); step('stop', true); } catch (e) { step('stop', 
 const tsc = spawnSync('npx', ['tsc', '--version'], { encoding: 'utf8' });
 step('tsc_available', tsc.status === 0, { version: (tsc.stdout || '').trim() });
 out.ok = out.steps.every(s => s.ok);
-const outFile = process.argv[2] ?? '../../evidence/toolchain-001.json';
 mkdirSync(dirname(outFile), { recursive: true });
 writeFileSync(outFile, JSON.stringify(out, null, 2) + '\n');
 console.log(JSON.stringify(out, null, 2));

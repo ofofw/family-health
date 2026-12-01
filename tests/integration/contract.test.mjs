@@ -47,6 +47,8 @@ test('生成物覆盖 openapi 全部操作：路径、方法、参数、状态�
       for (const [status, resp] of Object.entries(op.responses)) {
         assert.deepEqual(Object.keys(gen.responses[status].headers).sort(), Object.keys(resolveResponse(resp).headers ?? {}).sort(), `${op.operationId} ${status} 响应头`);
       assert.ok(gen.responses[status].headers['Cache-Control'], `${op.operationId} ${status} 必须声明 Cache-Control`);
+      assert.equal(gen.responses[status].headers['X-Request-Id']?.required, true, `${op.operationId} ${status} 必须声明必备响应头 X-Request-Id`);
+      assert.equal(gen.responses[status].headers['Cache-Control']?.required, true, `${op.operationId} ${status} 必须声明必备响应头 Cache-Control`);
       }
     }
   }

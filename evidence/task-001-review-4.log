@@ -1,0 +1,16 @@
+# TASK-001 第四轮独立审查运行日志 (review round 4，CHG-004 后窄范围)
+# reviewer: claude-sonnet-5-5 via T3 delegate，独立于实现代理（主代理 pi/glm-5.4）
+# report: reviews/001-implementation-4.md（审查员撰写；本日志由主代理转录其返回结论，未在本机重跑其 /tmp 实验）
+# scope: CHG-004 后 TASK-001 范围内变化（契约生成物、测试、verify-toolchain）+ 重生成的 contract/integration 证据
+# project root: /workspace/t3dev/family-health (main@4336b47 + 未提交的 CHG-004 改动)
+# verdict: blocked
+[通过项] gen:contract 3 轮逐字节可重复；26 个 (operation×status) 响应均含 required:true 的 X-Request-Id 与 Cache-Control；测试未弱化；app.ts onRequest 钩子对所有响应发送 X-Request-Id；
+          副本 npm test 两轮 18/18；两份证据摘要与复算一致（SPEC 1725eccf0e90…、CODE 5357eac64fd6…）；verify-toolchain 守卫 exit 2 且先于一切操作；IR1-01~06/IR2-01 修复完好、IR1-04 已由 CHG-004 解决。
+[变红实验] (a) 移除 X-Request-Id → 9/14 红；(b) required:false + 重新生成 → contract.test 新断言红；(c) 剥离 WWW-Authenticate → 2 红；
+          (d) brief 要求"去掉 harness 的 spec.required ||"无法执行——harness.mjs 中不存在该引用（即 IR4I-01 本身）。
+[IR4I-01 medium/blocking] git diff 4336b47 -- tests/integration/harness.mjs 为空：CHG-004 与集成证据 note 声称的"契约驱动必备头"改造不存在；
+          仅在错误响应发送 X-Request-Id 时 5 个纯 2xx 用例（AC-001/003/007/013/014）仍绿。
+[IR4I-02 medium/非阻断] 真仓库门禁 3 红 + 检查器自测 2/28 失败——均为 CHG-004 待收尾状态；副本模拟重绑后 PASS + 28/28。
+[IR4I-03 low/非阻断] contract.test 未断言 Cache-Control 的 required；X-Request-Id 1..200 长度无运行时校验。
+[处置] 主代理真实现 harness 改造并补 contract.test 断言后委托第五轮复核（evidence/task-001-review-5.json，verdict ready）。本记录已被其取代，仅供追溯，不得作为完成证据引用。
+exit_code=0

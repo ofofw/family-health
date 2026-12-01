@@ -1,8 +1,8 @@
 {
   "slice": "SLC-001",
   "verdict": "ready",
-  "reviewer": "重绑审查 claude-sonnet-5-5 (Claude Code)，CHG-003 第二轮 verdict rebind_ready；同轮第一轮 verdict blocked（IR3-01，已修复后重审）；基线审查 独立AI审查 sdd_baseline_review",
-  "spec_digest": "82fffdbbb802567e5341940aae7e74301b7589ca37516d60c7626c12c92a44d9",
+  "reviewer": "重绑审查 claude-sonnet-5-5 (Claude Code)，CHG-004 第四轮 verdict rebind_ready（阻断项 IR4-01 修复后经 TASK-001 第五轮实现复核 ready）；CHG-003 第二轮 rebind_ready / 第一轮 blocked（IR3-01，修复后重审）；CHG-002 rebind_ready；基线审查 独立AI审查 sdd_baseline_review",
+  "spec_digest": "1725eccf0e90d65c0f0397e6aaa9653f20156e829fdca60e7a0d216727ea4346",
   "scope": {
     "operations": [
       "createFamily",
@@ -116,7 +116,7 @@
       "status": "open",
       "file": "tools/check_specs.py",
       "issue": "tasks.json 的未知键（任务对象或顶层）对两个摘要与门禁不可见，可携带未申报内容；门禁行为不受影响。",
-      "deferred_to": "下一次触及 tools/ 或 specs/ 的变更（最迟 SLC-002 就绪细化时）增加键白名单：任务对象仅允许 id + 8 个定义字段 + status/evidence/note，顶层仅允许 tasks。note 为自由文本运行态，本就不受门禁控制，该项不改变现有门禁行为，延后零额外成本。"
+      "deferred_to": "CHG-005（第二次延后，主代理决定）：CHG-004 虽触及 tools/ 但已冻结并完成独立审查，再改会使本轮两份审查作废；与 IR4-03（符号链接逃逸，同在 check_specs.py）合并为一批加固只需一轮审查。计划：任务对象仅允许 id + 8 个定义字段 + status/evidence/note，顶层仅允许 tasks，越界响亮失败；补测试。"
     },
     {
       "id": "IR3-06",
@@ -133,6 +133,48 @@
       "file": "reviews/001-slice-readiness.json",
       "issue": "能写文件者可自我认证（先改规约再写绑正确摘要的伪造审查；或削弱检查器后用新摘要重绑）。固有信任边界，非本次变更引入。",
       "resolution": "无本地门禁可修。缓解：两个冻结摘要值同时写入本记录 history 与 changes/003“当前文件快照及执行证据”栏，外部比对为一行命令；独立性由人工/独立 Agent 核验（workflow.md、evidence/README.md）。"
+    },
+    {
+      "id": "IR4-01",
+      "blocking": true,
+      "status": "resolved",
+      "evidence": "tests/integration/harness.mjs（git diff 4336b47 非空，mandatory 清单已删）；变红实验 (c) 14/14 红、(c2) 11/14 红、(d) 5 绿 9 红；reviews/001-implementation-5.md verdict ready；evidence/task-001-review-5.json",
+      "summary": "changes/004 与集成证据 note 声称的 harness 契约驱动改造不存在（文件零改动）。主代理真实现后重生成证据并经第五轮独立复核。"
+    },
+    {
+      "id": "IR4-02",
+      "blocking": false,
+      "status": "resolved",
+      "evidence": "harness.mjs 对全部响应按 header.required 断言 X-Request-Id 存在性；(c2) 变红实证",
+      "summary": "2xx 的 X-Request-Id 存在性此前无运行时断言——随 IR4-01 修复闭合。"
+    },
+    {
+      "id": "IR4-03",
+      "blocking": false,
+      "status": "open",
+      "deferred_to": "CHG-005：代码清单拒绝符号链接（命中即“缺当前代码证据”并列出路径），范围判定改用词法路径；补测试（f1/f2/f3 三个攻击用例）",
+      "summary": "范围内文件换成指向范围外的符号链接后 resolve() 逃出范围摘要，一次重绑后改目标内容不再作废（medium-low，非阻断；审查建议登记后下批加固）。"
+    },
+    {
+      "id": "IR4-04",
+      "blocking": false,
+      "status": "open",
+      "evidence": "changes/004-scoped-code-digest.md“范围摘要边界”节；AGENTS.md 规则 7",
+      "summary": "范围外（scripts/、ci/、.github/、根构建清单）与排除面（.md/.env*/dist 等）内变化不作废任务证据——CHG-004 明文的有意边界（流程约束，非门禁约束），登记为已知边界。"
+    },
+    {
+      "id": "IR4-05",
+      "blocking": false,
+      "status": "resolved",
+      "evidence": "changes/004-scoped-code-digest.md（客户端义务措辞已修正；执行证据时序按实际填写）",
+      "summary": "响应头 required 是服务端义务，原记录“客户端必须能接收并建议回传”措辞不精确；证据生成时序需如实填写。"
+    },
+    {
+      "id": "IR5I-01",
+      "blocking": false,
+      "status": "resolved",
+      "evidence": "changes/004-scoped-code-digest.md 独立审查结论节；evidence/task-001-review-5.log",
+      "summary": "实验 (c) 的“14/14 红”对应 onRequest 字面守卫（等价全部不发）；faithful onSend 变体 11/14 红——两种读法下缺口均闭合，差异已补记。"
     }
   ],
   "history": [
@@ -150,7 +192,7 @@
       "change": "CHG-002",
       "verdict": "rebind_ready",
       "summary": "快照 16 个输入中仅 AGENTS.md 与 specs/workflow.md 在基线审查冻结后变化，均为执行指引文本，不含操作、字段、状态码、AC 期望或门槛语义；SLC-001 四操作、INV-001/INV-008、AC-001~014（均 specified）、TASK-001/002 阻断决策逐项核对一致。首次委托 codex/gpt-6.2-sol 因额度未执行，非审查失败。",
-      "evidence": "evidence/baseline-check.json"
+      "evidence": "evidence/baseline-check-002.json"
     },
     {
       "spec_digest": "07d79afd30b36510c89db61bbe6310d7a4a7103e162cb497589dfb8f0f27819c",
@@ -168,11 +210,21 @@
       "change": "CHG-003 第二轮",
       "verdict": "rebind_ready",
       "summary": "IR3-01~04 全部解决并实证：12 种定义弱化/新增任务变体被新门禁拒绝，运行态豁免面恰如设计；副本模拟重绑后 PASS + 26/26。残余 IR3-05 延后、IR3-06 同批修、IR3-07 固有边界已记录。首次委托 codex 因额度未执行。",
-      "evidence": "evidence/baseline-check.json",
+      "evidence": "evidence/baseline-check-003.json",
       "timestamp": "2026-12-01T05:11:10+00:00"
+    },
+    {
+      "spec_digest": "1725eccf0e90d65c0f0397e6aaa9653f20156e829fdca60e7a0d216727ea4346",
+      "task_definitions_digest": "1f825e0a2358f79e9e82ca3b2121b813f267d795039dada1f3979c42e988b21d",
+      "reviewer": "claude-sonnet-5-5 (Claude Code)",
+      "change": "CHG-004",
+      "verdict": "rebind_ready",
+      "summary": "范围摘要修复目标成立：8 组攻击实验中范围外改动不再作废 done 任务证据、范围内 1 字节响亮失败、空范围/未知任务被拒、../ 与绝对路径与通配符均无静默放行、spec_check 层只绑规约摘要；回退演练两项新测试变红；契约 26/26 响应含 required X-Request-Id；副本模拟重绑后 PASS + 28/28。阻断项 IR4-01（harness 改造缺失）已修复并经 TASK-001 第五轮复核 ready；IR4-03 延后 CHG-005。",
+      "evidence": "evidence/baseline-check.json",
+      "timestamp": "2026-12-01T09:19:46+00:00"
     }
   ],
   "resolution_owner": "主代理",
-  "limitations": "基线：独立静态审查后由主代理修复并运行检查器测试。CHG-002：无 git 历史无法 diff。CHG-003 两轮：审查者只读未执行重绑，“重绑后 PASS + 26/26”系第二轮在 /tmp 副本上的模拟，由主代理实际重跑证实（evidence/baseline-check.log）；审查者未实际重跑 verify-toolchain.mjs（避免覆盖证据），靠 log/json/lockfile 三方一致性核实；自我认证旁路（IR3-07）无法被本地门禁阻止；畸形 tasks.json 使检查器崩溃而非输出 FAIL（响亮失败）；未重新评审基线语义质量与完整 OpenAPI 合规；无产品、集成、真机证据。",
+  "limitations": "基线：独立静态审查后由主代理修复并运行检查器测试。CHG-002：无 git 历史无法 diff。CHG-003 两轮：审查者只读未执行重绑，“重绑后 PASS + 26/26”系第二轮在 /tmp 副本上的模拟，由主代理实际重跑证实（evidence/baseline-check.log）；审查者未实际重跑 verify-toolchain.mjs（避免覆盖证据），靠 log/json/lockfile 三方一致性核实；自我认证旁路（IR3-07）无法被本地门禁阻止；畸形 tasks.json 使检查器崩溃而非输出 FAIL（响亮失败）；未重新评审基线语义质量与完整 OpenAPI 合规；无产品、集成、真机证据。 CHG-004：就绪审查与实现第四轮审查并行进行，审查期间主代理重生成过 contract/integration 证据并修 harness（mtime 序见 evidence/task-001-review-5.log），第五轮在最终树上复核；“重绑后 PASS + 28/28”系第四轮在 /tmp 副本上的模拟，由主代理实际重跑证实（evidence/baseline-check.json）；符号链接逃逸（IR4-03）仅在摘要层实证、未构造端到端利用链，排入 CHG-005；主代理曾出现“记录先行声称、改动未落盘”的事故（IR4-01），教训为改动后必须用 git diff 核实再写记录；三套集成测试并发于 1 CPU 时观察到一过性文件级单元失败（未复现），证据生成与审查均改为串行。",
   "task_definitions_digest": "1f825e0a2358f79e9e82ca3b2121b813f267d795039dada1f3979c42e988b21d"
 }

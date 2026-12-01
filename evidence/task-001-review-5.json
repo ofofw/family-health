@@ -1,0 +1,74 @@
+{
+  "id": "EV-TASK-001-REVIEW-5",
+  "layer": "independent_review",
+  "task": "TASK-001",
+  "spec_digest": "1725eccf0e90d65c0f0397e6aaa9653f20156e829fdca60e7a0d216727ea4346",
+  "code_digest": "268fc33a97699643ee4be4cf7c223fe722f56a188cfddcb74a0bcf25f54413c0",
+  "cases": [
+    "AC-001",
+    "AC-002",
+    "AC-003",
+    "AC-004",
+    "AC-005",
+    "AC-006",
+    "AC-007",
+    "AC-008",
+    "AC-009",
+    "AC-010",
+    "AC-011",
+    "AC-012",
+    "AC-013",
+    "AC-014"
+  ],
+  "command": "审查员在 /tmp 副本执行：npm run build、npm test ×2、check_specs 摘要复算、变红实验 (c)(c2)(d)(e)(f)、集成连跑 3 次；主代理本地复现 (b)(c)(d) 与 npm test；完整报告 reviews/001-implementation-5.md",
+  "exit_code": 0,
+  "output_path": "evidence/task-001-review-5.log",
+  "timestamp": "2026-12-01T17:13:36+08:00",
+  "environment": "Linux x86_64 (6.8.0-31-generic); Node v24.22.3 (/opt/node-v24.22.3-linux-x64); PostgreSQL 19.0 (embedded-postgres 19.0.0-beta.20, 仅测试夹具)；实验在 /tmp 副本进行，真实仓库除报告与证据外无改动",
+  "reviewer": "claude-sonnet-5-5 via T3 delegate，独立于实现代理（主代理 pi/glm-5.4）",
+  "verdict": "ready",
+  "previous_review": "evidence/task-001-review-4.json",
+  "note": "CHG-004 后第五轮：IR4I-01 修复核实 resolved，IR4I-03 resolved，IR5I-01（info）已补记；IR4I-02 随 CHG-004 收口完成。服务端源码自 review-3 以来零改动。",
+  "findings": [
+    {
+      "id": "IR4I-01",
+      "severity": "medium",
+      "blocking": true,
+      "status": "resolved",
+      "title": "harness 契约驱动必备头改造缺失（第四轮阻断项）",
+      "detail": "harness 已无 mandatory 清单，必备判定由生成物 header.required 驱动；(c) 14/14 红、(c2) 3 绿 11 红、(d) 5 绿 9 红，证明纯 2xx 缺口已闭合且新断言承重。",
+      "recommendation": "无需进一步处理。",
+      "evidence": "reviews/001-implementation-5.md §(1)(2)(3)"
+    },
+    {
+      "id": "IR4I-02",
+      "severity": "medium",
+      "blocking": false,
+      "status": "resolved",
+      "title": "待收尾状态（门禁红、自测失败、旧绑定）",
+      "detail": "审查时仍为 CHG-004 待收尾状态，不影响 verdict。",
+      "recommendation": "收口同批完成：本证据入 tasks.json、就绪记录重绑 SPEC 1725eccf…、baseline-check（EV-SPEC-004）重跑、changes/004 两栏填写。",
+      "evidence": "evidence/baseline-check.json"
+    },
+    {
+      "id": "IR4I-03",
+      "severity": "low",
+      "blocking": false,
+      "status": "resolved",
+      "title": "Cache-Control required 未断言、X-Request-Id 长度无运行时校验",
+      "detail": "已补 contract.test 断言与 harness string 长度/pattern 校验；(e)(f) 变红实证承重。",
+      "recommendation": "无需进一步处理。",
+      "evidence": "reviews/001-implementation-5.md §(3)"
+    },
+    {
+      "id": "IR5I-01",
+      "severity": "info",
+      "blocking": false,
+      "status": "resolved",
+      "title": "changes/004 对实验 (c)\"14/14 红\"对应 onRequest 字面守卫（等价全部不发）",
+      "detail": "faithful 的 onSend 变体为 11/14 红（3 个纯错误响应用例合法绿）；两种读法下缺口均闭合。",
+      "recommendation": "已在 changes/004 与本日志补记差异。",
+      "evidence": "changes/004-scoped-code-digest.md 独立审查结论节"
+    }
+  ]
+}

@@ -4,13 +4,15 @@ TASK-001（SLC-001 服务端）已产生 contract 与 integration 两层实现�
 
 task-001-contract.json/.log（EV-TASK-001-CONTRACT，layer=contract）：契约生成物新鲜度、覆盖面、示例可被运行时校验器接受、参数校验边界。task-001-integration.json/.log（EV-TASK-001-INTEGRATION，layer=integration）：AC-001~014 逐条对应的真实 PostgreSQL 集成测试。两者均绑定当前 spec_digest 与 code_digest；代码或规约任一变化即过期，必须重跑重绑。
 
-task-001-review.json/.log 与 reviews/001-implementation.md 是第一轮独立审查（claude-sonnet-5-5，verdict ready，IR1-01~06）；task-001-review-2.json/.log 与 reviews/001-implementation-2.md 是第二轮复审（IR1-01/02/03/05/06 resolved，IR1-04 open 延后至下次契约变更，新增 IR2-01/02）；task-001-review-3.json/.log 与 reviews/001-implementation-3.md 是第三轮复审（核实 IR2-01 修复与证据链，新增 IR3-01）。审查记录同样绑定 code_digest，修复后即过期，仅作追溯；当前有效、被 TASK-001 引用的是 task-001-review-3。仍 open 的非阻断项（IR1-04 X-Request-Id 契约声明、IR2-02 缓存键无回归断言、IR3-01 verify-toolchain.mjs 缺省输出路径）延后到下次规约/契约变更处理，清单在 specs/tasks.json 的 TASK-001 note。
+task-001-review.json/.log 与 reviews/001-implementation.md 是第一轮独立审查（claude-sonnet-5-5，verdict ready，IR1-01~06）；task-001-review-2.* 与 reviews/001-implementation-2.md 是第二轮复审（IR1-01/02/03/05/06 resolved，新增 IR2-01/02）；task-001-review-3.* 与 reviews/001-implementation-3.md 是第三轮复审（核实 IR2-01，新增 IR3-01）；task-001-review-4.* 与 reviews/001-implementation-4.md 是 CHG-004 后第四轮（verdict blocked：IR4I-01 记录声称的 harness 契约驱动改造不存在；已修复）；task-001-review-5.* 与 reviews/001-implementation-5.md 是第五轮复核（verdict ready：IR4I-01/03 resolved，IR4I-02 随 CHG-004 收口）。审查记录同样绑定 spec_digest 与该任务范围的 code_digest，修复后即过期，仅作追溯；当前有效、被 TASK-001 引用的是 task-001-review-5。CHG-004 后 contract/integration 证据按 TASK-001 范围摘要 268fc33a… 重生成，旧版本（全量摘要 1eba3783…、中途值 5357eac6…）见 git 历史。仍 open 的非阻断项：IR2-02（缓存键无回归断言，固有限制）、IR4-03（符号链接逃逸范围摘要，CHG-005 加固）、IR4-04（范围外/排除面不作废，有意边界）；IR1-04 与 IR3-01 已在 CHG-004 解决，清单在 specs/tasks.json 的 TASK-001 note。
 
-将来的证据JSON必须有：id、layer、task、spec_digest、code_digest、cases、command、exit_code、output_path、timestamp、environment。layer取spec_check/contract/integration/device/independent_review。output_path为仓库内实际输出文件；代码hash绑定apps/services/tests中的文件；未实现时不能提交产品完成证据。
+将来的证据JSON必须有：id、layer、task、spec_digest、code_digest、cases、command、exit_code、output_path、timestamp、environment。layer取spec_check/contract/integration/device/independent_review。output_path为仓库内实际输出文件；code_digest 绑定该任务 allowed_paths 范围内的代码清单子集（CHG-004 起；此前绑定全量清单）；未实现时不能提交产品完成证据。
 
 独立审查另保存 findings 和 reviewer，不能仅用一个 exit_code 自证；日志语义、来源及是否独立仍需人工或独立Agent核验。此目录不保存真实患者资料、凭证或完整模型输入。
 
-baseline-check.json 与 baseline-check.log 是本轮实际规约检查记录，layer为spec_check、task为空、cases为空，不能用于把任何产品任务或AC场景标为完成。
+baseline-check-003.json 与 baseline-check-003.log 是 CHG-003 重绑（digest 82fffdbb…）时的归档记录，已过期，仅供追溯。
+
+baseline-check.json 与 baseline-check.log 是本轮实际规约检查记录（EV-SPEC-004，CHG-004 重绑，digest 1725eccf…，PASS + 28 项检查器测试），layer为spec_check、task为空、cases为空，不能用于把任何产品任务或AC场景标为完成。
 
 baseline-check-001.json 与 baseline-check-001.log 是 CHG-002 之前、规约快照 3ae958d1… 的归档记录，已过期，仅供追溯，不能支撑任何当前状态。
 

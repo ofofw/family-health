@@ -2,8 +2,8 @@
   "id": "EV-TASK-001-INTEGRATION",
   "layer": "integration",
   "task": "TASK-001",
-  "spec_digest": "82fffdbbb802567e5341940aae7e74301b7589ca37516d60c7626c12c92a44d9",
-  "code_digest": "1eba3783bd6186460a04a56484a553674942ea3896f92648f785cd704a77d9d5",
+  "spec_digest": "1725eccf0e90d65c0f0397e6aaa9653f20156e829fdca60e7a0d216727ea4346",
+  "code_digest": "268fc33a97699643ee4be4cf7c223fe722f56a188cfddcb74a0bcf25f54413c0",
   "cases": [
     "AC-001",
     "AC-002",
@@ -23,7 +23,7 @@
   "command": "cd services/api && npm run test:integration   # tests/integration/slc001.test.mjs",
   "exit_code": 0,
   "output_path": "evidence/task-001-integration.log",
-  "timestamp": "2026-12-01T06:06:10+00:00",
+  "timestamp": "2026-12-01T09:02:47+00:00",
   "environment": "Linux x86_64; Node v24.22.3; PostgreSQL 19.0 (embedded-postgres 19.0.0-beta.20, 仅测试); 依赖由 services/api/package-lock.json 与 tests/integration/package-lock.json 锁定; 无真实认证供应商、无真机",
-  "note": "14 项逐条对应 AC-001~014。每个响应都经契约校验（状态码必须在契约内、body 符合 schema、Cache-Control 与条件必备头）。身份由夹具适配器提供（ok.<name>/revoked.<name>），资格撤销、并发与事务失败（PG 触发器）由 SQL 夹具构造。第 2 版：按独立审查 IR1-01/02/05 补齐 409 处理中分支（未提交占键等待 lock_timeout、已提交未完成残留）、过期游标、逐页翻完、患者重放计数不变等用例后重跑，连续 5 轮 18/18 稳定。不代表真实登录（DEC-005 未决）或真机验收。"
+  "note": "14 项逐条对应 AC-001~014。每个响应都经契约校验（状态码必须在契约内、body 符合 schema、必备响应头由契约 header.required 驱动：Cache-Control、X-Request-Id、WWW-Authenticate、Idempotency-Replayed，Retry-After 按 IDEMPOTENCY_IN_PROGRESS 条件必备）。身份由夹具适配器提供（ok.<name>/revoked.<name>），资格撤销、并发与事务失败（PG 触发器）由 SQL 夹具构造。第 2 版：按独立审查 IR1-01/02/05 补齐 409 处理中分支（未提交占键等待 lock_timeout、已提交未完成残留）、过期游标、逐页翻完、患者重放计数不变等用例后重跑，连续 5 轮 18/18 稳定。不代表真实登录（DEC-005 未决）或真机验收。 CHG-004 后重生成：code_digest 改为 TASK-001 范围内代码摘要（services/api + tests/integration）。"
 }

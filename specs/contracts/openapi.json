@@ -54,13 +54,24 @@
                   "type": "string",
                   "const": "no-store"
                 },
-                "description": "禁止缓存家庭或患者数据。"
+                "description": "禁止缓存家庭或患者数据。",
+                "required": true
               },
               "Idempotency-Replayed": {
                 "schema": {
                   "type": "boolean"
                 },
-                "description": "首个成功响应为 false，同键同请求重放为 true；重放保持原 HTTP 201 与同一对象 ID。"
+                "description": "首个成功响应为 false，同键同请求重放为 true；重放保持原 HTTP 201 与同一对象 ID。",
+                "required": true
+              },
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+                "required": true
               }
             },
             "content": {
@@ -166,13 +177,24 @@
                   "type": "string",
                   "const": "no-store"
                 },
-                "description": "禁止缓存家庭或患者数据。"
+                "description": "禁止缓存家庭或患者数据。",
+                "required": true
               },
               "Idempotency-Replayed": {
                 "schema": {
                   "type": "boolean"
                 },
-                "description": "首个成功响应为 false，同键同请求重放为 true；重放保持原 HTTP 201 与同一对象 ID。"
+                "description": "首个成功响应为 false，同键同请求重放为 true；重放保持原 HTTP 201 与同一对象 ID。",
+                "required": true
+              },
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+                "required": true
               }
             },
             "content": {
@@ -278,7 +300,17 @@
                   "type": "string",
                   "const": "no-store"
                 },
-                "description": "禁止缓存家庭或患者数据。"
+                "description": "禁止缓存家庭或患者数据。",
+                "required": true
+              },
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+                "required": true
               }
             },
             "content": {
@@ -376,7 +408,17 @@
                   "type": "string",
                   "const": "no-store"
                 },
-                "description": "禁止缓存家庭或患者数据。"
+                "description": "禁止缓存家庭或患者数据。",
+                "required": true
+              },
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+                "required": true
               }
             },
             "content": {
@@ -814,7 +856,17 @@
               "type": "string",
               "const": "no-store"
             },
-            "description": "所有响应禁止共享缓存或客户端持久缓存。"
+            "description": "所有响应禁止共享缓存或客户端持久缓存。",
+            "required": true
+          },
+          "X-Request-Id": {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+            "required": true
           }
         },
         "content": {
@@ -842,14 +894,25 @@
               "type": "string",
               "const": "no-store"
             },
-            "description": "所有响应禁止共享缓存或客户端持久缓存。"
+            "description": "所有响应禁止共享缓存或客户端持久缓存。",
+            "required": true
           },
           "WWW-Authenticate": {
             "schema": {
               "type": "string",
               "const": "Bearer"
             },
-            "description": "Bearer 认证挑战，不包含账户或供应商详情。"
+            "description": "Bearer 认证挑战，不包含账户或供应商详情。",
+            "required": true
+          },
+          "X-Request-Id": {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+            "required": true
           }
         },
         "content": {
@@ -877,7 +940,17 @@
               "type": "string",
               "const": "no-store"
             },
-            "description": "所有响应禁止共享缓存或客户端持久缓存。"
+            "description": "所有响应禁止共享缓存或客户端持久缓存。",
+            "required": true
+          },
+          "X-Request-Id": {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+            "required": true
           }
         },
         "content": {
@@ -905,7 +978,17 @@
               "type": "string",
               "const": "no-store"
             },
-            "description": "所有响应禁止共享缓存或客户端持久缓存。"
+            "description": "所有响应禁止共享缓存或客户端持久缓存。",
+            "required": true
+          },
+          "X-Request-Id": {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+            "required": true
           }
         },
         "content": {
@@ -978,7 +1061,8 @@
               "type": "string",
               "const": "no-store"
             },
-            "description": "所有响应禁止共享缓存或客户端持久缓存。"
+            "description": "所有响应禁止共享缓存或客户端持久缓存。",
+            "required": true
           },
           "Retry-After": {
             "schema": {
@@ -986,6 +1070,15 @@
               "minimum": 1
             },
             "description": "仅 IDEMPOTENCY_IN_PROGRESS 时必须返回；等待秒数。"
+          },
+          "X-Request-Id": {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+            "required": true
           }
         },
         "content": {
@@ -1020,7 +1113,17 @@
               "type": "string",
               "const": "no-store"
             },
-            "description": "所有响应禁止共享缓存或客户端持久缓存。"
+            "description": "所有响应禁止共享缓存或客户端持久缓存。",
+            "required": true
+          },
+          "X-Request-Id": {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+            "required": true
           }
         },
         "content": {

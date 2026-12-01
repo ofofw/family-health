@@ -1,0 +1,64 @@
+{
+  "id": "EV-TASK-001-REVIEW-4",
+  "layer": "independent_review",
+  "task": "TASK-001",
+  "spec_digest": "1725eccf0e90d65c0f0397e6aaa9653f20156e829fdca60e7a0d216727ea4346",
+  "code_digest": "5357eac64fd6ade5831a047bed3baceaa2dd205a9be1af75ea911d857515d0ec",
+  "cases": [
+    "AC-001",
+    "AC-002",
+    "AC-003",
+    "AC-004",
+    "AC-005",
+    "AC-006",
+    "AC-007",
+    "AC-008",
+    "AC-009",
+    "AC-010",
+    "AC-011",
+    "AC-012",
+    "AC-013",
+    "AC-014"
+  ],
+  "command": "审查员在 /tmp 副本执行：npm run build、gen:contract ×3、npm test ×2、check_specs 摘要复算、变红实验 (a)(b)(c)；完整报告 reviews/001-implementation-4.md",
+  "exit_code": 0,
+  "output_path": "evidence/task-001-review-4.log",
+  "timestamp": "2026-12-01T16:54:31+08:00",
+  "environment": "Linux x86_64 (6.8.0-31-generic); Node v24.22.3 (/opt/node-v24.22.3-linux-x64); PostgreSQL 19.0 (embedded-postgres 19.0.0-beta.20, 仅测试夹具)；实验在 /tmp 副本进行，真实仓库除报告与证据外无改动",
+  "reviewer": "claude-sonnet-5-5 via T3 delegate，独立于实现代理（主代理 pi/glm-5.4）",
+  "verdict": "blocked",
+  "previous_review": "evidence/task-001-review-3.json",
+  "note": "CHG-004 后第四轮：IR4I-01（记录声称的 harness 改造不存在）阻断；已修复并经第五轮复核 ready，本记录仅供追溯，tasks.json 不引用。",
+  "findings": [
+    {
+      "id": "IR4I-01",
+      "severity": "medium",
+      "blocking": true,
+      "status": "resolved",
+      "title": "harness.mjs 契约驱动必备头的改造不存在，集成层对成功响应无 X-Request-Id 必备校验",
+      "detail": "git diff 4336b47 -- tests/integration/harness.mjs 为空；手工 mandatory 清单仍在；仅在错误响应发 X-Request-Id 时 5 个纯 2xx 用例仍绿。主代理首次写改动的脚本在后一个断言失败时整体未落盘，记录与证据 note 却先行声称。",
+      "recommendation": "真实现改造并重生成证据——已做：harness 必备判定改为 spec.required || conditional（Retry-After 仅 409+IDEMPOTENCY_IN_PROGRESS），新增 string 头长度/pattern 校验；变红实验 (c) 14/14 红、(d) 5 绿 9 红；第五轮复核 ready。",
+      "resolution_evidence": "evidence/task-001-review-5.json"
+    },
+    {
+      "id": "IR4I-02",
+      "severity": "medium",
+      "blocking": false,
+      "status": "resolved",
+      "title": "真仓库门禁 3 红、检查器自测 2/28 失败、tasks.json 旧绑定",
+      "detail": "均为 CHG-004 列明的待收尾状态；副本模拟重绑后 PASS + 28/28。",
+      "recommendation": "按序列收尾：review-5 证据、tasks.json 与就绪记录重绑、baseline-check 重跑、changes/004 两栏填写。",
+      "resolution_evidence": "evidence/baseline-check.json"
+    },
+    {
+      "id": "IR4I-03",
+      "severity": "low",
+      "blocking": false,
+      "status": "resolved",
+      "title": "contract.test 未断言 Cache-Control 的 required；X-Request-Id 1..200 无运行时校验",
+      "detail": "覆盖断言取 import 时工件（由新鲜度用例兜底）。",
+      "recommendation": "已补：contract.test 新增 Cache-Control required 断言；harness 对 string 头校验 minLength/maxLength/pattern；第五轮 (e)(f) 变红实证。",
+      "resolution_evidence": "evidence/task-001-review-5.json"
+    }
+  ]
+}

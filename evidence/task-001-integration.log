@@ -1,12 +1,12 @@
-$ cd services/api && npm run test:integration   # tests/integration/slc001.test.mjs，embedded-postgres
+$ cd services/api && npm run test:integration   # tests/integration/slc001.test.mjs
 
 > family-health-api@0.1.0 test:integration
 > node --test ../../tests/integration/slc001.test.mjs
 
 [pg] The files belonging to this database system will be owned by user "t3dev".
-[pg] This user must also own the server process.
+This user must also own the server process.
 
-The database cluster will be initialized with this locale configuration:
+[pg] The database cluster will be initialized with this locale configuration:
   locale provider:   libc
   LC_COLLATE:  en_US.UTF-8
   LC_CTYPE:    en_US.UTF-8
@@ -19,63 +19,63 @@ The default text search configuration will be set to "english".
 
 Data page checksums are enabled.
 
-fixing permissions on existing directory /tmp/fh-pg-sOwTyf ... ok
+fixing permissions on existing directory /tmp/fh-pg-TPWs0w ... ok
 creating subdirectories ... [pg] ok
-[pg] selecting dynamic shared memory implementation ... [pg] posix
+selecting dynamic shared memory implementation ... posix
 selecting default "max_connections" ... [pg] 100
-selecting default "shared_buffers" ... [pg] 128MB
-selecting default time zone ... [pg] Asia/Shanghai
-creating configuration files ... [pg] ok
-running bootstrap script ... [pg] ok
-[pg] performing post-bootstrap initialization ... [pg] ok
+[pg] selecting default "shared_buffers" ... [pg] 128MB
+[pg] selecting default time zone ... [pg] Asia/Shanghai
+[pg] creating configuration files ... [pg] ok
+[pg] running bootstrap script ... [pg] ok
+performing post-bootstrap initialization ... [pg] ok
 [pg] syncing data to disk ... [pg] ok
 
 Success. You can now start the database server using:
 
-    '/workspace/t3dev/family-health/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl' -D /tmp/fh-pg-sOwTyf -l logfile start
+    '/workspace/t3dev/family-health/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl' -D /tmp/fh-pg-TPWs0w -l logfile start
 
-[pg] 2026-12-01 14:06:01.663 CST [271647] LOG:  starting PostgreSQL 19.0 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
-2026-12-01 14:06:01.664 CST [271647] LOG:  listening on IPv6 address "::1", port 56014
-2026-12-01 14:06:01.664 CST [271647] LOG:  listening on IPv4 address "127.0.0.1", port 56014
-[pg] 2026-12-01 14:06:01.668 CST [271647] LOG:  listening on Unix socket "/tmp/fh-pg-sOwTyf/.s.PGSQL.56014"
-[pg] 2026-12-01 14:06:01.683 CST [271652] LOG:  database system was shut down at 2026-12-01 14:06:01 CST
-[pg] 2026-12-01 14:06:01.690 CST [271647] LOG:  database system is ready to accept connections
-✔ AC-001 家庭与管理员同事务：201 且家庭与当前账号 active/admin 资格同时可见 (2976.269856ms)
-✔ AC-002 缺失或失效身份：任何操作 401、不写数据、不回显其他家庭信息 (447.607079ms)
-✔ AC-003 患者不依赖账号：普通成员仅提供称呼即可创建并读取；同名不合并不 (287.717793ms)
-✔ AC-004 隔离列表与空列表：全部 items 属路径家庭；空家庭为空数组与 null 游标 (303.520666ms)
-✔ AC-005 跨家庭路径和混搭 ID：统一 404，与不存在对象不可区分，无写入 (389.335813ms)
-✔ AC-006 资格撤销优先于重放：同键重放与再次读写均 404，不回放缓存 (198.808493ms)
-✔ AC-007 同键同载荷重放：201 原对象与原响应，数量不增加，授权重新验证 (93.764102ms)
-✔ AC-008 同键不同载荷：409 IDEMPOTENCY_CONFLICT，原对象不变 (229.803347ms)
-✔ AC-009 游标不能跨上下文：他人/篡改/页大小不一致 → 422；无家庭权限先 404 (243.985421ms)
-✔ AC-010 请求字段不能提升权限：未知只读字段/非法日期/空白称呼 → 422；格式错误 JSON → 400 (421.058661ms)
-[pg] 2026-12-01 14:06:06.614 CST [271665] LOG:  process 271665 still waiting for ShareLock on transaction 741 after 1000.142 ms
-2026-12-01 14:06:06.614 CST [271665] DETAIL:  Process holding the lock: 271667. Wait queue: 271665.
-2026-12-01 14:06:06.614 CST [271665] CONTEXT:  waiting for ShareLock on transaction 741
+[pg] 2026-12-01 17:02:40.276 CST [289255] LOG:  starting PostgreSQL 19.0 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
+[pg] 2026-12-01 17:02:40.279 CST [289255] LOG:  listening on IPv6 address "::1", port 55504
+[pg] 2026-12-01 17:02:40.279 CST [289255] LOG:  listening on IPv4 address "127.0.0.1", port 55504
+[pg] 2026-12-01 17:02:40.281 CST [289255] LOG:  listening on Unix socket "/tmp/fh-pg-TPWs0w/.s.PGSQL.55504"
+[pg] 2026-12-01 17:02:40.290 CST [289260] LOG:  database system was shut down at 2026-12-01 17:02:40 CST
+[pg] 2026-12-01 17:02:40.296 CST [289255] LOG:  database system is ready to accept connections
+✔ AC-001 家庭与管理员同事务：201 且家庭与当前账号 active/admin 资格同时可见 (2487.78592ms)
+✔ AC-002 缺失或失效身份：任何操作 401、不写数据、不回显其他家庭信息 (291.673551ms)
+✔ AC-003 患者不依赖账号：普通成员仅提供称呼即可创建并读取；同名不合并不 (198.934932ms)
+✔ AC-004 隔离列表与空列表：全部 items 属路径家庭；空家庭为空数组与 null 游标 (194.305949ms)
+✔ AC-005 跨家庭路径和混搭 ID：统一 404，与不存在对象不可区分，无写入 (339.462824ms)
+✔ AC-006 资格撤销优先于重放：同键重放与再次读写均 404，不回放缓存 (144.592322ms)
+✔ AC-007 同键同载荷重放：201 原对象与原响应，数量不增加，授权重新验证 (85.068756ms)
+✔ AC-008 同键不同载荷：409 IDEMPOTENCY_CONFLICT，原对象不变 (196.643829ms)
+✔ AC-009 游标不能跨上下文：他人/篡改/页大小不一致 → 422；无家庭权限先 404 (201.81494ms)
+✔ AC-010 请求字段不能提升权限：未知只读字段/非法日期/空白称呼 → 422；格式错误 JSON → 400 (350.897009ms)
+[pg] 2026-12-01 17:02:44.223 CST [289272] LOG:  process 289272 still waiting for ShareLock on transaction 741 after 1000.180 ms
+2026-12-01 17:02:44.223 CST [289272] DETAIL:  Process holding the lock: 289275. Wait queue: 289272.
+2026-12-01 17:02:44.223 CST [289272] CONTEXT:  waiting for ShareLock on transaction 741
 	while inserting index tuple (0,25) in relation "idempotency_keys"
-2026-12-01 14:06:06.614 CST [271665] STATEMENT:  insert into idempotency_keys (account_id, operation, family_id, key, payload_fingerprint, status)
+2026-12-01 17:02:44.223 CST [289272] STATEMENT:  insert into idempotency_keys (account_id, operation, family_id, key, payload_fingerprint, status)
 	       values ($1, $2, $3, $4, $5, 'in_progress') on conflict do nothing
-[pg] 2026-12-01 14:06:08.614 CST [271665] ERROR:  canceling statement due to lock timeout
-2026-12-01 14:06:08.614 CST [271665] CONTEXT:  waiting for ShareLock on transaction 741
+[pg] 2026-12-01 17:02:46.223 CST [289272] ERROR:  canceling statement due to lock timeout
+2026-12-01 17:02:46.223 CST [289272] CONTEXT:  waiting for ShareLock on transaction 741
 	while inserting index tuple (0,25) in relation "idempotency_keys"
-2026-12-01 14:06:08.614 CST [271665] STATEMENT:  insert into idempotency_keys (account_id, operation, family_id, key, payload_fingerprint, status)
+2026-12-01 17:02:46.223 CST [289272] STATEMENT:  insert into idempotency_keys (account_id, operation, family_id, key, payload_fingerprint, status)
 	       values ($1, $2, $3, $4, $5, 'in_progress') on conflict do nothing
-✔ AC-011 幂等并发：同键同载荷同时请求最终只有一个对象 (3413.111758ms)
-[pg] 2026-12-01 14:06:08.790 CST [271665] ERROR:  INJECTED-SECRET memberships failure
-2026-12-01 14:06:08.790 CST [271665] CONTEXT:  PL/pgSQL function fh_fail_admin() line 1 at RAISE
-2026-12-01 14:06:08.790 CST [271665] STATEMENT:  insert into memberships (family_id, account_id, role, status) values ($1, $2, 'admin', 'active')
+✔ AC-011 幂等并发：同键同载荷同时请求最终只有一个对象 (3333.410795ms)
+[pg] 2026-12-01 17:02:46.304 CST [289272] ERROR:  INJECTED-SECRET memberships failure
+2026-12-01 17:02:46.304 CST [289272] CONTEXT:  PL/pgSQL function fh_fail_admin() line 1 at RAISE
+2026-12-01 17:02:46.304 CST [289272] STATEMENT:  insert into memberships (family_id, account_id, role, status) values ($1, $2, 'admin', 'active')
 	     returning family_id as "familyId", account_id as "accountId", role, status, version
-✔ AC-012 创建事务失败：503 不暴露底层信息，无残留；恢复后仅创建一份 (230.802187ms)
-✔ AC-013 不同账号键不串用：各自独立对象与管理员资格，不能回放对方结果 (102.209464ms)
-✔ AC-014 稳定分页：首屏快照上界内按 (createdAt, id) 升序不重不漏；新增项只在新首屏出现 (88.283667ms)
-[pg] 2026-12-01 14:06:09.122 CST [271647] LOG:  received fast shutdown request
-2026-12-01 14:06:09.127 CST [271647] LOG:  aborting any active transactions
-[pg] 2026-12-01 14:06:09.137 CST [271647] LOG:  background worker "logical replication launcher" (PID 271655) exited with exit code 1
-2026-12-01 14:06:09.138 CST [271650] LOG:  shutting down
-2026-12-01 14:06:09.139 CST [271650] LOG:  checkpoint starting: shutdown fast
-[pg] 2026-12-01 14:06:09.199 CST [271650] LOG:  checkpoint complete: shutdown fast: wrote 988 buffers (6.0%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.033 s, sync=0.025 s, total=0.062 s; sync files=328, longest=0.001 s, average=0.001 s; distance=4647 kB, estimate=4647 kB; lsn=0/01BE7538, redo lsn=0/01BE7538
-[pg] 2026-12-01 14:06:09.217 CST [271647] LOG:  database system is shut down
+✔ AC-012 创建事务失败：503 不暴露底层信息，无残留；恢复后仅创建一份 (177.313332ms)
+✔ AC-013 不同账号键不串用：各自独立对象与管理员资格，不能回放对方结果 (99.442931ms)
+✔ AC-014 稳定分页：首屏快照上界内按 (createdAt, id) 升序不重不漏；新增项只在新首屏出现 (96.03471ms)
+[pg] 2026-12-01 17:02:46.661 CST [289255] LOG:  received fast shutdown request
+2026-12-01 17:02:46.664 CST [289255] LOG:  aborting any active transactions
+[pg] 2026-12-01 17:02:46.683 CST [289255] LOG:  background worker "logical replication launcher" (PID 289263) exited with exit code 1
+2026-12-01 17:02:46.683 CST [289258] LOG:  shutting down
+2026-12-01 17:02:46.685 CST [289258] LOG:  checkpoint starting: shutdown fast
+[pg] 2026-12-01 17:02:46.786 CST [289258] LOG:  checkpoint complete: shutdown fast: wrote 988 buffers (6.0%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.039 s, sync=0.058 s, total=0.103 s; sync files=328, longest=0.026 s, average=0.001 s; distance=4647 kB, estimate=4647 kB; lsn=0/01BE7538, redo lsn=0/01BE7538
+[pg] 2026-12-01 17:02:46.814 CST [289255] LOG:  database system is shut down
 ℹ tests 14
 ℹ suites 0
 ℹ pass 14
@@ -83,5 +83,6 @@ Success. You can now start the database server using:
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 10212.087499
+ℹ duration_ms 9154.716879
+
 exit_code=0
