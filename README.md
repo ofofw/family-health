@@ -16,6 +16,8 @@
 | 视觉令牌 | [design-tokens.json](specs/design-tokens.json) |
 | 当前审查及遗留事项 | [基线审查](reviews/001-baseline.md) |
 
+操作手册（非规约，仅供人参考）：[TASK-002 设备层模拟器执行手册](docs/device-emulator-runbook.md)——在没有真机的机器上用 Android 模拟器预演设备用例三模式；模拟器预演不替代规约要求的真机验收。
+
 在本目录运行：
 
 ```sh
