@@ -9,6 +9,7 @@ import app.familyhealth.core.Violation
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -21,6 +22,7 @@ import java.io.IOException
  * 一次逻辑创建一个幂等键：结果未定时重试复用同一键与同一载荷；被拒绝后键作废；成功后实例不可再用。
  * 传输在提交时同步进入并挂起，测试逐次取走应答并决定结果，每步推进调度器后断言状态。
  */
+@OptIn(ExperimentalCoroutinesApi::class) // UnconfinedTestDispatcher 属实验性 API（版本已锁定）
 class IdempotentCreateTest {
     private val dispatcher = UnconfinedTestDispatcher()
     private val scope = CoroutineScope(dispatcher + Job())
