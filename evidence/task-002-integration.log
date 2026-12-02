@@ -1,7 +1,7 @@
 repo: /home/fhdev/fh-android-work
 gradle: /home/fhdev/fh-android-work/apps/android/gradlew
-node: v24.22.3  时间: 2026-12-02T04:26:47.969Z
-git: 0de702c11785b8a26717c49633346b929149f2fb（工作区干净）
+node: v24.22.3  时间: 2026-12-02T05:04:50.794Z
+git: c59ff24ab9dc2c5fe3629b5cf7f287f7125d4c7f（工作区干净）
 [pg] The files belonging to this database system will be owned by user "fhdev".
 This user must also own the server process.
 
@@ -18,8 +18,8 @@ The default text search configuration will be set to "english".
 
 Data page checksums are enabled.
 
-fixing permissions on existing directory /tmp/fh-pg-PJZyXd ... ok
-creating subdirectories ... [pg] ok
+fixing permissions on existing directory /tmp/fh-pg-ZdXhJl ... ok
+creating subdirectories ... ok
 [pg] selecting dynamic shared memory implementation ... [pg] posix
 selecting default "max_connections" ... [pg] 100
 selecting default "shared_buffers" ... [pg] 128MB
@@ -31,15 +31,15 @@ syncing data to disk ... [pg] ok
 
 Success. You can now start the database server using:
 
-    '/home/fhdev/fh-android-work/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl' -D /tmp/fh-pg-PJZyXd -l logfile start
+    '/home/fhdev/fh-android-work/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl' -D /tmp/fh-pg-ZdXhJl -l logfile start
 
-[pg] 2026-12-02 12:26:48.909 CST [2757495] LOG:  starting PostgreSQL 19.0 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
-[pg] 2026-12-02 12:26:48.910 CST [2757495] LOG:  listening on IPv6 address "::1", port 57962
-2026-12-02 12:26:48.910 CST [2757495] LOG:  listening on IPv4 address "127.0.0.1", port 57962
-[pg] 2026-12-02 12:26:48.911 CST [2757495] LOG:  listening on Unix socket "/tmp/fh-pg-PJZyXd/.s.PGSQL.57962"
-[pg] 2026-12-02 12:26:48.915 CST [2757500] LOG:  database system was shut down at 2026-12-02 12:26:48 CST
-[pg] 2026-12-02 12:26:48.918 CST [2757495] LOG:  database system is ready to accept connections
-[api] 服务已监听 http://127.0.0.1:34381；夹具：A/P/B/C/E 五个家庭，P 含 25 名患者；基线 {"families":5,"patients":27,"memberships":9,"idem":0}
+[pg] 2026-12-02 13:04:51.769 CST [2775275] LOG:  starting PostgreSQL 19.0 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
+[pg] 2026-12-02 13:04:51.770 CST [2775275] LOG:  listening on IPv6 address "::1", port 55149
+2026-12-02 13:04:51.770 CST [2775275] LOG:  listening on IPv4 address "127.0.0.1", port 55149
+[pg] 2026-12-02 13:04:51.772 CST [2775275] LOG:  listening on Unix socket "/tmp/fh-pg-ZdXhJl/.s.PGSQL.55149"
+[pg] 2026-12-02 13:04:51.775 CST [2775280] LOG:  database system was shut down at 2026-12-02 13:04:51 CST
+[pg] 2026-12-02 13:04:51.778 CST [2775275] LOG:  database system is ready to accept connections
+[api] 服务已监听 http://127.0.0.1:36505；夹具：A/P/B/C/E 五个家庭，P 含 25 名患者；基线 {"families":5,"patients":27,"memberships":9,"idem":0}
 To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
 Daemon will be stopped at the end of the build 
 Warning: SDK processing. This version only understands SDK XML versions up to 3 but an SDK XML file of version 4 was encountered. This can happen if you use versions of Android Studio and the command-line tools that were released at different times.
@@ -55,9 +55,57 @@ Warning: SDK processing. This version only understands SDK XML versions up to 3 
 > Task :test-api:processResources NO-SOURCE
 > Task :test-api:classes UP-TO-DATE
 > Task :test-api:jar UP-TO-DATE
-> Task :test-api:compileTestKotlin UP-TO-DATE
-> Task :test-api:compileTestJava NO-SOURCE
 > Task :test-api:processTestResources NO-SOURCE
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:generateDebugBuildConfig UP-TO-DATE
+> Task :app:checkDebugAarMetadata UP-TO-DATE
+> Task :app:processDebugNavigationResources UP-TO-DATE
+> Task :app:compileDebugNavigationResources UP-TO-DATE
+> Task :app:generateDebugResValues UP-TO-DATE
+> Task :app:mapDebugSourceSetPaths UP-TO-DATE
+> Task :app:generateDebugResources UP-TO-DATE
+> Task :app:mergeDebugResources UP-TO-DATE
+> Task :app:packageDebugResources UP-TO-DATE
+> Task :app:parseDebugLocalResources UP-TO-DATE
+> Task :app:createDebugCompatibleScreenManifests UP-TO-DATE
+> Task :app:extractDeepLinksDebug UP-TO-DATE
+> Task :app:processDebugMainManifest UP-TO-DATE
+> Task :app:processDebugManifest UP-TO-DATE
+> Task :app:processDebugManifestForPackage UP-TO-DATE
+> Task :app:processDebugResources UP-TO-DATE
+> Task :app:compileDebugKotlin UP-TO-DATE
+> Task :app:javaPreCompileDebug UP-TO-DATE
+> Task :app:compileDebugJavaWithJavac UP-TO-DATE
+> Task :app:bundleDebugClassesToRuntimeJar UP-TO-DATE
+> Task :app:bundleDebugClassesToCompileJar UP-TO-DATE
+> Task :app:compileDebugUnitTestKotlin UP-TO-DATE
+> Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:javaPreCompileDebugUnitTest UP-TO-DATE
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:mergeDebugShaders UP-TO-DATE
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets UP-TO-DATE
+> Task :app:packageDebugUnitTestForUnitTest UP-TO-DATE
+> Task :app:processDebugUnitTestManifest UP-TO-DATE
+> Task :app:generateDebugUnitTestConfig UP-TO-DATE
+> Task :app:processDebugJavaRes UP-TO-DATE
+> Task :app:processDebugUnitTestJavaRes UP-TO-DATE
+
+> Task :app:testDebugUnitTest
+
+CurrentCreateTest > submit_is_observable_immediately_as_submitting PASSED
+
+CurrentCreateTest > another_create_is_ignored_while_previous_is_not_abandoned PASSED
+
+CurrentCreateTest > abandon_restores_idle_and_allows_a_new_create PASSED
+
+CurrentCreateTest > retry_reuses_the_same_create_and_idempotency_key PASSED
+
+> Task :test-api:compileTestKotlin
+> Task :test-api:compileTestJava NO-SOURCE
 > Task :test-api:testClasses UP-TO-DATE
 
 > Task :test-api:test
@@ -164,67 +212,19 @@ Slice001IntegrationTest > ac003_same_display_name_never_merges_into_one_record P
 
 Slice001IntegrationTest > ac005_member_of_two_families_cannot_cross_read_a_patient_from_the_family_it_belongs_to_elsewhere PASSED
 
-> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
-> Task :app:preBuild UP-TO-DATE
-> Task :app:preDebugBuild UP-TO-DATE
-> Task :app:generateDebugBuildConfig UP-TO-DATE
-> Task :app:checkDebugAarMetadata UP-TO-DATE
-> Task :app:processDebugNavigationResources UP-TO-DATE
-> Task :app:compileDebugNavigationResources UP-TO-DATE
-> Task :app:generateDebugResValues UP-TO-DATE
-> Task :app:mapDebugSourceSetPaths UP-TO-DATE
-> Task :app:generateDebugResources UP-TO-DATE
-> Task :app:mergeDebugResources UP-TO-DATE
-> Task :app:packageDebugResources UP-TO-DATE
-> Task :app:parseDebugLocalResources UP-TO-DATE
-> Task :app:createDebugCompatibleScreenManifests UP-TO-DATE
-> Task :app:extractDeepLinksDebug UP-TO-DATE
-> Task :app:processDebugMainManifest UP-TO-DATE
-> Task :app:processDebugManifest UP-TO-DATE
-> Task :app:processDebugManifestForPackage UP-TO-DATE
-> Task :app:processDebugResources UP-TO-DATE
-> Task :app:compileDebugKotlin UP-TO-DATE
-> Task :app:javaPreCompileDebug UP-TO-DATE
-> Task :app:compileDebugJavaWithJavac UP-TO-DATE
-> Task :app:bundleDebugClassesToRuntimeJar UP-TO-DATE
-> Task :app:bundleDebugClassesToCompileJar UP-TO-DATE
-> Task :app:compileDebugUnitTestKotlin UP-TO-DATE
-> Task :app:preDebugUnitTestBuild UP-TO-DATE
-> Task :app:javaPreCompileDebugUnitTest UP-TO-DATE
-> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
-> Task :app:mergeDebugShaders UP-TO-DATE
-> Task :app:compileDebugShaders NO-SOURCE
-> Task :app:generateDebugAssets UP-TO-DATE
-> Task :app:mergeDebugAssets UP-TO-DATE
-> Task :app:packageDebugUnitTestForUnitTest UP-TO-DATE
-> Task :app:processDebugUnitTestManifest UP-TO-DATE
-> Task :app:generateDebugUnitTestConfig UP-TO-DATE
-> Task :app:processDebugJavaRes UP-TO-DATE
-> Task :app:processDebugUnitTestJavaRes UP-TO-DATE
-
-> Task :app:testDebugUnitTest
-
-CurrentCreateTest > submit_is_observable_immediately_as_submitting PASSED
-
-CurrentCreateTest > another_create_is_ignored_while_previous_is_not_abandoned PASSED
-
-CurrentCreateTest > abandon_restores_idle_and_allows_a_new_create PASSED
-
-CurrentCreateTest > retry_reuses_the_same_create_and_idempotency_key PASSED
-
-BUILD SUCCESSFUL in 18s
-37 actionable tasks: 3 executed, 34 up-to-date
+BUILD SUCCESSFUL in 24s
+37 actionable tasks: 4 executed, 33 up-to-date
 [gradle] exit 0
 [junit] 单元（MockWebServer / 状态机 / 输入校验）: 36 个用例，失败 0，跳过 0（4 个结果文件）
 [junit] 集成（真实 services/api）: 14 个用例，失败 0，跳过 0（1 个结果文件）
 [junit] 应用单元（界面层状态，不含设备用例）: 4 个用例，失败 0，跳过 0（1 个结果文件）
 [db] 写入增量 {"patients":7,"families":1,"memberships":1}，期望 {"patients":7,"families":1,"memberships":1}
 RESULT PASS
-[pg] 2026-12-02 12:27:07.679 CST [2757495] LOG:  received fast shutdown request
-[pg] 2026-12-02 12:27:07.681 CST [2757495] LOG:  aborting any active transactions
-[pg] 2026-12-02 12:27:07.683 CST [2757495] LOG:  background worker "logical replication launcher" (PID 2757503) exited with exit code 1
-[pg] 2026-12-02 12:27:07.684 CST [2757498] LOG:  shutting down
-[pg] 2026-12-02 12:27:07.685 CST [2757498] LOG:  checkpoint starting: shutdown fast
-[pg] 2026-12-02 12:27:07.728 CST [2757498] LOG:  checkpoint complete: shutdown fast: wrote 989 buffers (6.0%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.025 s, sync=0.015 s, total=0.044 s; sync files=326, longest=0.003 s, average=0.001 s; distance=4625 kB, estimate=4625 kB; lsn=0/01BE8490, redo lsn=0/01BE8490
-[pg] 2026-12-02 12:27:07.742 CST [2757495] LOG:  database system is shut down
+[pg] 2026-12-02 13:05:16.465 CST [2775275] LOG:  received fast shutdown request
+[pg] 2026-12-02 13:05:16.467 CST [2775275] LOG:  aborting any active transactions
+[pg] 2026-12-02 13:05:16.469 CST [2775275] LOG:  background worker "logical replication launcher" (PID 2775283) exited with exit code 1
+[pg] 2026-12-02 13:05:16.469 CST [2775278] LOG:  shutting down
+[pg] 2026-12-02 13:05:16.470 CST [2775278] LOG:  checkpoint starting: shutdown fast
+[pg] 2026-12-02 13:05:16.515 CST [2775278] LOG:  checkpoint complete: shutdown fast: wrote 989 buffers (6.0%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.027 s, sync=0.016 s, total=0.046 s; sync files=326, longest=0.002 s, average=0.001 s; distance=4625 kB, estimate=4625 kB; lsn=0/01BE8490, redo lsn=0/01BE8490
+[pg] 2026-12-02 13:05:16.529 CST [2775275] LOG:  database system is shut down
 SYNCHRONOUS TERMINATION NOTICE: When explicitly exiting the process via process.exit or via a parent process, asynchronous tasks in your exitHooks will not run. Either remove these tasks, use gracefulExit() instead of process.exit(), or ensure your parent process sends a SIGINT to the process running this code.
