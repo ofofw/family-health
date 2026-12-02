@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // TASK-002 设备证据运行器：真机（USB/adb）+ 真实 services/api（embedded PostgreSQL，身份为夹具）+ 调试包。
-// 前置：adb 可见设备（adb devices）、JDK 17 + Android SDK、服务器/电脑可跑 Gradle。手机经 adb reverse 访问 127.0.0.1:<端口>。
+// 前置：adb 可见设备（adb devices）、JDK 17 + Android SDK、服务器/电脑可跑 Gradle。手机经 adb reverse 访问 127.0.0.1:<端口>；
+// 手机须已解锁（带密码的锁屏自动化解不开，运行器只唤醒屏幕并保持常亮）。
 //   node tests/android/run-device.mjs [--mode normal|large-font|talkback] [--port 3000] [--gradle <gradle>] [--serial <adb 序列号>] [--uninstall]
 //   node tests/android/run-device.mjs --rehearse [--mode normal|large-font]     # JVM 排练（Robolectric）：同一份用例先在 JVM 上自查，不是设备证据
 //     normal     ：字体缩放 1.0，触摸浏览（TalkBack）必须关闭——设备上开着会先临时关掉、结束后恢复
@@ -9,6 +10,7 @@
 //                 （朗读内容需另行录屏/人工确认，本脚本只恢复现场；默认保留已安装的调试包，--uninstall 结束后卸载）
 // 排练需要 JDK 17 + Android SDK；Robolectric 首次运行会下载 android-all（可用环境变量 FH_ROBOLECTRIC_REPO 指定镜像仓库地址）。
 // 退出码：0 = 全部通过；1 用法错误；2 结果缺失；3 有跳过；4 有失败；5 写入量不符；6 环境缺失（无设备、无 TalkBack、adb 失败）。
+// 多档同时命中时取 EXIT_ORDER 里靠前的一档（每一档各打一行日志）；Gradle 自己的退出码不外传，只留在日志里。
 // 身份夹具不代表真实登录（DEC-005 未决）。
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -38,6 +40,7 @@ const installedPackages = ['app.familyhealth.android.debug', 'app.familyhealth.d
 const FONT_SCALE = mode === 'normal' ? 1.0 : 2.0;
 const TALKBACK_ON = mode === 'talkback';
 const EXPECTED = { patients: 1, families: 0, memberships: 0 }; // 界面测试新建 1 名患者（显示名“界面测试xxxx”）
+const EXIT_ORDER = [4, 2, 3, 5]; // 多档同时命中时取靠前者：有失败 > 结果缺失 > 有跳过 > 写入量不符
 
 function log(msg) { process.stdout.write(`${msg}\n`); }
 function fail(msg, code) { log(`✗ ${msg}`); process.exit(code); }
@@ -139,12 +142,14 @@ function prepareDevice() {
   const origFont = getSetting('system', 'font_scale');
   const origServices = getSetting('secure', 'enabled_accessibility_services');
   const origA11yOn = getSetting('secure', 'accessibility_enabled');
+  const origStayOn = getSetting('global', 'stay_on_while_plugged_in');
   const wasTouchOn = touchExplorationOn();
   const a11yTouched = TALKBACK_ON || wasTouchOn;
-  log(`[adb] 现场原值：font_scale=${origFont ?? '未设置'}  accessibility_enabled=${origA11yOn ?? '未设置'}  enabled_accessibility_services=${origServices ?? '未设置'}`);
+  log(`[adb] 现场原值：font_scale=${origFont ?? '未设置'}  accessibility_enabled=${origA11yOn ?? '未设置'}  enabled_accessibility_services=${origServices ?? '未设置'}  stay_on_while_plugged_in=${origStayOn ?? '未设置'}`);
   const restore = () => {
     try {
       restoreSetting('system', 'font_scale', origFont);
+      restoreSetting('global', 'stay_on_while_plugged_in', origStayOn);
       if (a11yTouched) {
         restoreSetting('secure', 'enabled_accessibility_services', origServices);
         restoreSetting('secure', 'accessibility_enabled', origA11yOn);
@@ -157,15 +162,22 @@ function prepareDevice() {
 
   /** 把设备调到本模式要求的字体缩放与读屏状态；端口反向映射，让手机上的 127.0.0.1:<port> 指到本机。 */
   async function apply() {
-    adb('reverse', `tcp:${port}`, `tcp:${port}`);
-    adb('shell', 'settings', 'put', 'system', 'font_scale', String(FONT_SCALE));
-    if (TALKBACK_ON) {
-      adb('shell', 'settings', 'put', 'secure', 'enabled_accessibility_services', talkbackService);
-      adb('shell', 'settings', 'put', 'secure', 'accessibility_enabled', '1');
-    } else if (wasTouchOn) {
-      log('[adb] 设备当前开着无障碍服务（触摸浏览），与本模式“TalkBack 关闭”不符：运行期间临时关闭，结束后恢复');
-      adb('shell', 'settings', 'put', 'secure', 'accessibility_enabled', '0');
-    }
+    try {
+      adb('reverse', `tcp:${port}`, `tcp:${port}`);
+      adb('shell', 'settings', 'put', 'system', 'font_scale', String(FONT_SCALE));
+      // 构建、安装可能要好几分钟，手机会自动锁屏，而界面用例要求亮屏且未锁定：唤醒屏幕，并在充电（USB）期间保持常亮。
+      // 带密码/图案的锁屏解不开，只能事先手动解锁；用例开头会断言屏幕状态。
+      adb('shell', 'input', 'keyevent', 'KEYCODE_WAKEUP');
+      adb('shell', 'wm', 'dismiss-keyguard');
+      adb('shell', 'settings', 'put', 'global', 'stay_on_while_plugged_in', '7');
+      if (TALKBACK_ON) {
+        adb('shell', 'settings', 'put', 'secure', 'enabled_accessibility_services', talkbackService);
+        adb('shell', 'settings', 'put', 'secure', 'accessibility_enabled', '1');
+      } else if (wasTouchOn) {
+        log('[adb] 设备当前开着无障碍服务（触摸浏览），与本模式“TalkBack 关闭”不符：运行期间临时关闭，结束后恢复');
+        adb('shell', 'settings', 'put', 'secure', 'accessibility_enabled', '0');
+      }
+    } catch (e) { throw new EnvironmentError(`设备设置未成功：${e.message}（现场原值见上方 [adb] 行）`); }
     if (a11yTouched && !(await waitTouchExploration(TALKBACK_ON))) {
       throw new EnvironmentError(`无障碍设置未按预期生效（期望触摸浏览${TALKBACK_ON ? '开启' : '关闭'}）：accessibility_enabled=${getSetting('secure', 'accessibility_enabled')} enabled_accessibility_services=${getSetting('secure', 'enabled_accessibility_services')}`);
     }
@@ -177,7 +189,7 @@ function prepareDevice() {
     api: `http://127.0.0.1:${port}`,
     accessibility: { accessibility_enabled: getSetting('secure', 'accessibility_enabled'), enabled_accessibility_services: getSetting('secure', 'enabled_accessibility_services') },
     fontScaleApplied: getSetting('system', 'font_scale'),
-    original: { font_scale: origFont, accessibility_enabled: origA11yOn, enabled_accessibility_services: origServices },
+    original: { font_scale: origFont, accessibility_enabled: origA11yOn, enabled_accessibility_services: origServices, stay_on_while_plugged_in: origStayOn },
   });
   return { restore, apply, describe };
 }
@@ -237,8 +249,8 @@ async function main() {
     rmSync(resultsRoot, { recursive: true, force: true });
     const startedAt = Date.now();
     const gradleCode = await run(gradleBin, gradleArgs, { cwd: androidDir, env: process.env });
+    // Gradle 的退出码不直接外传（构建失败、安装失败与用例失败都是 1，分不清）：退出码一律按下面的结果分类，原始码只留在这一行日志里
     log(`[gradle] exit ${gradleCode}`);
-    if (gradleCode !== 0) exitCode = exitCode || gradleCode;
 
     // ---------- 结果 ----------
     const files = listXmlFiles(resultsRoot).filter((f) => statSync(f).mtimeMs >= startedAt);
@@ -247,15 +259,20 @@ async function main() {
     }), { tests: 0, failures: 0, skipped: 0, failureMessages: [] });
     log(`[junit] ${label}（${mode}）: ${agg.tests} 个用例，失败 ${agg.failures}，跳过 ${agg.skipped}（${files.length} 个结果文件）`);
     agg.failureMessages.forEach((m) => log(`[junit]   ✗ ${m}`));
-    if (agg.tests === 0) { log('[junit] ✗ 结果缺失'); exitCode = exitCode || 2; }
-    if (agg.skipped) { log('[junit] ✗ 存在跳过的用例'); exitCode = exitCode || 3; }
-    if (agg.failures) exitCode = exitCode || 4;
+    // 退出码取命中的最严重一档（见 EXIT_ORDER），每一档各打一行日志
+    const problems = [];
+    if (agg.tests === 0) { log('[junit] ✗ 结果缺失'); problems.push(2); }
+    if (agg.skipped) { log('[junit] ✗ 存在跳过的用例'); problems.push(3); }
+    if (agg.failures) problems.push(4);
+    // 结果齐全且没有失败，Gradle 却非零退出：不能算通过，按失败处理
+    if (gradleCode !== 0 && problems.length === 0) { log(`[gradle] ✗ Gradle 退出码 ${gradleCode}，但结果里没有失败——按失败处理`); problems.push(4); }
 
     const after = await counts(h);
     const delta = Object.fromEntries(Object.keys(EXPECTED).map((k) => [k, after[k] - before[k]]));
     log(`[db] 写入增量 ${JSON.stringify(delta)}，期望 ${JSON.stringify(EXPECTED)}`);
     const mismatch = Object.keys(EXPECTED).filter((k) => delta[k] !== EXPECTED[k]);
-    if (mismatch.length) { log(`[db] ✗ 写入量不符：${mismatch.join(', ')}（404/401 路径不得产生写入）`); exitCode = exitCode || 5; }
+    if (mismatch.length) { log(`[db] ✗ 写入量不符：${mismatch.join(', ')}（404/401 路径不得产生写入）`); problems.push(5); }
+    exitCode = exitCode || EXIT_ORDER.find((c) => problems.includes(c)) || 0;
     const summary = {
       kind: rehearse ? 'rehearsal' : 'device',
       mode, fontScale: FONT_SCALE, talkback: TALKBACK_ON,

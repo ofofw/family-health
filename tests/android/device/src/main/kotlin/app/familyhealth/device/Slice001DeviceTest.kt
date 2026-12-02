@@ -1,8 +1,10 @@
 package app.familyhealth.device
 
+import android.app.KeyguardManager
 import android.app.UiAutomation
 import android.content.Context
 import android.content.Intent
+import android.os.PowerManager
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.ui.semantics.Role
@@ -91,6 +93,17 @@ class Slice001DeviceTest {
         } else {
             // UiAutomation 不得屏蔽无障碍服务（默认连接会压掉 TalkBack），否则 talkback 模式是假的
             val automation = instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
+            // 熄屏或锁屏会让界面用例失败得莫名其妙：先唤醒并尝试滑开锁屏（带密码的锁屏自动化解不开，只能事先手动解锁）
+            automation.executeShellCommand("input keyevent KEYCODE_WAKEUP").close()
+            automation.executeShellCommand("wm dismiss-keyguard").close()
+            val keyguard = context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+            val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+            val awakeBy = SystemClock.uptimeMillis() + 5_000
+            while ((!power.isInteractive || keyguard.isKeyguardLocked) && SystemClock.uptimeMillis() < awakeBy) SystemClock.sleep(250)
+            assertTrue(
+                "屏幕应已点亮且未锁定（带密码的锁屏只能手动解开：请解锁手机后重试）：interactive=${power.isInteractive} keyguardLocked=${keyguard.isKeyguardLocked}",
+                power.isInteractive && !keyguard.isKeyguardLocked,
+            )
             val a11y = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
             val deadline = SystemClock.uptimeMillis() + 15_000
             while (a11y.isTouchExplorationEnabled != expectedTalkback && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(250)

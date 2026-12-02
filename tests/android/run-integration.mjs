@@ -3,7 +3,9 @@
 // （Gradle 模块 :test-api 的 integrationTest），外加应用模块自身的 JVM 单元测试（:app:testDebugUnitTest，
 // 不含需要真机或排练参数的界面用例）。本机或服务器（需 JDK 17 + Android SDK）运行：
 //   node tests/android/run-integration.mjs [--gradle <gradle 可执行文件>]
-// 退出码：0 = 全部通过；非 0 = 有失败/跳过/写入量不符/环境缺失。身份夹具只验证切片边界，不代表真实登录（DEC-005 未决）。
+// 退出码：0 = 全部通过；1 用法错误（或运行器自身异常）；2 结果缺失；3 有跳过；4 有失败；5 写入量不符。
+// 多档同时命中时取 EXIT_ORDER 里靠前的一档（每一档各打一行日志）；Gradle 自己的退出码不外传，只留在日志里。
+// 身份夹具只验证切片边界，不代表真实登录（DEC-005 未决）。
 import { execFileSync, spawn } from 'node:child_process';
 import { readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -22,6 +24,7 @@ const gradleBin = arg('--gradle') || process.env.FH_GRADLE || join(androidDir, '
 
 // 客户端测试新建：A 家庭 7 名患者（AC-003 ×4、AC-005 ×1、校验 ×1、并发 ×1）、1 个家庭（及其 1 条管理员资格）
 const EXPECTED = { patients: 7, families: 1, memberships: 1 };
+const EXIT_ORDER = [4, 2, 3, 5]; // 多档同时命中时取靠前者：有失败 > 结果缺失 > 有跳过 > 写入量不符
 
 function log(msg) { process.stdout.write(`${msg}\n`); }
 
@@ -113,28 +116,34 @@ async function main() {
     rmSync(resultsDir, { recursive: true, force: true });
     rmSync(appResultsDir, { recursive: true, force: true });
     const startedAt = Date.now();
+    // --continue：Gradle 遇到失败默认就此停下，后面的套件根本不跑；三个套件都要跑完，结果才完整
     const code = await run(gradleBin, [
-      ':test-api:test', ':test-api:integrationTest', ':app:testDebugUnitTest', '--tests', 'app.familyhealth.android.*', '--console=plain', '--no-daemon',
+      ':test-api:test', ':test-api:integrationTest', ':app:testDebugUnitTest', '--tests', 'app.familyhealth.android.*', '--console=plain', '--no-daemon', '--continue',
     ], {
       cwd: androidDir,
       env: { ...process.env, FH_API_URL: apiUrl, FH_FIXTURES: JSON.stringify(fixtures) },
     });
+    // Gradle 的退出码不直接外传（构建失败与用例失败都是 1，分不清）：退出码一律按下面的结果分类，原始码只留在这一行日志里
     log(`[gradle] exit ${code}`);
-    if (code !== 0) exitCode = exitCode || code;
 
     const unit = summarize(join(resultsDir, 'test'), '单元（MockWebServer / 状态机 / 输入校验）', startedAt);
     const integration = summarize(join(resultsDir, 'integrationTest'), '集成（真实 services/api）', startedAt);
     const appUnit = summarize(appResultsDir, '应用单元（界面层状态，不含设备用例）', startedAt);
     const suites = [unit, integration, appUnit];
-    if (suites.some((s) => s.tests === 0)) { log('[junit] ✗ 结果缺失（0 个用例）'); exitCode = exitCode || 2; }
-    if (suites.some((s) => s.skipped)) { log('[junit] ✗ 存在跳过的用例'); exitCode = exitCode || 3; }
-    if (suites.some((s) => s.failures)) exitCode = exitCode || 4;
+    // 退出码取命中的最严重一档（4 有失败 > 2 结果缺失 > 3 有跳过 > 5 写入量不符），每一档各打一行日志
+    const problems = [];
+    if (suites.some((s) => s.tests === 0)) { log('[junit] ✗ 结果缺失（0 个用例）'); problems.push(2); }
+    if (suites.some((s) => s.skipped)) { log('[junit] ✗ 存在跳过的用例'); problems.push(3); }
+    if (suites.some((s) => s.failures)) problems.push(4);
+    // 结果齐全且没有失败，Gradle 却非零退出：不能算通过，按失败处理
+    if (code !== 0 && problems.length === 0) { log('[gradle] ✗ Gradle 非零退出而结果里没有失败——按失败处理'); problems.push(4); }
 
     const after = await counts(h);
     const delta = Object.fromEntries(Object.keys(EXPECTED).map((k) => [k, after[k] - before[k]]));
     log(`[db] 写入增量 ${JSON.stringify(delta)}，期望 ${JSON.stringify(EXPECTED)}`);
     const mismatch = Object.keys(EXPECTED).filter((k) => delta[k] !== EXPECTED[k]);
-    if (mismatch.length) { log(`[db] ✗ 写入量不符：${mismatch.join(', ')}（404/401/422/409 路径不得产生写入）`); exitCode = exitCode || 5; }
+    if (mismatch.length) { log(`[db] ✗ 写入量不符：${mismatch.join(', ')}（404/401/422/409 路径不得产生写入）`); problems.push(5); }
+    exitCode = exitCode || EXIT_ORDER.find((c) => problems.includes(c)) || 0;
     log(exitCode === 0 ? 'RESULT PASS' : `RESULT FAIL (${exitCode})`);
   } finally {
     await h.stop();

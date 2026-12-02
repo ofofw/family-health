@@ -25,6 +25,12 @@ node tests/android/run-device.mjs --rehearse --mode normal
 node tests/android/run-device.mjs --rehearse --mode large-font
 ```
 
+### 真机前置
+
+- 手机：Android 10（API 29）及以上，USB 调试已开启并已授权本机；**运行前手动解锁**——带密码/图案的锁屏自动化解不开。运行器会唤醒屏幕、尝试滑开无密码的锁屏，并在 USB 供电期间保持常亮（改的是 `stay_on_while_plugged_in`，结束后恢复原值）；用例开头断言屏幕已亮且未锁定。
+- 跑运行器的机器：Node、JDK 17、Android SDK（platform-tools 与 AGP 需要的 platform、build-tools，许可已接受），并已在 `services/api` 与 `tests/integration` 执行 `npm ci`——服务与数据库就跑在这台机器上，手机经 `adb reverse` 访问 `127.0.0.1:<端口>`（默认 3000，`--port` 可改）。多台设备在线时用 `--serial`（或环境变量 `ANDROID_SERIAL`）指定。
+- talkback 模式需要手机装有 TalkBack；用其他读屏服务时以环境变量 `FH_TALKBACK_SERVICE` 指定组件名（`包名/服务类名`）。首次启用 TalkBack 的手机可能弹出教程页：先在系统设置里手动开关过一次再跑。
+
 ### JVM 排练不是设备证据
 
 - 排练只回答“用例与界面逻辑在 JVM 上是否自洽”：同一份 `device/` 用例原样跑在 Robolectric 上，连的仍是真实 `services/api` 与全新数据库，写入增量照常核对。它不能证明真机上的触控、系统字体缩放、TalkBack 与截图观感；AC-401 及任何设备层结论仍以真机运行为准。
@@ -34,12 +40,14 @@ node tests/android/run-device.mjs --rehearse --mode large-font
 - Robolectric 首次运行要下载 `android-all-instrumented` 运行时镜像，地址经 `FH_ROBOLECTRIC_REPO` → `-ProbolectricRepoUrl` 传入，属环境级配置，不写进仓库。
 - 排练专有分支全部收在用例里的 `Rehearsal` 对象，经反射调用 `app.familyhealth.android.RehearsalHooks`（只在 `app` 的测试源码里，真机包中不存在）；用例主体不分叉。
 
-- 运行器临时改设备设置（字体缩放、无障碍服务），结束后恢复原值；原值打印在 `[adb] 现场原值` 一行，进程被强杀时按它手工还原。默认保留已安装的调试包便于手工复查读屏，`--uninstall` 结束后卸载。
+- 运行器临时改设备设置（字体缩放、无障碍服务、充电时常亮），结束后恢复原值；原值打印在 `[adb] 现场原值` 一行，进程被强杀时按它手工还原。默认保留已安装的调试包便于手工复查读屏，`--uninstall` 结束后卸载。
 - 模式必须名副其实：`talkback` 模式下设备没装 TalkBack 直接失败（退出码 6）；用例开头断言系统“触摸浏览”状态与模式一致（talkback 必须开、其余必须关），不一致即失败而不是降级跑。TalkBack 的实际朗读内容仍需录屏/人工确认，自动化只能证明无障碍树与触控目标。
 - 只统计本次运行生成的结果文件（运行前清空结果目录，并按修改时间过滤），重复运行不会把历史结果算进来。
 - 两个运行器输出都带 `git:` 行（被测提交、工作区是否干净），日志入证据时据此绑定代码版本。
 
-退出码（两个运行器一致）：0 通过；1 用法错误；2 结果缺失；3 有跳过；4 有失败；5 写入量不符（404/401/422/409 路径不得产生写入）；6 环境缺失（无设备、无 TalkBack、无障碍设置未生效）。
+退出码（两个运行器一致）：0 通过；1 用法错误（或运行器自身异常，带堆栈）；2 结果缺失（含构建失败、没有产出结果文件）；3 有跳过；4 有失败；5 写入量不符（404/401/422/409 路径不得产生写入）；6 环境缺失（无设备、无 TalkBack、无障碍设置未生效）。多档同时命中时取最严重的一档：4 > 2 > 3 > 5，每一档各打一行日志。
+
+Gradle 自己的退出码不直接外传——构建失败、安装失败与用例失败在 Gradle 那里都是 1，分不清；运行器一律按结果分类，原始码留在 `[gradle] exit N` 一行。结果齐全且没有失败而 Gradle 非零退出时同样按 4 处理。集成运行器带 `--continue`，一个套件失败不会让后面的套件不跑。
 
 ## 约束
 
