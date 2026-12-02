@@ -9,7 +9,8 @@
 //     talkback   ：字体缩放 2.0 + TalkBack 开启；设备必须装有 TalkBack，开启后由用例断言触摸浏览确实生效
 //                 （朗读内容需另行录屏/人工确认，本脚本只恢复现场；默认保留已安装的调试包，--uninstall 结束后卸载）
 // 排练需要 JDK 17 + Android SDK；Robolectric 首次运行会下载 android-all（可用环境变量 FH_ROBOLECTRIC_REPO 指定镜像仓库地址）。
-// 退出码：0 = 全部通过；1 用法错误；2 结果缺失；3 有跳过；4 有失败；5 写入量不符；6 环境缺失（无设备、无 TalkBack、adb 失败）。
+// 退出码：0 = 全部通过；1 用法错误（或运行器自身异常，带堆栈）；2 结果缺失；3 有跳过；4 有失败；5 写入量不符；
+// 6 环境缺失（无设备、设备中途离线、无 TalkBack、无障碍设置未生效、adb 失败）。口径与 tests/android/README.md 一致。
 // 多档同时命中时取 EXIT_ORDER 里靠前的一档（每一档各打一行日志）；Gradle 自己的退出码不外传，只留在日志里。
 // 身份夹具不代表真实登录（DEC-005 未决）。
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
@@ -48,9 +49,15 @@ function fail(msg, code) { log(`✗ ${msg}`); process.exit(code); }
 /** 设备/构建机不满足前置条件（区别于用例失败与运行器自身缺陷）。 */
 class EnvironmentError extends Error {}
 
+let deviceOnline = false; // 已确认设备在线：此后 adb 失败按环境缺失处理
 function adb(...cmd) {
   const r = spawnSync('adb', (serial ? ['-s', serial] : []).concat(cmd), { encoding: 'utf8' });
-  if (r.status !== 0) throw new Error(`adb ${cmd.join(' ')} 失败: ${(r.stderr || r.stdout || '').trim()}`);
+  if (r.status !== 0) {
+    const detail = `adb ${cmd.join(' ')} 失败: ${(r.stderr || r.stdout || r.error?.message || '').trim()}`;
+    // 确认过设备在线之后，任何 adb 失败都是环境问题（多半是设备中途离线），不是用例失败，也不是运行器缺陷
+    if (deviceOnline) throw new EnvironmentError(`${detail}（设备是否中途离线或拒绝了该命令？现场原值见上方 [adb] 行）`);
+    throw new Error(detail);
+  }
   return r.stdout.trim();
 }
 
@@ -130,6 +137,7 @@ function prepareDevice() {
   try { devices = adb('devices'); } catch (e) { fail(`${e.message}（需要 platform-tools 与可见设备）`, 6); }
   const online = devices.split('\n').slice(1).map((l) => l.trim().split(/\s+/)).filter(([s, st]) => s && st === 'device').map(([s]) => s);
   if (serial ? !online.includes(serial) : online.length !== 1) fail(`需要恰好一台在线设备，当前：${JSON.stringify(online)}`, 6);
+  deviceOnline = true;
   log(`[adb] 设备: ${online.join(', ')}  ${adb('shell', 'getprop', 'ro.product.model')}  Android ${adb('shell', 'getprop', 'ro.build.version.release')}（API ${adb('shell', 'getprop', 'ro.build.version.sdk')}）`);
   log(`[adb] 屏幕 ${adb('shell', 'wm', 'size').replace('Physical size: ', '')}  密度 ${adb('shell', 'wm', 'density').replace('Physical density: ', '')}`);
   let talkbackApk = '';
@@ -147,16 +155,16 @@ function prepareDevice() {
   const a11yTouched = TALKBACK_ON || wasTouchOn;
   log(`[adb] 现场原值：font_scale=${origFont ?? '未设置'}  accessibility_enabled=${origA11yOn ?? '未设置'}  enabled_accessibility_services=${origServices ?? '未设置'}  stay_on_while_plugged_in=${origStayOn ?? '未设置'}`);
   const restore = () => {
-    try {
-      restoreSetting('system', 'font_scale', origFont);
-      restoreSetting('global', 'stay_on_while_plugged_in', origStayOn);
-      if (a11yTouched) {
-        restoreSetting('secure', 'enabled_accessibility_services', origServices);
-        restoreSetting('secure', 'accessibility_enabled', origA11yOn);
-      }
-      adb('reverse', '--remove', `tcp:${port}`);
-      if (uninstallAfter) for (const pkg of installedPackages) spawnSync('adb', (serial ? ['-s', serial] : []).concat(['uninstall', pkg]), { encoding: 'utf8' });
-    } catch (e) { log(`[adb] 恢复现场失败: ${e.message}（现场原值见上方 [adb] 行）`); }
+    // 逐项尽力恢复：一项失败（如厂商 ROM 拒绝某条 settings 命令、设备已离线）不挡住其余项
+    const attempt = (what, fn) => { try { fn(); } catch (e) { log(`[adb] 恢复现场失败（${what}）: ${e.message}；现场原值见上方 [adb] 行`); } };
+    attempt('font_scale', () => restoreSetting('system', 'font_scale', origFont));
+    attempt('stay_on_while_plugged_in', () => restoreSetting('global', 'stay_on_while_plugged_in', origStayOn));
+    if (a11yTouched) {
+      attempt('enabled_accessibility_services', () => restoreSetting('secure', 'enabled_accessibility_services', origServices));
+      attempt('accessibility_enabled', () => restoreSetting('secure', 'accessibility_enabled', origA11yOn));
+    }
+    attempt('端口反向映射', () => adb('reverse', '--remove', `tcp:${port}`));
+    if (uninstallAfter) for (const pkg of installedPackages) attempt(`卸载 ${pkg}`, () => adb('uninstall', pkg));
   };
   process.on('SIGINT', () => { restore(); process.exit(130); });
 
@@ -203,7 +211,10 @@ async function main() {
   if (!['normal', 'large-font', 'talkback'].includes(mode)) fail(`未知模式 ${mode}`, 1);
   if (rehearse && TALKBACK_ON) fail('JVM 排练开不了 TalkBack：talkback 模式只能上真机', 1);
 
-  const device = rehearse ? { restore: () => {}, apply: async () => {}, describe: () => ({ device: 'JVM（Robolectric）' }) } : prepareDevice();
+  let device;
+  // 准备阶段只读设备信息、不改任何设置，这里失败无需恢复现场；失败一律按环境缺失（退出码 6），不带堆栈
+  try { device = rehearse ? { restore: () => {}, apply: async () => {}, describe: () => ({ device: 'JVM（Robolectric）' }) } : prepareDevice(); }
+  catch (e) { if (e instanceof EnvironmentError) fail(e.message, 6); throw e; }
 
   const h = await startHarness();
   let exitCode = 0;
