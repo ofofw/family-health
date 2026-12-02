@@ -1,0 +1,52 @@
+# TASK-002 第四轮（增量）独立审查运行日志（review round 4）
+# reviewer: claude-sonnet-5-5 via T3 delegate，独立于实现代理（主代理 pi/glm-5.4）
+# report: reviews/002-implementation-4.md（审查员撰写并落盘；本文件为审查员返回结论的转录 + 主代理入库前的本地核对）
+# scope: 实现收尾提交 0156d87（git diff 098afdc..0156d87：tests/android/run-device.mjs、tests/android/README.md）与证据提交 6417645
+# 累计: 第 1 轮 blocked（reviews/002-implementation.md）→ 第 2 轮 ready（-2.md）→ 第 3 轮 ready（-3.md）→ 第 4 轮 ready（-4.md）
+
+## [审查员] 本机命令与结果
+| 命令 | 结果 |
+| python3 tools/check_specs.py | PASS，退出码 0；SPEC_SHA256=65e2ef64…06f5、TASK_DEFINITIONS_SHA256=1f825e0a…b21d |
+| python3 tools/check_specs.py --code-digest TASK-002 | 1d4d144c5793dc9b4fde297a611604d098b2f96589918ee5d6b84bcf74efe42a（与证据 JSON、6417645 提交信息一致） |
+| python3 -m unittest tools/tests/test_check_specs.py | 32 项，1 failure + 2 error，与前两轮同归因（tools/ 夹具过期，非检查器缺陷） |
+| git diff 0de702c..0156d87 -- apps/android/app apps/android/core-api | 空（生产代码自被审实现提交起零改动） |
+| git diff 098afdc..0156d87 -- tests/android/run-integration.mjs | 空（集成运行器未动） |
+| find apps/android tests/android -type l | 无符号链接 |
+| 凭证扫描（证据 log） | 仅命中两条测试用例名，无夹具令牌字面量 |
+| 逐项绑定比对 | 11 项必填字段齐全；cases 只含 AC-003/004/005；timestamp 与日志同秒；日志 git 行绑 0156d87、230 行；[junit] 36/14/4 失败 0 跳过 0；[db] 增量一致；RESULT PASS；exit_code=0 |
+
+## [审查员] 无真机演练（自写假 adb + 假 gradle，未启动真 Gradle）
+| # | 场景 | 退出码（期望） | 关键日志 |
+| S1 | 无设备 | 6（6） | ✗ 需要恰好一台在线设备，当前：[] |
+| S2 | 两台设备、未指定序列号 | 6（6） | ✗ 需要恰好一台在线设备，当前：["FH1","FH2"] |
+| S10 | --serial 不在设备表 | 6（6） | 同上 |
+| S3 | 两台设备 + --serial 在线 → 进入全流程（假 gradle 失败） | 2（2） | [api] 服务监听…；[gradle] exit 1；[junit] ✗ 结果缺失；[db] ✗ 写入量不符；RESULT FAIL (2)（2 压 5） |
+| S4 | talkback 模式未装 TalkBack | 6（6） | ✗ 设备未安装 TalkBack…不能名不副实地降级运行 |
+| S5 | 未知模式 | 1（1） | ✗ 未知模式 bogus（未触 adb） |
+| S6 | 排练 talkback | 1（1） | ✗ JVM 排练开不了 TalkBack |
+| S7 | 准备阶段离线（getprop 失败） | 6（6） | 单行 ✗ adb shell getprop … 失败…；无堆栈（grep Trace|at 计数 0） |
+| S8/S8b | apply 阶段离线（settings put 全失败） | 6（6） | ✗ 设备设置未成功…；恢复阶段逐项留两行「恢复现场失败（…）」+ reverse --remove 成功；无堆栈 |
+| S9/S9b | 恢复单项被拒（delete font_scale 被拒） | 2（2） | 恢复现场失败（font_scale）；其后 delete stay_on、无障碍两项 put、reverse --remove 全部执行 |
+| S11 | apply 中段挂起时发 SIGINT（含 --uninstall） | 130（130） | 恢复逐项执行（delete font_scale、delete stay_on、reverse --remove、uninstall 两包）；无堆栈 |
+
+## [审查员] 服务器独立复跑（root 登录、以 fhdev 运行；一次性克隆 ~/fh-review-task002-4 检出 6417645；共 2 次 Gradle）
+| 命令 | 退出码 | 关键结果行 |
+| node tests/android/run-integration.mjs | 0 | git: 6417645…（工作区干净）；单元 36 / 集成 14 / 应用单元 4，失败 0 跳过 0；[db] 写入增量 {"patients":7,"families":1,"memberships":1}；RESULT PASS |
+| node tests/android/run-device.mjs --rehearse --mode normal | 0 | 排练 4 用例，失败 0 跳过 0；写入增量 {"patients":1,"families":0,"memberships":0}；RESULT PASS（排练不是证据） |
+日志保留：fhdev@1.15.62.20:~/fh-review-task002-4-{integration,rehearse-normal}.log（230 / 122 行）；克隆已删除；未触碰 /opt/family-health、~/fh-android-work、~/.gradle/init.d/。
+
+## [审查员] 结论
+verdict: ready —— IR2-16/17 确认关闭；IR2-18 仍 open（待 device 层）；IR2-06 待规约侧备注；新发现 IR2-19/20（info，无需改动）。device 层证据仍缺，TASK-002 保持 in_progress，AC 状态不得改动。
+
+## [主代理] 入库前本地核对（2026-12-02T05:46Z）
+git status --short            → 仅 ?? reviews/002-implementation-4.md（审查员未改其他文件）
+python3 tools/check_specs.py --code-digest TASK-002 → 1d4d144c5793dc9b4fde297a611604d098b2f96589918ee5d6b84bcf74efe42a
+git diff 0de702c..HEAD --stat -- apps/android/app apps/android/core-api → 空
+
+## [主代理] 证据门禁变红演练（一次性副本 /tmp/fh-chk，由 git archive HEAD + 未提交的证据文件组成，不动真实仓库）
+副本现状（TASK-002 in_progress）            → check_specs EXIT=0
+把 TASK-002 硬标 done                        → FAIL: TASK-002 缺必要证据层；FAIL: TASK-002 验收未全部有运行证据（AC-401 无 device 层运行证据）；EXIT=1
+                                             （没有任何「证据规约快照过期 / 缺当前代码证据」→ 两份证据的绑定在当前树上新鲜有效）
+done 且删掉 review 证据的 reviewer 字段      → FAIL: TASK-002 缺独立审查详情（另两条同上）；EXIT=1
+注：检查器只在任务 done（或 AC 标 verified）时才校验 evidence 列表；in_progress 期间「check_specs PASS」不证明证据新鲜。
+    这一点列为下次 tools/ 变更的改进项（in_progress 任务的 evidence 也校验新鲜度），不在本次改动范围。
