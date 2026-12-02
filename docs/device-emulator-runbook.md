@@ -55,7 +55,7 @@
 | 项 | 值 |
 | --- | --- |
 | 仓库 | `https://github.com/ofofw/family-health.git`（私有）；服务器裸库 `ssh://root@1.15.62.20/opt/family-health` |
-| 被测代码 | TASK-002 实现链顶端 `0156d87`。直接用 main 最新提交（本手册等纯文档提交不改变代码摘要）；运行前核对 `python3 tools/check_specs.py --code-digest TASK-002` = `1d4d144c5793dc9b4fde297a611604d098b2f96589918ee5d6b84bcf74efe42a`，工作区必须干净 |
+| 被测代码 | TASK-002 实现链顶端 `0156d87`。直接用 main 最新提交（本手册等纯文档提交不改变代码摘要）；运行前核对 `python3 tools/check_specs.py --code-digest TASK-002` = `1d4d144c5793dc9b4fde297a611604d098b2f96589918ee5d6b84bcf74efe42a`，工作区必须干净。摘要要在**没跑过构建的干净克隆**里算：跑过 Gradle 后 `apps/android/.kotlin/`、`local.properties` 这类被 git 忽略的本地产物不在检查器的排除项里，会让同一提交的摘要变掉（已知盲区，不代表代码变了） |
 | TASK-002 CODE 摘要 | `1d4d144c5793dc9b4fde297a611604d098b2f96589918ee5d6b84bcf74efe42a`（绑实现链顶端 `0156d87`） |
 | TASK-002 状态 | `in_progress`；已有 integration + independent_review（四轮，verdict=ready）；**只缺 device 层** |
 | 工具链 | Gradle 8.14.3 / AGP 8.13.2 / Kotlin 2.2.21 / JDK 17 / compileSdk 36 / minSdk 29 / Node 24.22.3 |
@@ -168,6 +168,8 @@ sudo chown -R fhdev:fhdev /opt/android-sdk
 cd ~ && git clone ssh://root@1.15.62.20/opt/family-health family-health   # 或 git clone https://github.com/ofofw/family-health.git
 cd family-health && git status --short | wc -l        # 必须是 0
 python3 tools/check_specs.py --code-digest TASK-002     # 必须 = 1d4d144c5793dc9b4fde297a611604d098b2f96589918ee5d6b84bcf74efe42a；不对说明拿到的不是预期代码
+# ↑ 只在此时（首次构建之前）核对。跑过 Gradle 后 apps/android/.kotlin/ 等本地产物会让摘要变掉（检查器已知盲区，不是代码变了）；
+#   之后要复核就用一次性克隆：git clone . /tmp/fh-d && (cd /tmp/fh-d && python3 tools/check_specs.py --code-digest TASK-002)
 export PATH=/opt/node-v24.22.3-linux-x64/bin:$PATH
 # 国内加速（可选）：npm config set registry https://registry.npmmirror.com
 (cd services/api && npm ci && npm run build)        # 生成 dist/，运行器从这里 import

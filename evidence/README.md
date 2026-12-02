@@ -8,7 +8,7 @@ task-001-review.json/.log 与 reviews/001-implementation.md 是第一轮独立�
 
 TASK-002（SLC-001 Android 客户端首切片，进行中）已产生 integration 与 independent_review 两层证据，**device 层仍缺**：task-002-integration.json/.log（EV-TASK-002-INTEGRATION，layer=integration）是客户端代码对真实 services/api 的集成验证（单元 36 + 集成 14 + 应用层单元 4），cases 只声明 AC-003/004/005，不代表真机；task-002-review.json/.log 与 reviews/002-implementation{,-2,-3,-4}.md 是四轮独立审查（claude-sonnet-5-5：第 1 轮 blocked，第 2/3/4 轮 ready；当前有效、被 TASK-002 引用的是 task-002-review）。两者均绑定当前 spec_digest 与 TASK-002 范围的 code_digest 1d4d144c…（实现提交 0de702c 加收尾提交至 0156d87）。JVM 排练（Robolectric）报告不入本目录、不作证据；AC-401 与三模式真机运行（normal/large-font/talkback）待 device 层，拿到前 TASK-002 不会 done，AC 状态保持 specified。仍 open 的非阻断项：IR2-05/07/11（接受为边界）、IR2-06（切片边界备注待规约侧）、IR2-18（亮屏/锁屏行为待真机）、IR2-19/20（运行器日志精度，无需改动），清单见 task-002-review.json 的 findings 与 specs/tasks.json 的 TASK-002 note。
 
-将来的证据JSON必须有：id、layer、task、spec_digest、code_digest、cases、command、exit_code、output_path、timestamp、environment。layer取spec_check/contract/integration/device/independent_review。output_path为仓库内实际输出文件；code_digest 绑定该任务 allowed_paths 范围内的代码清单子集（CHG-004 起；此前绑定全量清单），代码清单内出现符号链接时摘要不可信、门禁响亮失败（CHG-005）；未实现时不能提交产品完成证据。
+将来的证据JSON必须有：id、layer、task、spec_digest、code_digest、cases、command、exit_code、output_path、timestamp、environment。layer取spec_check/contract/integration/device/independent_review。output_path为仓库内实际输出文件；code_digest 绑定该任务 allowed_paths 范围内的代码清单子集（CHG-004 起；此前绑定全量清单），代码清单内出现符号链接时摘要不可信、门禁响亮失败（CHG-005）；未实现时不能提交产品完成证据。code_digest 须在**未跑过构建的干净检出**上复算：被 .gitignore 忽略的本地产物（如 apps/android/.kotlin/、local.properties）目前不在代码清单的排除项里，会让同一提交在「编译过的树」与「干净树」里摘要不同（已知盲区，待下次 tools/ 变更补排除项）。
 
 独立审查另保存 findings 和 reviewer，不能仅用一个 exit_code 自证；日志语义、来源及是否独立仍需人工或独立Agent核验。此目录不保存真实患者资料、凭证或完整模型输入。
 
