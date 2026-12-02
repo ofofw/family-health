@@ -50,7 +50,7 @@
       "id": "TASK-002",
       "title": "Android 家庭档案连接首切片",
       "slice": "SLC-001",
-      "status": "planned",
+      "status": "in_progress",
       "blocking_decisions": [
         "DEC-006",
         "DEC-008"
@@ -76,8 +76,10 @@
         "device",
         "independent_review"
       ],
-      "evidence": [],
-      "note": "DEC-006/DEC-008 已采纳；需 TASK-001 完成并提供契约实现；不得把HTML模拟当真机验收。AC-401 属 SLC-005 的设备验收用例，按基线设计由本任务提前执行（Android 连接首切片时验证可读性），SLC-005 实现时复用该证据、不重复声称。",
+      "evidence": [
+        "evidence/task-002-integration.json"
+      ],
+      "note": "DEC-006/DEC-008 已采纳；需 TASK-001 完成并提供契约实现；不得把HTML模拟当真机验收。AC-401 属 SLC-005 的设备验收用例，按基线设计由本任务提前执行（Android 连接首切片时验证可读性），SLC-005 实现时复用该证据、不重复声称。 2026-12-02 进入实现：工具链版本经服务器冒烟锁定（Gradle 8.14.3 / AGP 8.13.2 / Kotlin 2.2.21 / Compose BOM 2025.12.01 / OkHttp 5.4.0 / JDK 17 / compileSdk 36 / minSdk 29）；设备证据待用户以 T3 链接环境提供真机后执行。 2026-12-02 integration 证据 EV-TASK-002-INTEGRATION 重绑实现提交 0de702c（TASK-002 范围 CODE 376756e2…，WIP 已压缩为单一实现提交，已含第 1 轮审查修复）：单元 36 + 对真实 services/api 的集成 14 + 应用层单元 4 例全部通过、无跳过，数据库写入增量与期望一致；只覆盖 AC-003/004/005 的客户端-服务端行为，不代表真机（AC-401 待 device 层）。第 1 轮独立审查 verdict=blocked（reviews/002-implementation.md），阻断项 IR2-01/02/03 已修复，非阻断项中 IR2-05/07/11 为记录项、IR2-06（幂等键不跨进程存活）待记入切片边界备注；第 2 轮独立审查待出。JVM 排练（Robolectric）只是上真机前的自查、不是证据：normal 与 large-font 模式各 4/4 通过，talkback 模式按设计拒绝；排练中发现并修复两处真实缺陷（档案行被拆成两个读屏焦点；创建状态不可观察，提交后按钮仍可点、再点会换新的幂等键多建一条）。",
       "depends_on": [
         "TASK-001"
       ]

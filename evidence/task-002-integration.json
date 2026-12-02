@@ -1,0 +1,18 @@
+{
+  "id": "EV-TASK-002-INTEGRATION",
+  "layer": "integration",
+  "task": "TASK-002",
+  "spec_digest": "65e2ef64517d58d2731586a19174dbee2fb96d5aea8c66710f4c3e9af36506f5",
+  "code_digest": "376756e2cc3598831138f203ab49f7e4df51ed55cda478a8f7f8bcc0d4833d41",
+  "cases": [
+    "AC-003",
+    "AC-004",
+    "AC-005"
+  ],
+  "command": "node tests/android/run-integration.mjs   # 同进程启动真实 services/api（tests/integration/harness.mjs 内嵌 PostgreSQL + 夹具身份），注入 FH_API_URL/FH_FIXTURES 后执行 apps/android: ./gradlew :test-api:test :test-api:integrationTest :app:testDebugUnitTest --tests \"app.familyhealth.android.*\" --console=plain --no-daemon；校验 JUnit XML 与数据库写入增量",
+  "exit_code": 0,
+  "output_path": "evidence/task-002-integration.log",
+  "timestamp": "2026-12-02T04:26:47Z",
+  "environment": "Linux x86_64 服务器（4 vCPU / 3.6G，fhdev 用户）；JDK 17 (/opt/jdk-17)；Gradle 8.14.3 / AGP 8.13.2 / Kotlin 2.2.21；Android SDK (/opt/android-sdk，仅编译与 JVM 测试，无真机)；Node v24.22.3；PostgreSQL 19.0 (embedded-postgres 19.0.0-beta.20，仅测试)；被测提交 0de702c（服务器工作克隆，工作区干净）；依赖由 services/api、tests/integration 的 package-lock 与 Gradle 版本目录锁定",
+  "note": "Android 客户端代码对真实 services/api 的集成验证，不代表真机 UI 验收（AC-401 需 device 层）。单元 36 例（:test-api:test：MockWebServer、幂等状态机、输入校验、列表控制器）+ 集成 14 例（:test-api:integrationTest）+ 应用层单元 4 例（:app:testDebugUnitTest，仅 app.familyhealth.android.*：创建状态的可观察性；不含需要运行器参数的设备用例）全部通过、无跳过。集成覆盖：仅称呼建档并读回一致、可选出生日期原样往返、同名不合别（AC-003）；同页大小逐页翻完无重复、他家庭患者不出现、空家庭空数组与 null 游标、非法游标是校验错误而非空列表（AC-004）；非成员对列表/详情/创建统一 404、同时属两家庭者不能跨读、不存在与无权对客户端不可区分、字段违规带 field+reason、同键并发只建一份（AC-005）；撤销/伪造凭证在每个操作上都是未认证；建家庭返回 admin 成员资格且同键同载荷重放同一 ID。运行器核对数据库写入增量 {patients:7, families:1, memberships:1} 与期望一致（404/401/422/409 路径零写入）。被测提交已含第 1 轮独立审查（reviews/002-implementation.md，verdict=blocked）的修复；JVM 排练（Robolectric）结果不是证据、未计入本记录。身份为测试夹具 ok.<name>/revoked.<name>，不代表 DEC-005 真实登录。"
+}
