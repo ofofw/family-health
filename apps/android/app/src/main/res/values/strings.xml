@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">家庭病历</string>
+
+    <string name="connect_title">连接家庭病历服务</string>
+    <string name="connect_hint">服务地址与访问凭证只保存在本次运行的内存中，退出应用即清除，不会写入设备存储。</string>
+    <string name="connect_base_url_label">服务地址</string>
+    <string name="connect_token_label">访问凭证</string>
+    <string name="connect_show_token">显示</string>
+    <string name="connect_hide_token">隐藏</string>
+    <string name="connect_action">连接</string>
+    <string name="connect_base_url_invalid">服务地址需为 http:// 或 https:// 开头的完整地址，且不含账号、参数或片段</string>
+    <string name="connect_token_invalid">访问凭证不能为空，且只能包含字母、数字和 . _ ~ + / - 字符</string>
+
+    <string name="home_title">家庭病历</string>
+    <string name="home_create_family_title">创建新家庭</string>
+    <string name="home_open_family_title">打开已有家庭</string>
+    <string name="family_name_label">家庭名称</string>
+    <string name="home_family_name_invalid">请填写 1–80 个字符的家庭名称</string>
+    <string name="home_family_submitting">正在创建…</string>
+    <string name="family_id_label">家庭 ID</string>
+    <string name="home_create_family_action">创建家庭</string>
+    <string name="home_open_family_action">打开</string>
+    <string name="family_id_invalid">家庭 ID 需为 UUID 形式，例如 3f2a9c1e-7b4d-4e8a-9c2b-5d6e7f8a9b0c</string>
+
+    <string name="family_title">家庭成员档案</string>
+    <string name="family_switch_action">切换家庭</string>
+    <string name="family_new_patient_action">新建档案</string>
+    <string name="family_empty">还没有成员档案</string>
+    <string name="family_empty_hint">点右上角“新建档案”添加第一位成员</string>
+    <string name="family_loading">正在加载档案…</string>
+    <string name="family_load_more_action">加载更多</string>
+    <string name="family_loading_more">正在加载更多…</string>
+    <string name="family_end_of_list">已显示全部 %1$d 位成员</string>
+    <string name="patient_birth_date">出生日期 %1$s</string>
+    <string name="patient_birth_date_missing">出生日期未填写</string>
+    <string name="patient_open_action">查看档案</string>
+
+    <string name="patient_new_title">新建成员档案</string>
+    <string name="patient_display_name_label">称呼</string>
+    <string name="patient_display_name_hint">家人怎么称呼，如“奶奶”“小宝”</string>
+    <string name="patient_birth_date_label">出生日期（可选）</string>
+    <string name="patient_pick_birth_date_action">选择日期</string>
+    <string name="patient_birth_date_clear_action">清除</string>
+    <string name="patient_date_ok">确定</string>
+    <string name="patient_date_cancel">取消</string>
+    <string name="patient_detail_section">基本资料</string>
+    <string name="patient_detail_birth_missing">未填写</string>
+    <string name="patient_create_action">创建档案</string>
+    <string name="patient_submitting">正在提交…</string>
+    <string name="patient_abandon_action">放弃</string>
+    <string name="patient_retry_hint">重试会沿用同一次提交，不会重复创建档案。</string>
+    <string name="patient_back_action">返回修改</string>
+    <string name="patient_back_to_list_action">返回档案列表</string>
+
+    <string name="patient_detail_title">成员档案</string>
+    <string name="patient_detail_name_label">称呼</string>
+    <string name="patient_detail_birth_label">出生日期</string>
+    <string name="patient_detail_created_label">建立时间</string>
+    <string name="patient_detail_id_label">档案 ID</string>
+    <string name="nav_back_action">返回</string>
+
+    <string name="retry_action">重试</string>
+    <string name="reconnect_action">重新连接</string>
+
+    <string name="err_unauthenticated">访问凭证无效或已过期，请重新连接</string>
+    <string name="err_not_found">档案或家庭不存在，或当前账号无权访问</string>
+    <string name="err_bad_request">请求格式有误（这不应发生，请反馈给开发者）</string>
+    <string name="err_conflict">这次提交与之前的提交内容不一致，请返回修改后重新提交</string>
+    <string name="err_in_progress">相同提交仍在处理，请稍后重试</string>
+    <string name="err_unavailable">服务暂时不可用，请稍后重试</string>
+    <string name="err_network">网络连接失败，请检查网络后重试</string>
+    <string name="err_bad_response">服务返回了无法识别的内容，请稍后重试；反复出现请把下面的请求标识反馈给开发者</string>
+    <string name="err_unexpected">服务返回了意外的状态（%1$d）</string>
+    <string name="err_request_id">请求标识：%1$s</string>
+    <string name="v_display_name_required">请填写称呼</string>
+    <string name="v_display_name_too_long">称呼不能超过 80 个字符</string>
+    <string name="v_birth_date_invalid">出生日期不是有效的日历日期，或晚于今天</string>
+    <string name="v_birth_date_out_of_range">出生日期不能晚于今天</string>
+    <string name="v_id_invalid">标识格式不正确</string>
+    <string name="v_generic">%1$s：%2$s</string>
+</resources>

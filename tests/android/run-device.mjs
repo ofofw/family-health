@@ -1,0 +1,278 @@
+#!/usr/bin/env node
+// TASK-002 设备证据运行器：真机（USB/adb）+ 真实 services/api（embedded PostgreSQL，身份为夹具）+ 调试包。
+// 前置：adb 可见设备（adb devices）、JDK 17 + Android SDK、服务器/电脑可跑 Gradle。手机经 adb reverse 访问 127.0.0.1:<端口>。
+//   node tests/android/run-device.mjs [--mode normal|large-font|talkback] [--port 3000] [--gradle <gradle>] [--serial <adb 序列号>] [--uninstall]
+//   node tests/android/run-device.mjs --rehearse [--mode normal|large-font]     # JVM 排练（Robolectric）：同一份用例先在 JVM 上自查，不是设备证据
+//     normal     ：字体缩放 1.0，触摸浏览（TalkBack）必须关闭——设备上开着会先临时关掉、结束后恢复
+//     large-font ：字体缩放 2.0（AC-401 字体放大），触摸浏览同上
+//     talkback   ：字体缩放 2.0 + TalkBack 开启；设备必须装有 TalkBack，开启后由用例断言触摸浏览确实生效
+//                 （朗读内容需另行录屏/人工确认，本脚本只恢复现场；默认保留已安装的调试包，--uninstall 结束后卸载）
+// 排练需要 JDK 17 + Android SDK；Robolectric 首次运行会下载 android-all（可用环境变量 FH_ROBOLECTRIC_REPO 指定镜像仓库地址）。
+// 退出码：0 = 全部通过；1 用法错误；2 结果缺失；3 有跳过；4 有失败；5 写入量不符；6 环境缺失（无设备、无 TalkBack、adb 失败）。
+// 身份夹具不代表真实登录（DEC-005 未决）。
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { counts, seedFamily, startHarness } from '../integration/harness.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const repoRoot = resolve(here, '../..');
+const androidDir = join(repoRoot, 'apps/android');
+const args = process.argv.slice(2);
+const arg = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
+const rehearse = args.includes('--rehearse');
+const resultsRoot = rehearse
+  ? join(androidDir, 'app/build/test-results/testDebugUnitTest')
+  : join(here, 'device/build/outputs/androidTest-results/connected');
+
+const mode = arg('--mode') || 'normal';
+const port = Number(arg('--port') || process.env.FH_DEVICE_PORT || 3000);
+const gradleBin = arg('--gradle') || process.env.FH_GRADLE || join(androidDir, 'gradlew');
+const serial = arg('--serial') || process.env.ANDROID_SERIAL || '';
+const talkbackService = process.env.FH_TALKBACK_SERVICE || 'com.google.android.marvin.talkback/com.google.android.marvin.talkback.TalkBackService';
+const talkbackPackage = talkbackService.split('/')[0];
+const uninstallAfter = args.includes('--uninstall');
+const installedPackages = ['app.familyhealth.android.debug', 'app.familyhealth.devicetest'];
+
+const FONT_SCALE = mode === 'normal' ? 1.0 : 2.0;
+const TALKBACK_ON = mode === 'talkback';
+const EXPECTED = { patients: 1, families: 0, memberships: 0 }; // 界面测试新建 1 名患者（显示名“界面测试xxxx”）
+
+function log(msg) { process.stdout.write(`${msg}\n`); }
+function fail(msg, code) { log(`✗ ${msg}`); process.exit(code); }
+
+/** 设备/构建机不满足前置条件（区别于用例失败与运行器自身缺陷）。 */
+class EnvironmentError extends Error {}
+
+function adb(...cmd) {
+  const r = spawnSync('adb', (serial ? ['-s', serial] : []).concat(cmd), { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error(`adb ${cmd.join(' ')} 失败: ${(r.stderr || r.stdout || '').trim()}`);
+  return r.stdout.trim();
+}
+
+function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+
+/** 读一项系统设置；未设置时 adb 返回字面量 null。 */
+function getSetting(namespace, name) {
+  const value = adb('shell', 'settings', 'get', namespace, name);
+  return value && value !== 'null' ? value : null;
+}
+
+function restoreSetting(namespace, name, value) {
+  if (value === null) adb('shell', 'settings', 'delete', namespace, name);
+  else adb('shell', 'settings', 'put', namespace, name, value);
+}
+
+function touchExplorationOn() {
+  return getSetting('secure', 'accessibility_enabled') === '1' && !!getSetting('secure', 'enabled_accessibility_services');
+}
+
+/** 无障碍设置的生效是异步的：等到与期望一致，或超时返回 false（日志里保留现场值）。 */
+async function waitTouchExploration(expectedOn) {
+  for (let i = 0; i < 60; i += 1) {
+    if (touchExplorationOn() === expectedOn) return true;
+    await sleep(250);
+  }
+  return false;
+}
+
+function parseJUnitXml(file) {
+  const xml = readFileSync(file, 'utf8');
+  const head = /<testsuite\b[^>]*>/.exec(xml)?.[0] ?? '';
+  const num = (name) => Number(new RegExp(`\\b${name}="([^"]*)"`).exec(head)?.[1] ?? 0);
+  const failureMessages = [...xml.matchAll(/<testcase\b((?:[^>/]|\/(?!>))*)>([\s\S]*?)<\/testcase>/g)]
+    .filter((m) => /<failure\b|<error\b/.test(m[2]))
+    .map((m) => `${/name="([^"]*)"/.exec(m[1])?.[1] ?? '?'}: ${(/message="([^"]*)"/.exec(m[2])?.[1] ?? 'failed').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#10;/g, ' ').slice(0, 300)}`);
+  return { tests: num('tests'), failures: num('failures') + num('errors'), skipped: num('skipped'), failureMessages };
+}
+
+/** 被测代码的提交与是否含未提交改动：证据必须能对应到确定的代码版本。 */
+function gitHead() {
+  try {
+    const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repoRoot, encoding: 'utf8' }).trim();
+    const dirty = execFileSync('git', ['status', '--porcelain'], { cwd: repoRoot, encoding: 'utf8' }).trim();
+    return dirty ? `${head}（含未提交改动）` : `${head}（工作区干净）`;
+  } catch (e) {
+    return `无法取得（${e.message.split('\n')[0]}）`;
+  }
+}
+
+function listXmlFiles(dir, out = []) {
+  let entries = [];
+  try { entries = readdirSync(dir); } catch { return out; }
+  for (const e of entries) {
+    const p = join(dir, e);
+    if (statSync(p).isDirectory()) listXmlFiles(p, out);
+    else if (e.endsWith('.xml')) out.push(p);
+  }
+  return out;
+}
+
+/** 异步运行子进程并转发输出：期间事件循环继续运转，同一进程里的 services/api 才能响应测试请求（spawnSync 会把它堵死）。 */
+function run(cmd, cmdArgs, options) {
+  return new Promise((resolve) => {
+    const child = spawn(cmd, cmdArgs, { ...options, stdio: ['ignore', 'pipe', 'pipe'] });
+    const forward = (chunk) => process.stdout.write(chunk);
+    child.stdout.on('data', forward);
+    child.stderr.on('data', forward);
+    child.on('error', (e) => { log(`[proc] ✗ 无法启动 ${cmd}: ${e.message}`); resolve(1); });
+    child.on('close', (code) => resolve(code ?? 1));
+  });
+}
+
+/** 真机模式：检查设备、记下现场原值，返回恢复函数。排练模式不碰任何设备。 */
+function prepareDevice() {
+  let devices;
+  try { devices = adb('devices'); } catch (e) { fail(`${e.message}（需要 platform-tools 与可见设备）`, 6); }
+  const online = devices.split('\n').slice(1).map((l) => l.trim().split(/\s+/)).filter(([s, st]) => s && st === 'device').map(([s]) => s);
+  if (serial ? !online.includes(serial) : online.length !== 1) fail(`需要恰好一台在线设备，当前：${JSON.stringify(online)}`, 6);
+  log(`[adb] 设备: ${online.join(', ')}  ${adb('shell', 'getprop', 'ro.product.model')}  Android ${adb('shell', 'getprop', 'ro.build.version.release')}（API ${adb('shell', 'getprop', 'ro.build.version.sdk')}）`);
+  log(`[adb] 屏幕 ${adb('shell', 'wm', 'size').replace('Physical size: ', '')}  密度 ${adb('shell', 'wm', 'density').replace('Physical density: ', '')}`);
+  let talkbackApk = '';
+  try { talkbackApk = adb('shell', 'pm', 'path', talkbackPackage); } catch { talkbackApk = ''; }
+  if (TALKBACK_ON && !talkbackApk) {
+    fail(`设备未安装 TalkBack（${talkbackPackage}）：talkback 模式不能名不副实地降级运行。可装 TalkBack 后重试，或改用 --mode large-font`, 6);
+  }
+
+  // ---------- 现场原值（进程被强杀无法自动恢复时，按这行手工还原）----------
+  const origFont = getSetting('system', 'font_scale');
+  const origServices = getSetting('secure', 'enabled_accessibility_services');
+  const origA11yOn = getSetting('secure', 'accessibility_enabled');
+  const wasTouchOn = touchExplorationOn();
+  const a11yTouched = TALKBACK_ON || wasTouchOn;
+  log(`[adb] 现场原值：font_scale=${origFont ?? '未设置'}  accessibility_enabled=${origA11yOn ?? '未设置'}  enabled_accessibility_services=${origServices ?? '未设置'}`);
+  const restore = () => {
+    try {
+      restoreSetting('system', 'font_scale', origFont);
+      if (a11yTouched) {
+        restoreSetting('secure', 'enabled_accessibility_services', origServices);
+        restoreSetting('secure', 'accessibility_enabled', origA11yOn);
+      }
+      adb('reverse', '--remove', `tcp:${port}`);
+      if (uninstallAfter) for (const pkg of installedPackages) spawnSync('adb', (serial ? ['-s', serial] : []).concat(['uninstall', pkg]), { encoding: 'utf8' });
+    } catch (e) { log(`[adb] 恢复现场失败: ${e.message}（现场原值见上方 [adb] 行）`); }
+  };
+  process.on('SIGINT', () => { restore(); process.exit(130); });
+
+  /** 把设备调到本模式要求的字体缩放与读屏状态；端口反向映射，让手机上的 127.0.0.1:<port> 指到本机。 */
+  async function apply() {
+    adb('reverse', `tcp:${port}`, `tcp:${port}`);
+    adb('shell', 'settings', 'put', 'system', 'font_scale', String(FONT_SCALE));
+    if (TALKBACK_ON) {
+      adb('shell', 'settings', 'put', 'secure', 'enabled_accessibility_services', talkbackService);
+      adb('shell', 'settings', 'put', 'secure', 'accessibility_enabled', '1');
+    } else if (wasTouchOn) {
+      log('[adb] 设备当前开着无障碍服务（触摸浏览），与本模式“TalkBack 关闭”不符：运行期间临时关闭，结束后恢复');
+      adb('shell', 'settings', 'put', 'secure', 'accessibility_enabled', '0');
+    }
+    if (a11yTouched && !(await waitTouchExploration(TALKBACK_ON))) {
+      throw new EnvironmentError(`无障碍设置未按预期生效（期望触摸浏览${TALKBACK_ON ? '开启' : '关闭'}）：accessibility_enabled=${getSetting('secure', 'accessibility_enabled')} enabled_accessibility_services=${getSetting('secure', 'enabled_accessibility_services')}`);
+    }
+    log(`[adb] font_scale=${getSetting('system', 'font_scale')}  accessibility_enabled=${getSetting('secure', 'accessibility_enabled')}  enabled_accessibility_services=${getSetting('secure', 'enabled_accessibility_services')}  reverse: ${adb('reverse', '--list')}`);
+  }
+
+  const describe = () => ({
+    device: adb('shell', 'getprop', 'ro.product.model'),
+    api: `http://127.0.0.1:${port}`,
+    accessibility: { accessibility_enabled: getSetting('secure', 'accessibility_enabled'), enabled_accessibility_services: getSetting('secure', 'enabled_accessibility_services') },
+    fontScaleApplied: getSetting('system', 'font_scale'),
+    original: { font_scale: origFont, accessibility_enabled: origA11yOn, enabled_accessibility_services: origServices },
+  });
+  return { restore, apply, describe };
+}
+
+async function main() {
+  const label = rehearse ? 'JVM 排练（Robolectric，不是设备证据）' : '真机';
+  log(`repo: ${repoRoot}`);
+  log(`run: ${label}  mode: ${mode}（font_scale=${FONT_SCALE}，TalkBack=${TALKBACK_ON ? '开启' : '关闭'}）  port: ${port}  gradle: ${gradleBin}`);
+  log(`node: ${process.version}  时间: ${new Date().toISOString()}`);
+  log(`git: ${gitHead()}`);
+  if (!['normal', 'large-font', 'talkback'].includes(mode)) fail(`未知模式 ${mode}`, 1);
+  if (rehearse && TALKBACK_ON) fail('JVM 排练开不了 TalkBack：talkback 模式只能上真机', 1);
+
+  const device = rehearse ? { restore: () => {}, apply: async () => {}, describe: () => ({ device: 'JVM（Robolectric）' }) } : prepareDevice();
+
+  const h = await startHarness();
+  let exitCode = 0;
+  try {
+    // ---------- 夹具（createdAt 逐秒递增，列表顺序稳定）----------
+    const base = Date.now() - 26 * 3600_000;
+    const P = await seedFamily(h, {
+      displayName: '分页家庭', members: [{ name: 'and-member', role: 'member' }],
+      patients: Array.from({ length: 25 }, (_, i) => ({ displayName: `种子患者${String(i + 1).padStart(2, '0')}`, birthDate: i % 2 ? `2016-0${(i % 9) + 1}-1${i % 9}` : null, createdAt: new Date(base + i * 1000) })),
+    });
+    const A = await seedFamily(h, { displayName: '甲家庭', members: [{ name: 'and-member', role: 'member' }], patients: [{ displayName: '甲家患者' }] });
+    const B = await seedFamily(h, { displayName: '乙家庭', members: [{ name: 'and-outsider', role: 'admin' }], patients: [{ displayName: '乙家患者' }] });
+    h.account('and-revoked');
+    await h.ensureAccounts();
+    // 排练与真机不同：排练里用例与服务在同一台机器的 JVM 里，端口直接可达（每次随机，避免撞上已占用的 3000）
+    const listenPort = rehearse ? 0 : port;
+    await h.app.listen({ host: '127.0.0.1', port: listenPort });
+    const address = h.app.server.address();
+    const apiUrl = rehearse && typeof address === 'object' && address ? `http://127.0.0.1:${address.port}` : `http://127.0.0.1:${port}`;
+    const runnerArgs = {
+      apiUrl,
+      fontScale: String(FONT_SCALE),
+      talkback: String(TALKBACK_ON),
+      'token.and-member': h.token('and-member'),
+      'family.P': P.familyId, 'family.A': A.familyId, 'family.B': B.familyId, 'patient.inB': B.patientIds[0],
+    };
+    const before = await counts(h);
+    log(`[api] 服务监听 ${apiUrl}；夹具 P=25 名患者（createdAt 稳定排序）、A、B；基线 ${JSON.stringify(before)}`);
+
+    // ---------- 设备现场：字体缩放 / TalkBack / 端口反向映射 ----------
+    await device.apply();
+
+    // ---------- Gradle ----------
+    // 真机：构建并安装调试包与测试包，运行 connectedDebugAndroidTest；排练：同一份用例在 :app 的 JVM 单测里跑
+    const gradleArgs = rehearse
+      ? [':app:testDebugUnitTest', '--tests', 'app.familyhealth.device.Slice001DeviceTest', '--console=plain', '--no-daemon', `-PfhArgs=${JSON.stringify(runnerArgs)}`]
+      : [':test-device:connectedDebugAndroidTest', '--console=plain', '--no-daemon'];
+    if (!rehearse) for (const [k, v] of Object.entries(runnerArgs)) gradleArgs.push(`-Pandroid.testInstrumentationRunnerArguments.${k}=${v}`);
+    // Robolectric 运行时要下载 android-all：仓库地址属环境级配置（镜像不进仓库），由 FH_ROBOLECTRIC_REPO 传入
+    if (rehearse && process.env.FH_ROBOLECTRIC_REPO) gradleArgs.push(`-ProbolectricRepoUrl=${process.env.FH_ROBOLECTRIC_REPO}`);
+    log(`[gradle] ${gradleArgs.join(' ')}`);
+    // 只统计本次运行产生的结果文件：先清掉历史结果，再按修改时间过滤，重复运行不会混入旧结果
+    rmSync(resultsRoot, { recursive: true, force: true });
+    const startedAt = Date.now();
+    const gradleCode = await run(gradleBin, gradleArgs, { cwd: androidDir, env: process.env });
+    log(`[gradle] exit ${gradleCode}`);
+    if (gradleCode !== 0) exitCode = exitCode || gradleCode;
+
+    // ---------- 结果 ----------
+    const files = listXmlFiles(resultsRoot).filter((f) => statSync(f).mtimeMs >= startedAt);
+    const agg = files.map(parseJUnitXml).reduce((a, r) => ({
+      tests: a.tests + r.tests, failures: a.failures + r.failures, skipped: a.skipped + r.skipped, failureMessages: [...a.failureMessages, ...r.failureMessages],
+    }), { tests: 0, failures: 0, skipped: 0, failureMessages: [] });
+    log(`[junit] ${label}（${mode}）: ${agg.tests} 个用例，失败 ${agg.failures}，跳过 ${agg.skipped}（${files.length} 个结果文件）`);
+    agg.failureMessages.forEach((m) => log(`[junit]   ✗ ${m}`));
+    if (agg.tests === 0) { log('[junit] ✗ 结果缺失'); exitCode = exitCode || 2; }
+    if (agg.skipped) { log('[junit] ✗ 存在跳过的用例'); exitCode = exitCode || 3; }
+    if (agg.failures) exitCode = exitCode || 4;
+
+    const after = await counts(h);
+    const delta = Object.fromEntries(Object.keys(EXPECTED).map((k) => [k, after[k] - before[k]]));
+    log(`[db] 写入增量 ${JSON.stringify(delta)}，期望 ${JSON.stringify(EXPECTED)}`);
+    const mismatch = Object.keys(EXPECTED).filter((k) => delta[k] !== EXPECTED[k]);
+    if (mismatch.length) { log(`[db] ✗ 写入量不符：${mismatch.join(', ')}（404/401 路径不得产生写入）`); exitCode = exitCode || 5; }
+    const summary = {
+      kind: rehearse ? 'rehearsal' : 'device',
+      mode, fontScale: FONT_SCALE, talkback: TALKBACK_ON,
+      git: gitHead(), ...device.describe(), results: agg, delta,
+      timestamp: new Date().toISOString(),
+    };
+    mkdirSync(join(here, 'device/build/reports'), { recursive: true });
+    writeFileSync(join(here, `device/build/reports/${summary.kind}-${mode}.json`), JSON.stringify(summary, null, 2));
+    log(exitCode === 0 ? 'RESULT PASS' : `RESULT FAIL (${exitCode})`);
+    if (!rehearse && !uninstallAfter) log(`[adb] 调试包保留在设备上（${installedPackages.join('、')}），可手工复查读屏；不需要时：adb uninstall ${installedPackages[0]} && adb uninstall ${installedPackages[1]}`);
+  } catch (e) {
+    if (e instanceof EnvironmentError) { log(`✗ ${e.message}`); exitCode = exitCode || 6; } else throw e;
+  } finally {
+    device.restore();
+    await h.stop();
+  }
+  process.exit(exitCode);
+}
+
+main().catch((e) => { console.error(e); process.exit(1); });
