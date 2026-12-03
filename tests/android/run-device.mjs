@@ -226,8 +226,11 @@ async function main() {
   try { device = rehearse ? { restore: () => {}, apply: async () => {}, describe: () => ({ device: 'JVM（Robolectric）' }) } : prepareDevice(); }
   catch (e) { if (e instanceof EnvironmentError) fail(e.message, 6); throw e; }
   if (!rehearse) {
-    const p = device.describe().provenance;
-    log(`[device] 来源: fingerprint=${p.fingerprint} sdk=${p.sdk} hardware=${p.hardware} characteristics=${p.characteristics} qemu=${p.qemu || '0'} avd=${p.avd || '-'} 宿主机KVM=${p.kvmOnHost}`);
+    // 读来源同样按环境缺失处理：设备此刻已确认在线，adb 失败多半是刚离线——退出码 6、不带堆栈（IR5A-01）
+    try {
+      const p = device.describe().provenance;
+      log(`[device] 来源: fingerprint=${p.fingerprint} sdk=${p.sdk} hardware=${p.hardware} characteristics=${p.characteristics} qemu=${p.qemu || '0'} avd=${p.avd || '-'} 宿主机KVM=${p.kvmOnHost}`);
+    } catch (e) { if (e instanceof EnvironmentError) fail(`${e.message}（读取设备来源时失败）`, 6); throw e; }
   }
 
   const h = await startHarness();
