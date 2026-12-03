@@ -326,8 +326,9 @@ EXIT(normal)=0
 
 ## 6. 要带回原环境的东西
 
-- `~/device-{normal,large-font,talkback}.log`（含 `EXIT(…)=` 行）
-- `tests/android/device/build/reports/device-*.json`（内容照原样，带回后按模拟器标注，不冒充真机）
+- `~/device-{normal,large-font,talkback}.log`（含 `EXIT(…)=` 行；每份日志里准备阶段之后的 `[device] 来源: …` 行原样带回——它就是这次运行的设备来源声明）
+- AVD 配置（设备型号、分辨率、dpi、内存、CPU 核数，即 `avdmanager create` 的参数或 `config.ini`）
+- `tests/android/device/build/reports/device-*.json`（内容照原样；报告带 `kind: "device"` 与 `provenance`，带回后按模拟器标注，不冒充真机）
 - `~/emu.log` 头 30 行、`emulator -version`、`getprop ro.build.fingerprint`、`nproc`/`free -g`、有无 KVM、模拟器完整启动命令行
 - TalkBack：有无、版本号、安装来源与 sha256
 - 可选：录屏、截图（每个模式跑完调试包仍装在模拟器上：`adb shell monkey -p app.familyhealth.android.debug 1` 后 `adb exec-out screencap -p > ~/<mode>.png`）
