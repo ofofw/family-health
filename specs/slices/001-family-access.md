@@ -1,6 +1,6 @@
 # SLC 001 家庭与患者授权
 
-状态 ready，表示规约已完成语义审查。服务端语言与工具链已采纳（DEC-004、DEC-010），TASK-001 进入实现；Android 最低版本与 Compose 已采纳（DEC-006、DEC-008），TASK-002 待 TASK-001 完成后实现。TASK-002 的设备验收包含 AC-401（基线将其归入 SLC-005，此处提前执行，SLC-005 实现时复用证据不重复声称）。运行证据以 tasks.json 与 evidence/ 为准，本文不声称任何验收已通过。权威操作见 contracts/openapi.json，期望结果见 acceptance.json 的 AC-001 至 AC-014。
+状态 ready，表示规约已完成语义审查。服务端语言与工具链已采纳（DEC-004、DEC-010），TASK-001 进入实现；Android 最低版本与 Compose 已采纳（DEC-006、DEC-008），TASK-002 待 TASK-001 完成后实现。TASK-002 的设备验收原计划包含 AC-401（真机）；CHG-006 起改为 AC-403「Android 模拟器三模式」（DEC-011），AC-401 真机原文留给 SLC-005 发布前验收。边界备注（IR2-06）：客户端幂等键只在应用进程内存活（DEC-021）——进程被回收后的重试视为新的逻辑创建，可能重复建档，需人工删除；服务端幂等语义不受影响。运行证据以 tasks.json 与 evidence/ 为准，本文不声称任何验收已通过。权威操作见 contracts/openapi.json，期望结果见 acceptance.json 的 AC-001 至 AC-014。
 
 用户结果：一个已认证账号能创建家庭及家人档案，并只在其当前有效家庭范围内查看档案。没有手机号的孩子也可被建档。其他家人的档案不因名称相同被合并。
 

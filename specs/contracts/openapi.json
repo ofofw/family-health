@@ -1,9 +1,9 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "家庭病历管理 SLC-001 家庭与患者契约",
-    "version": "0.1.0",
-    "description": "已审规约基线，尚无对应服务实现。首次切片仅覆盖已认证账号创建家庭、创建患者、列出患者、读取患者。认证由可信适配器输出内部 accountId；Bearer 仅为传输契约，不指定 JWT、短信、微信或供应商。未实现邀请、成员移除、登录、病历文件和其他后续切片。规范关键词 MUST/必须为本切片实现约束，不冒充已完成验收。"
+    "title": "家庭病历管理 服务契约：SLC-001 家庭与患者、SLC-002 收纳识别核对",
+    "version": "0.2.0",
+    "description": "已审规约基线（SLC-001 已由 TASK-001 实现并持有契约/集成证据；SLC-002 为规约阶段，待独立就绪审查后实现）。SLC-001：已认证账号创建家庭、创建患者、列出患者、读取患者。SLC-002：上传会话与原件保存、资料列表/详情/修改/回收站/恢复、识别任务、观察值确认/驳回/补录、重复候选与关联。认证由可信适配器输出内部 accountId；Bearer 仅为传输契约，不指定 JWT、短信、微信或供应商。识别与存储在契约层是端口，首版为确定性替身与本地适配器（DEC-012/013）。未实现登录、邀请、查档搜索、趋势、摘要提醒导出。规范关键词 MUST/必须为切片实现约束，不冒充已完成验收。"
   },
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
   "security": [
@@ -15,6 +15,10 @@
     {
       "name": "SLC-001",
       "description": "家庭与患者档案身份边界"
+    },
+    {
+      "name": "SLC-002",
+      "description": "病历原件收纳、识别候选与人工核对（含回收站与重复关联）"
     }
   ],
   "paths": {
@@ -458,6 +462,2283 @@
           }
         }
       }
+    },
+    "/families/{familyId}/upload-sessions": {
+      "post": {
+        "operationId": "createUploadSession",
+        "summary": "创建上传会话",
+        "description": "为目标家庭的一次逻辑上传创建会话；任意有效成员均可，不要求管理员。声明 fileName/mediaType/size/sha256 由客户端给出，服务端创建时只校验声明本身与上限（DEC-015：JPEG/PNG/WebP ≤ 20 MiB，PDF ≤ 50 MiB 且 ≤ 200 页；HEIC 由客户端转 JPEG，服务端不接收）。可选归属预设 patientId/documentDate/documentType：patientId 必须是本家庭患者，否则 404（与他家庭患者不可区分）；预设值在资料创建时写入为人工确认值（确认人为上传者）。会话初始 pending，expiresAt=创建时间+24 小时，到期未完成由服务端标记 expired。资格检查与写入在同一事务边界；Bearer 无效 401 先于一切。",
+        "tags": [
+          "SLC-002"
+        ],
+        "x-slice": "SLC-002",
+        "x-requirements": [
+          "RQ-004",
+          "RQ-005"
+        ],
+        "x-invariants": [
+          "INV-003",
+          "INV-001",
+          "INV-008"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FamilyId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "会话已创建；客户端随后用 PUT content 提交字节流。",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "禁止缓存家庭、患者或病历数据。",
+                "required": true
+              },
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+                "required": true
+              },
+              "Idempotency-Replayed": {
+                "schema": {
+                  "type": "boolean"
+                },
+                "description": "首个成功响应为 false，同键同请求重放为 true；重放保持原 HTTP 状态码与同一对象 ID。",
+                "required": true
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadSession"
+                },
+                "examples": {
+                  "created": {
+                    "value": {
+                      "id": "6f0c2a1e-3b7d-4c9e-9a51-2d4f6b8e1c03",
+                      "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                      "status": "pending",
+                      "declared": {
+                        "fileName": "2026-11-20-血常规.jpg",
+                        "mediaType": "image/jpeg",
+                        "size": 1834213,
+                        "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+                      },
+                      "preset": {
+                        "patientId": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+                        "documentDate": {
+                          "precision": "day",
+                          "value": "2026-11-20"
+                        },
+                        "documentType": "lab_report"
+                      },
+                      "failureReason": null,
+                      "documentId": null,
+                      "expiresAt": "2026-12-04T03:10:00Z",
+                      "version": 1,
+                      "createdAt": "2026-12-03T03:10:00Z"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "409": {
+            "$ref": "#/components/responses/WriteConflict"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadSessionCreate"
+              },
+              "examples": {
+                "withPreset": {
+                  "value": {
+                    "fileName": "2026-11-20-血常规.jpg",
+                    "mediaType": "image/jpeg",
+                    "size": 1834213,
+                    "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+                    "patientId": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+                    "documentDate": {
+                      "precision": "day",
+                      "value": "2026-11-20"
+                    },
+                    "documentType": "lab_report"
+                  }
+                },
+                "minimal": {
+                  "value": {
+                    "fileName": "体检报告.pdf",
+                    "mediaType": "application/pdf",
+                    "size": 5242880,
+                    "sha256": "60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/families/{familyId}/upload-sessions/{uploadSessionId}": {
+      "get": {
+        "operationId": "getUploadSession",
+        "summary": "读取上传会话",
+        "description": "读取会话当前状态（客户端用于轮询提交结果或恢复中断的上传）。会话必须属于路径家庭且账号当前有资格；不存在、他家庭、已清除统一 404，不区分。",
+        "tags": [
+          "SLC-002"
+        ],
+        "x-slice": "SLC-002",
+        "x-requirements": [
+          "RQ-005"
+        ],
+        "x-invariants": [
+          "INV-008"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FamilyId"
+          },
+          {
+            "$ref": "#/components/parameters/UploadSessionId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "会话当前状态。",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "禁止缓存家庭、患者或病历数据。",
+                "required": true
+              },
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+                "required": true
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadSession"
+                },
+                "examples": {
+                  "saved": {
+                    "value": {
+                      "id": "6f0c2a1e-3b7d-4c9e-9a51-2d4f6b8e1c03",
+                      "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                      "status": "saved",
+                      "declared": {
+                        "fileName": "2026-11-20-血常规.jpg",
+                        "mediaType": "image/jpeg",
+                        "size": 1834213,
+                        "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+                      },
+                      "preset": {
+                        "patientId": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+                        "documentDate": {
+                          "precision": "day",
+                          "value": "2026-11-20"
+                        },
+                        "documentType": "lab_report"
+                      },
+                      "failureReason": null,
+                      "documentId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                      "expiresAt": "2026-12-04T03:10:00Z",
+                      "version": 4,
+                      "createdAt": "2026-12-03T03:10:00Z"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "cancelUploadSession",
+        "summary": "取消上传会话",
+        "description": "取消尚未完成的会话；任意有效成员均可。状态置 cancelled（终态，不能再提交），已临时落盘的字节必须删除。已 saved 的会话不能取消：409 STATE_CONFLICT（资料须用 deleteDocument）。响应返回会话当前状态。",
+        "tags": [
+          "SLC-002"
+        ],
+        "x-slice": "SLC-002",
+        "x-requirements": [
+          "RQ-004"
+        ],
+        "x-invariants": [
+          "INV-008"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FamilyId"
+          },
+          {
+            "$ref": "#/components/parameters/UploadSessionId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "会话已取消。",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "禁止缓存家庭、患者或病历数据。",
+                "required": true
+              },
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+                "required": true
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadSession"
+                },
+                "examples": {
+                  "cancelled": {
+                    "value": {
+                      "id": "6f0c2a1e-3b7d-4c9e-9a51-2d4f6b8e1c03",
+                      "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                      "status": "cancelled",
+                      "declared": {
+                        "fileName": "2026-11-20-血常规.jpg",
+                        "mediaType": "image/jpeg",
+                        "size": 1834213,
+                        "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+                      },
+                      "preset": {
+                        "patientId": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+                        "documentDate": {
+                          "precision": "day",
+                          "value": "2026-11-20"
+                        },
+                        "documentType": "lab_report"
+                      },
+                      "failureReason": null,
+                      "documentId": null,
+                      "expiresAt": "2026-12-04T03:10:00Z",
+                      "version": 1,
+                      "createdAt": "2026-12-03T03:10:00Z"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "409": {
+            "$ref": "#/components/responses/StateConflict"
+          }
+        }
+      }
+    },
+    "/families/{familyId}/upload-sessions/{uploadSessionId}/content": {
+      "put": {
+        "operationId": "completeUpload",
+        "summary": "提交原件字节流并完成上传",
+        "description": "以声明的 mediaType 作为 Content-Type 提交完整字节流（PUT 天然幂等，不使用 Idempotency-Key）。服务端流式接收并同时计算长度与 SHA-256：Content-Type 与声明不符 422 且会话置 failed(media_type_mismatch)；长度与声明不符 422(size_mismatch)；摘要不符 422(sha256_mismatch)；无法解码或 PDF 超过 200 页 422(undecodable/too_many_pages)。任一校验失败：不保留字节、不创建资料、会话为 failed 且可用同一会话再次 PUT 重试。请求体超过声明大小或上限 413。校验通过后必须先把原件持久化（存储端口返回 sourceFileId），再在同一事务写入 SourceFile、Document（version=1、active、预设字段为 confirmed）与会话 saved/documentId；存储失败 503 且会话为 failed(storage_unavailable)、可重试。同会话再次提交相同字节流（同 sha256）返回同一资料且 Upload-Replayed=true；不同字节流、已取消或已过期的会话 409 STATE_CONFLICT。同会话并发提交：同一字节流一个提交、另一个 replayed=true；不同字节流先到者胜。响应不得回显字节内容。",
+        "tags": [
+          "SLC-002"
+        ],
+        "x-slice": "SLC-002",
+        "x-requirements": [
+          "RQ-004",
+          "RQ-005"
+        ],
+        "x-invariants": [
+          "INV-003",
+          "INV-008"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FamilyId"
+          },
+          {
+            "$ref": "#/components/parameters/UploadSessionId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "字节流已验证并保存（或为同一字节流的重放）；返回会话与资料摘要。",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "禁止缓存家庭、患者或病历数据。",
+                "required": true
+              },
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+                "required": true
+              },
+              "Upload-Replayed": {
+                "schema": {
+                  "type": "boolean"
+                },
+                "description": "本次 PUT 提交的是该会话首次成功的字节流为 false；同一字节流再次提交返回同一资料时为 true。",
+                "required": true
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadCompleted"
+                },
+                "examples": {
+                  "saved": {
+                    "value": {
+                      "session": {
+                        "id": "6f0c2a1e-3b7d-4c9e-9a51-2d4f6b8e1c03",
+                        "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                        "status": "saved",
+                        "declared": {
+                          "fileName": "2026-11-20-血常规.jpg",
+                          "mediaType": "image/jpeg",
+                          "size": 1834213,
+                          "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+                        },
+                        "preset": {
+                          "patientId": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+                          "documentDate": {
+                            "precision": "day",
+                            "value": "2026-11-20"
+                          },
+                          "documentType": "lab_report"
+                        },
+                        "failureReason": null,
+                        "documentId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                        "expiresAt": "2026-12-04T03:10:00Z",
+                        "version": 4,
+                        "createdAt": "2026-12-03T03:10:00Z"
+                      },
+                      "document": {
+                        "id": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                        "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                        "patientId": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+                        "date": {
+                          "precision": "day",
+                          "value": "2026-11-20"
+                        },
+                        "documentType": "lab_report",
+                        "title": "2026-11-20 血常规",
+                        "status": "active",
+                        "needsReview": true,
+                        "recognitionStatus": "complete",
+                        "duplicateOf": null,
+                        "duplicates": [],
+                        "version": 2,
+                        "createdAt": "2026-12-03T03:10:00Z",
+                        "deletedAt": null,
+                        "purgeAt": null
+                      },
+                      "replayed": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "409": {
+            "$ref": "#/components/responses/StateConflict"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "image/jpeg": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/png": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "application/pdf": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/families/{familyId}/documents": {
+      "get": {
+        "operationId": "listDocuments",
+        "summary": "列出资料摘要",
+        "description": "列出家庭内资料摘要（不含观察值），任意有效成员可读全部家庭资料（家庭共同可见）。默认只含 status=active 且未被折叠为重复的资料；status=deleted 列出回收站摘要（含 deletedAt/purgeAt），不做页内折叠。过滤：patientId（本家庭成员，否则 404）与 unassigned（待归档）互斥，同给 422；documentType、needsReview 按值过滤；includeDuplicates=true 时同时列出已折叠的重复资料。排序：在档 createdAt 降序、id 降序；回收站 purgeAt 升序、id 升序。游标签名同 listPatients：绑定账号、家庭、全部过滤条件、页大小与首屏快照上界，修改任一条件或游标无效/过期 422。无资格的目标 404。",
+        "tags": [
+          "SLC-002"
+        ],
+        "x-slice": "SLC-002",
+        "x-requirements": [
+          "RQ-004",
+          "RQ-006"
+        ],
+        "x-invariants": [
+          "INV-001",
+          "INV-007",
+          "INV-009"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FamilyId"
+          },
+          {
+            "$ref": "#/components/parameters/PatientFilter"
+          },
+          {
+            "$ref": "#/components/parameters/UnassignedFilter"
+          },
+          {
+            "$ref": "#/components/parameters/DocumentTypeFilter"
+          },
+          {
+            "$ref": "#/components/parameters/DocumentStatusFilter"
+          },
+          {
+            "$ref": "#/components/parameters/NeedsReviewFilter"
+          },
+          {
+            "$ref": "#/components/parameters/IncludeDuplicatesFilter"
+          },
+          {
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "一页资料摘要。",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "禁止缓存家庭、患者或病历数据。",
+                "required": true
+              },
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+                "required": true
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentPage"
+                },
+                "examples": {
+                  "page": {
+                    "value": {
+                      "items": [
+                        {
+                          "id": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                          "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                          "patientId": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+                          "date": {
+                            "precision": "day",
+                            "value": "2026-11-20"
+                          },
+                          "documentType": "lab_report",
+                          "title": "2026-11-20 血常规",
+                          "status": "active",
+                          "needsReview": true,
+                          "recognitionStatus": "complete",
+                          "duplicateOf": null,
+                          "duplicates": [],
+                          "version": 2,
+                          "createdAt": "2026-12-03T03:10:00Z",
+                          "deletedAt": null,
+                          "purgeAt": null
+                        }
+                      ],
+                      "nextCursor": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/families/{familyId}/documents/{documentId}": {
+      "get": {
+        "operationId": "getDocument",
+        "summary": "读取资料详情",
+        "description": "读取资料详情：四个可人工字段的候选/人工值/状态、原件引用（含页段）、未驳回的观察值（pending+confirmed）、最近识别任务、重复关联。回收站中或已清除的资料、他家庭资料统一 404。",
+        "tags": [
+          "SLC-002"
+        ],
+        "x-slice": "SLC-002",
+        "x-requirements": [
+          "RQ-006"
+        ],
+        "x-invariants": [
+          "INV-001",
+          "INV-004"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FamilyId"
+          },
+          {
+            "$ref": "#/components/parameters/DocumentId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "资料详情。",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "禁止缓存家庭、患者或病历数据。",
+                "required": true
+              },
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+                "required": true
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Document"
+                },
+                "examples": {
+                  "detail": {
+                    "value": {
+                      "id": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                      "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                      "patientId": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+                      "date": {
+                        "precision": "day",
+                        "value": "2026-11-20"
+                      },
+                      "documentType": "lab_report",
+                      "title": "2026-11-20 血常规",
+                      "status": "active",
+                      "needsReview": true,
+                      "recognitionStatus": "complete",
+                      "duplicateOf": null,
+                      "duplicates": [],
+                      "version": 2,
+                      "createdAt": "2026-12-03T03:10:00Z",
+                      "deletedAt": null,
+                      "purgeAt": null,
+                      "fields": {
+                        "patient": {
+                          "status": "confirmed",
+                          "value": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+                          "candidate": null,
+                          "confirmedBy": "78c4b180-3d77-4287-b2c8-18c065736149",
+                          "confirmedAt": "2026-12-03T03:10:00Z"
+                        },
+                        "date": {
+                          "status": "confirmed",
+                          "value": {
+                            "precision": "day",
+                            "value": "2026-11-20"
+                          },
+                          "candidate": null,
+                          "confirmedBy": "78c4b180-3d77-4287-b2c8-18c065736149",
+                          "confirmedAt": "2026-12-03T03:10:00Z"
+                        },
+                        "documentType": {
+                          "status": "confirmed",
+                          "value": "lab_report",
+                          "candidate": null,
+                          "confirmedBy": "78c4b180-3d77-4287-b2c8-18c065736149",
+                          "confirmedAt": "2026-12-03T03:10:00Z"
+                        },
+                        "institution": {
+                          "status": "pending",
+                          "value": null,
+                          "candidate": null,
+                          "confirmedBy": null,
+                          "confirmedAt": null
+                        }
+                      },
+                      "originals": [
+                        {
+                          "sourceFileId": "2b7c8d9e-0f1a-4b2c-8d3e-4f5a6b7c8d9e",
+                          "fileName": "2026-11-20-血常规.jpg",
+                          "mediaType": "image/jpeg",
+                          "size": 1834213,
+                          "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+                          "pageCount": 1,
+                          "pageFrom": 1,
+                          "pageTo": 1
+                        }
+                      ],
+                      "observations": [
+                        {
+                          "id": "7c1d2e3f-4a5b-4c6d-8e7f-8a9b0c1d2e3f",
+                          "documentId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                          "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                          "name": "白细胞计数",
+                          "value": "6.2",
+                          "unit": "10^9/L",
+                          "referenceRange": "3.5-9.5",
+                          "flag": "normal",
+                          "observedOn": {
+                            "precision": "day",
+                            "value": "2026-11-20"
+                          },
+                          "page": 1,
+                          "status": "pending",
+                          "confidence": 0.97,
+                          "confirmedBy": null,
+                          "confirmedAt": null,
+                          "version": 1
+                        },
+                        {
+                          "id": "7c1d2e3f-4a5b-4c6d-8e7f-8a9b0c1d2e3f",
+                          "documentId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                          "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                          "name": "白细胞计数",
+                          "value": "6.2",
+                          "unit": "10^9/L",
+                          "referenceRange": "3.5-9.5",
+                          "flag": "normal",
+                          "observedOn": {
+                            "precision": "day",
+                            "value": "2026-11-20"
+                          },
+                          "page": 1,
+                          "status": "confirmed",
+                          "confidence": 0.97,
+                          "confirmedBy": "78c4b180-3d77-4287-b2c8-18c065736149",
+                          "confirmedAt": "2026-12-03T03:12:00Z",
+                          "version": 2
+                        }
+                      ],
+                      "recognition": {
+                        "status": "complete",
+                        "task": {
+                          "id": "3e4f5a6b-7c8d-4e9f-8a0b-1c2d3e4f5a6b",
+                          "documentId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                          "documentVersion": 1,
+                          "status": "complete",
+                          "failureReason": null,
+                          "requestedBy": "78c4b180-3d77-4287-b2c8-18c065736149",
+                          "requestedAt": "2026-12-03T03:10:00Z",
+                          "startedAt": "2026-12-03T03:10:00Z",
+                          "completedAt": "2026-12-03T03:12:00Z"
+                        }
+                      },
+                      "duplicateLink": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateDocument",
+        "summary": "人工修改归属与元数据",
+        "description": "人工修改 title 与四个字段，PATCH + expectedVersion 乐观并发。每个字段用 action：set（人工给值→confirmed，记录确认人与时间）、accept（采纳当前候选→confirmed；无候选 422）、dismiss（驳回候选→dismissed：不存值、不再进入核对队列、后续识别不再写入）、clear（撤回人工值或状态→pending，patient 变为待归档）。patient 的值必须是本家庭患者，否则 404。至少携带一项修改（只带 expectedVersion 422）。expectedVersion 与当前不符 409 VERSION_CONFLICT（带 conflict），不写入；成功 version+1。识别任务晚到的结果只写仍为 pending 的字段，不覆盖本次人工值。回收站中的资料 404。",
+        "tags": [
+          "SLC-002"
+        ],
+        "x-slice": "SLC-002",
+        "x-requirements": [
+          "RQ-006",
+          "RQ-007"
+        ],
+        "x-invariants": [
+          "INV-004",
+          "INV-005",
+          "INV-007"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FamilyId"
+          },
+          {
+            "$ref": "#/components/parameters/DocumentId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "修改后的资料详情。",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "禁止缓存家庭、患者或病历数据。",
+                "required": true
+              },
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+                "required": true
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Document"
+                },
+                "examples": {
+                  "updated": {
+                    "value": {
+                      "id": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                      "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                      "patientId": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+                      "date": {
+                        "precision": "day",
+                        "value": "2026-11-20"
+                      },
+                      "documentType": "lab_report",
+                      "title": "2026-11-20 血常规",
+                      "status": "active",
+                      "needsReview": true,
+                      "recognitionStatus": "complete",
+                      "duplicateOf": null,
+                      "duplicates": [],
+                      "version": 3,
+                      "createdAt": "2026-12-03T03:10:00Z",
+                      "deletedAt": null,
+                      "purgeAt": null,
+                      "fields": {
+                        "patient": {
+                          "status": "confirmed",
+                          "value": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+                          "candidate": null,
+                          "confirmedBy": "78c4b180-3d77-4287-b2c8-18c065736149",
+                          "confirmedAt": "2026-12-03T03:10:00Z"
+                        },
+                        "date": {
+                          "status": "confirmed",
+                          "value": {
+                            "precision": "day",
+                            "value": "2026-11-20"
+                          },
+                          "candidate": null,
+                          "confirmedBy": "78c4b180-3d77-4287-b2c8-18c065736149",
+                          "confirmedAt": "2026-12-03T03:10:00Z"
+                        },
+                        "documentType": {
+                          "status": "confirmed",
+                          "value": "lab_report",
+                          "candidate": null,
+                          "confirmedBy": "78c4b180-3d77-4287-b2c8-18c065736149",
+                          "confirmedAt": "2026-12-03T03:10:00Z"
+                        },
+                        "institution": {
+                          "status": "confirmed",
+                          "value": "市儿童医院",
+                          "candidate": null,
+                          "confirmedBy": "78c4b180-3d77-4287-b2c8-18c065736149",
+                          "confirmedAt": "2026-12-03T03:12:00Z"
+                        }
+                      },
+                      "originals": [
+                        {
+                          "sourceFileId": "2b7c8d9e-0f1a-4b2c-8d3e-4f5a6b7c8d9e",
+                          "fileName": "2026-11-20-血常规.jpg",
+                          "mediaType": "image/jpeg",
+                          "size": 1834213,
+                          "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+                          "pageCount": 1,
+                          "pageFrom": 1,
+                          "pageTo": 1
+                        }
+                      ],
+                      "observations": [
+                        {
+                          "id": "7c1d2e3f-4a5b-4c6d-8e7f-8a9b0c1d2e3f",
+                          "documentId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                          "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                          "name": "白细胞计数",
+                          "value": "6.2",
+                          "unit": "10^9/L",
+                          "referenceRange": "3.5-9.5",
+                          "flag": "normal",
+                          "observedOn": {
+                            "precision": "day",
+                            "value": "2026-11-20"
+                          },
+                          "page": 1,
+                          "status": "pending",
+                          "confidence": 0.97,
+                          "confirmedBy": null,
+                          "confirmedAt": null,
+                          "version": 1
+                        },
+                        {
+                          "id": "7c1d2e3f-4a5b-4c6d-8e7f-8a9b0c1d2e3f",
+                          "documentId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                          "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                          "name": "白细胞计数",
+                          "value": "6.2",
+                          "unit": "10^9/L",
+                          "referenceRange": "3.5-9.5",
+                          "flag": "normal",
+                          "observedOn": {
+                            "precision": "day",
+                            "value": "2026-11-20"
+                          },
+                          "page": 1,
+                          "status": "confirmed",
+                          "confidence": 0.97,
+                          "confirmedBy": "78c4b180-3d77-4287-b2c8-18c065736149",
+                          "confirmedAt": "2026-12-03T03:12:00Z",
+                          "version": 2
+                        }
+                      ],
+                      "recognition": {
+                        "status": "complete",
+                        "task": {
+                          "id": "3e4f5a6b-7c8d-4e9f-8a0b-1c2d3e4f5a6b",
+                          "documentId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                          "documentVersion": 1,
+                          "status": "complete",
+                          "failureReason": null,
+                          "requestedBy": "78c4b180-3d77-4287-b2c8-18c065736149",
+                          "requestedAt": "2026-12-03T03:10:00Z",
+                          "startedAt": "2026-12-03T03:10:00Z",
+                          "completedAt": "2026-12-03T03:12:00Z"
+                        }
+                      },
+                      "duplicateLink": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "409": {
+            "$ref": "#/components/responses/VersionConflict"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentPatch"
+              },
+              "examples": {
+                "assignAndAcceptDate": {
+                  "value": {
+                    "expectedVersion": 1,
+                    "patient": {
+                      "action": "set",
+                      "value": "cd54dc93-1e84-4c72-8b31-88e7c411a020"
+                    },
+                    "date": {
+                      "action": "accept"
+                    }
+                  }
+                },
+                "retitleAndInstitution": {
+                  "value": {
+                    "expectedVersion": 2,
+                    "title": "小禾 11 月血常规",
+                    "institution": {
+                      "action": "set",
+                      "value": "市儿童医院"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteDocument",
+        "summary": "移入回收站",
+        "description": "软删除：status→deleted，记录操作人与 deletedAt，purgeAt=deletedAt+30 天（DEC-017）。任意有效成员均可，不限于上传者或管理员（DEC-018）。需要 expectedVersion（不符 409 VERSION_CONFLICT）。删除后：列表、详情、原件、核对队列、重复建议都不再返回它；进行中的识别任务完成时若资料已删除则丢弃结果；已确认的重复关联同时解除。已在回收站或已清除 404。响应返回删除后的摘要（含 purgeAt）。",
+        "tags": [
+          "SLC-002"
+        ],
+        "x-slice": "SLC-002",
+        "x-requirements": [
+          "RQ-002"
+        ],
+        "x-invariants": [
+          "INV-005",
+          "INV-007"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FamilyId"
+          },
+          {
+            "$ref": "#/components/parameters/DocumentId"
+          },
+          {
+            "$ref": "#/components/parameters/ExpectedVersion"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "已移入回收站。",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "禁止缓存家庭、患者或病历数据。",
+                "required": true
+              },
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+                "required": true
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentSummary"
+                },
+                "examples": {
+                  "deleted": {
+                    "value": {
+                      "id": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                      "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                      "patientId": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+                      "date": {
+                        "precision": "day",
+                        "value": "2026-11-20"
+                      },
+                      "documentType": "lab_report",
+                      "title": "2026-11-20 血常规",
+                      "status": "deleted",
+                      "needsReview": true,
+                      "recognitionStatus": "complete",
+                      "duplicateOf": null,
+                      "duplicates": [],
+                      "version": 3,
+                      "createdAt": "2026-12-03T03:10:00Z",
+                      "deletedAt": "2026-12-03T03:20:00Z",
+                      "purgeAt": "2027-01-02T03:20:00Z"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "409": {
+            "$ref": "#/components/responses/VersionConflict"
+          }
+        }
+      }
+    },
+    "/families/{familyId}/documents/{documentId}/originals/{sourceFileId}/content": {
+      "get": {
+        "operationId": "getOriginalContent",
+        "summary": "下载原件",
+        "description": "下载原件字节。sourceFileId 必须属于路径资料；资料必须 active（回收站/已清除 404）。响应 Content-Type 为原件媒体类型，ETag 为带引号的 sha256，Cache-Control: private, no-store。原件不可变：同一 sourceFileId 的内容永不变更；同 sha256 可以对应多份资料（各自有自己的 sourceFileId 或共享存储对象由实现决定，但对客户端表现为各自的引用）。",
+        "tags": [
+          "SLC-002"
+        ],
+        "x-slice": "SLC-002",
+        "x-requirements": [
+          "RQ-005"
+        ],
+        "x-invariants": [
+          "INV-001",
+          "INV-003",
+          "INV-008"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FamilyId"
+          },
+          {
+            "$ref": "#/components/parameters/DocumentId"
+          },
+          {
+            "$ref": "#/components/parameters/SourceFileId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "原件字节流；长度与 sha256 同 SourceFileRef。",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                },
+                "description": "原件只允许本次响应传输，禁止任何共享缓存与客户端持久缓存。",
+                "required": true
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"[0-9a-f]{64}\"$"
+                },
+                "description": "原件 SHA-256，带双引号的强校验器；与 SourceFileRef.sha256 一致，原件不可变。",
+                "required": true
+              },
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+                "required": true
+              }
+            },
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/families/{familyId}/documents/{documentId}/restoration": {
+      "post": {
+        "operationId": "restoreDocument",
+        "summary": "从回收站恢复资料",
+        "description": "把回收站中的资料恢复为 active；任意有效成员均可。expectedVersion 必须等于删除时的版本，否则 409 VERSION_CONFLICT。超过清除期（已清除）或不存在的资料 404。恢复后字段、观察值与原件状态原样；识别状态不变。同键同请求重放返回原响应（仍先验证资格与资料存在）。成功 version+1，记录操作人。200 OK（不创建新资源）。",
+        "tags": [
+          "SLC-002"
+        ],
+        "x-slice": "SLC-002",
+        "x-requirements": [
+          "RQ-002"
+        ],
+        "x-invariants": [
+          "INV-005",
+          "INV-007"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FamilyId"
+          },
+          {
+            "$ref": "#/components/parameters/DocumentId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "资料已恢复为在档。",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "禁止缓存家庭、患者或病历数据。",
+                "required": true
+              },
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+                "required": true
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentSummary"
+                },
+                "examples": {
+                  "restored": {
+                    "value": {
+                      "id": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                      "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                      "patientId": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+                      "date": {
+                        "precision": "day",
+                        "value": "2026-11-20"
+                      },
+                      "documentType": "lab_report",
+                      "title": "2026-11-20 血常规",
+                      "status": "active",
+                      "needsReview": true,
+                      "recognitionStatus": "complete",
+                      "duplicateOf": null,
+                      "duplicates": [],
+                      "version": 4,
+                      "createdAt": "2026-12-03T03:10:00Z",
+                      "deletedAt": null,
+                      "purgeAt": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "409": {
+            "$ref": "#/components/responses/WriteConflict"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentRestore"
+              },
+              "examples": {
+                "restore": {
+                  "value": {
+                    "expectedVersion": 3
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/families/{familyId}/documents/{documentId}/recognition-requests": {
+      "post": {
+        "operationId": "requestRecognition",
+        "summary": "发起识别任务",
+        "description": "为资料当前版本发起一次异步识别任务；任意有效成员均可；请求体为空。同资料同版本已有 queued/processing 任务时 409 STATE_CONFLICT；已 complete/partial/failed 的可再次发起。任务完成时的写入规则：只往仍为 pending 的字段写候选（已 confirmed/dismissed 的字段一律不动）；先删除该资料早期任务留下的 pending 观察值再写入新候选；人工补录与已确认/已驳回的观察值不动；资料已删除（或已清除）则丢弃结果；不改变资料 version，只更新 recognitionStatus。识别端口首版为确定性替身（DEC-012），响应结构不随供应商变化。",
+        "tags": [
+          "SLC-002"
+        ],
+        "x-slice": "SLC-002",
+        "x-requirements": [
+          "RQ-006"
+        ],
+        "x-invariants": [
+          "INV-004",
+          "INV-005",
+          "INV-008"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FamilyId"
+          },
+          {
+            "$ref": "#/components/parameters/DocumentId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "任务已受理。",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "禁止缓存家庭、患者或病历数据。",
+                "required": true
+              },
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+                "required": true
+              },
+              "Idempotency-Replayed": {
+                "schema": {
+                  "type": "boolean"
+                },
+                "description": "首个成功响应为 false，同键同请求重放为 true；重放保持原 HTTP 状态码与同一对象 ID。",
+                "required": true
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecognitionTask"
+                },
+                "examples": {
+                  "queued": {
+                    "value": {
+                      "id": "3e4f5a6b-7c8d-4e9f-8a0b-1c2d3e4f5a6b",
+                      "documentId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                      "documentVersion": 1,
+                      "status": "queued",
+                      "failureReason": null,
+                      "requestedBy": "78c4b180-3d77-4287-b2c8-18c065736149",
+                      "requestedAt": "2026-12-03T03:10:00Z",
+                      "startedAt": null,
+                      "completedAt": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "409": {
+            "$ref": "#/components/responses/WriteConflict"
+          }
+        }
+      }
+    },
+    "/families/{familyId}/documents/{documentId}/observations/confirmations": {
+      "post": {
+        "operationId": "confirmObservations",
+        "summary": "批量确认观察值",
+        "description": "批量确认 1–200 条观察值，每项可带人工更正（更正值以人工为准）。整批原子：任一项 observationId 不属于本资料（他家庭/不存在）→ 整批 404；任一项 expectedVersion 不符 → 整批 409 VERSION_CONFLICT（conflict 指出第一项），不写入任何项；任一项已 dismissed → 整批 409 STATE_CONFLICT。成功后每项 status=confirmed、version+1、记录确认人与时间；只有 confirmed 的观察值进入趋势与摘要（SLC-006）。资料必须 active（回收站 404）。",
+        "tags": [
+          "SLC-002"
+        ],
+        "x-slice": "SLC-002",
+        "x-requirements": [
+          "RQ-006",
+          "RQ-008"
+        ],
+        "x-invariants": [
+          "INV-004",
+          "INV-005"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FamilyId"
+          },
+          {
+            "$ref": "#/components/parameters/DocumentId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "整批已确认，返回更新后的观察值。",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "禁止缓存家庭、患者或病历数据。",
+                "required": true
+              },
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+                "required": true
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObservationList"
+                },
+                "examples": {
+                  "confirmed": {
+                    "value": {
+                      "items": [
+                        {
+                          "id": "7c1d2e3f-4a5b-4c6d-8e7f-8a9b0c1d2e3f",
+                          "documentId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                          "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                          "name": "白细胞计数",
+                          "value": "6.2",
+                          "unit": "10^9/L",
+                          "referenceRange": "3.5-9.5",
+                          "flag": "normal",
+                          "observedOn": {
+                            "precision": "day",
+                            "value": "2026-11-20"
+                          },
+                          "page": 1,
+                          "status": "confirmed",
+                          "confidence": 0.97,
+                          "confirmedBy": "78c4b180-3d77-4287-b2c8-18c065736149",
+                          "confirmedAt": "2026-12-03T03:12:00Z",
+                          "version": 2
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "409": {
+            "$ref": "#/components/responses/WriteConflict"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ObservationConfirmations"
+              },
+              "examples": {
+                "two": {
+                  "value": {
+                    "items": [
+                      {
+                        "observationId": "7c1d2e3f-4a5b-4c6d-8e7f-8a9b0c1d2e3f",
+                        "expectedVersion": 1
+                      },
+                      {
+                        "observationId": "8d2e3f4a-5b6c-4d7e-9f8a-9b0c1d2e3f4a",
+                        "expectedVersion": 1,
+                        "flag": "normal"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/families/{familyId}/documents/{documentId}/observations": {
+      "post": {
+        "operationId": "createObservation",
+        "summary": "人工补录观察值",
+        "description": "人工补录一条观察值；创建即 confirmed（confirmedBy=当前账号，confidence=null，version=1）。资料必须 active（回收站 404）。不影响资料 version。",
+        "tags": [
+          "SLC-002"
+        ],
+        "x-slice": "SLC-002",
+        "x-requirements": [
+          "RQ-006"
+        ],
+        "x-invariants": [
+          "INV-004"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FamilyId"
+          },
+          {
+            "$ref": "#/components/parameters/DocumentId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "已补录。",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "禁止缓存家庭、患者或病历数据。",
+                "required": true
+              },
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+                "required": true
+              },
+              "Idempotency-Replayed": {
+                "schema": {
+                  "type": "boolean"
+                },
+                "description": "首个成功响应为 false，同键同请求重放为 true；重放保持原 HTTP 状态码与同一对象 ID。",
+                "required": true
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Observation"
+                },
+                "examples": {
+                  "created": {
+                    "value": {
+                      "id": "7c1d2e3f-4a5b-4c6d-8e7f-8a9b0c1d2e3f",
+                      "documentId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                      "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                      "name": "白细胞计数",
+                      "value": "6.2",
+                      "unit": "10^9/L",
+                      "referenceRange": "3.5-9.5",
+                      "flag": "normal",
+                      "observedOn": {
+                        "precision": "day",
+                        "value": "2026-11-20"
+                      },
+                      "page": 1,
+                      "status": "confirmed",
+                      "confidence": null,
+                      "confirmedBy": "78c4b180-3d77-4287-b2c8-18c065736149",
+                      "confirmedAt": "2026-12-03T03:12:00Z",
+                      "version": 2
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "409": {
+            "$ref": "#/components/responses/WriteConflict"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ObservationCreate"
+              },
+              "examples": {
+                "manual": {
+                  "value": {
+                    "name": "体温",
+                    "value": "36.8",
+                    "unit": "℃",
+                    "referenceRange": null,
+                    "flag": "normal",
+                    "observedOn": {
+                      "precision": "day",
+                      "value": "2026-11-20"
+                    },
+                    "page": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/families/{familyId}/observations/{observationId}/dismissals": {
+      "post": {
+        "operationId": "dismissObservation",
+        "summary": "驳回观察值候选",
+        "description": "驳回一条识别候选：status→dismissed、version+1。dismissed 后不再出现在任何结果集、不进入趋势与摘要、后续识别不再写回同一条；可用 createObservation 人工补录替代。expectedVersion 不符 409 VERSION_CONFLICT；已驳回再次驳回 409 STATE_CONFLICT。所属资料已删除/已清除或他家庭 404。",
+        "tags": [
+          "SLC-002"
+        ],
+        "x-slice": "SLC-002",
+        "x-requirements": [
+          "RQ-006"
+        ],
+        "x-invariants": [
+          "INV-004",
+          "INV-005"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FamilyId"
+          },
+          {
+            "$ref": "#/components/parameters/ObservationId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "已驳回，返回更新后的观察值。",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "禁止缓存家庭、患者或病历数据。",
+                "required": true
+              },
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+                "required": true
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Observation"
+                },
+                "examples": {
+                  "dismissed": {
+                    "value": {
+                      "id": "8d2e3f4a-5b6c-4d7e-9f8a-9b0c1d2e3f4a",
+                      "documentId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                      "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                      "name": "血红蛋白",
+                      "value": "131",
+                      "unit": "g/L",
+                      "referenceRange": "130-175",
+                      "flag": "normal",
+                      "observedOn": {
+                        "precision": "day",
+                        "value": "2026-11-20"
+                      },
+                      "page": 1,
+                      "status": "dismissed",
+                      "confidence": 0.41,
+                      "confirmedBy": null,
+                      "confirmedAt": null,
+                      "version": 2
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "409": {
+            "$ref": "#/components/responses/WriteConflict"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ObservationDismissal"
+              },
+              "examples": {
+                "one": {
+                  "value": {
+                    "expectedVersion": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/families/{familyId}/documents/{documentId}/duplicate-suggestions": {
+      "get": {
+        "operationId": "listDuplicateSuggestions",
+        "summary": "列出重复候选",
+        "description": "列出可能是当前资料重复的候选：仅同家庭、active、未折叠、未参与关联的资料；reason 为 identical_sha256（原件摘要相同，score=1）或 similar_content（内容相似，首版由确定性替身给出）。只是建议：未确认前两份资料各自独立、不合并任何值、不改变计数。资料在回收站 404。",
+        "tags": [
+          "SLC-002"
+        ],
+        "x-slice": "SLC-002",
+        "x-requirements": [
+          "RQ-004",
+          "RQ-008"
+        ],
+        "x-invariants": [
+          "INV-009"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FamilyId"
+          },
+          {
+            "$ref": "#/components/parameters/DocumentId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "重复候选列表，可为空。",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "禁止缓存家庭、患者或病历数据。",
+                "required": true
+              },
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+                "required": true
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DuplicateSuggestionList"
+                },
+                "examples": {
+                  "one": {
+                    "value": {
+                      "items": [
+                        {
+                          "documentId": "a1b2c3d4-5e6f-4a7b-8c9d-0e1f2a3b4c5e",
+                          "title": "2026-11-20 血常规（副本）",
+                          "patientId": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+                          "date": {
+                            "precision": "day",
+                            "value": "2026-11-20"
+                          },
+                          "reason": "identical_sha256",
+                          "score": 1.0
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/families/{familyId}/documents/{documentId}/duplicates": {
+      "post": {
+        "operationId": "confirmDuplicate",
+        "summary": "确认重复关联",
+        "description": "把 duplicateDocumentId 确认为当前资料（主资料）的重复；任意有效成员均可。两份资料都必须属于本家庭、active、未参与任何有效关联（一条资料同一时刻最多参与一条关联，否则 409 STATE_CONFLICT）；不能是同一份（422）。expectedVersion/expectedDuplicateVersion 不符 409 VERSION_CONFLICT。确认后：重复资料在列表、计数、核对队列中折叠到主资料名下；观察值只按主资料计一次；重复资料的字段与状态原样保留，读取原件仍可用；两份 version 均 +1。",
+        "tags": [
+          "SLC-002"
+        ],
+        "x-slice": "SLC-002",
+        "x-requirements": [
+          "RQ-004",
+          "RQ-008"
+        ],
+        "x-invariants": [
+          "INV-009",
+          "INV-005"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FamilyId"
+          },
+          {
+            "$ref": "#/components/parameters/DocumentId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "关联已建立。",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "禁止缓存家庭、患者或病历数据。",
+                "required": true
+              },
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+                "required": true
+              },
+              "Idempotency-Replayed": {
+                "schema": {
+                  "type": "boolean"
+                },
+                "description": "首个成功响应为 false，同键同请求重放为 true；重放保持原 HTTP 状态码与同一对象 ID。",
+                "required": true
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DuplicateLink"
+                },
+                "examples": {
+                  "linked": {
+                    "value": {
+                      "primaryDocumentId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                      "duplicateDocumentId": "a1b2c3d4-5e6f-4a7b-8c9d-0e1f2a3b4c5e",
+                      "confirmedBy": "78c4b180-3d77-4287-b2c8-18c065736149",
+                      "confirmedAt": "2026-12-03T03:12:00Z",
+                      "primaryVersion": 3,
+                      "duplicateVersion": 2
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "409": {
+            "$ref": "#/components/responses/WriteConflict"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DuplicateLinkCreate"
+              },
+              "examples": {
+                "one": {
+                  "value": {
+                    "duplicateDocumentId": "a1b2c3d4-5e6f-4a7b-8c9d-0e1f2a3b4c5e",
+                    "expectedVersion": 2,
+                    "expectedDuplicateVersion": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/families/{familyId}/documents/{documentId}/duplicates/{duplicateDocumentId}": {
+      "delete": {
+        "operationId": "removeDuplicate",
+        "summary": "撤销重复关联",
+        "description": "撤销重复关联；任意有效成员均可。expectedVersion 为主资料当前版本（不符 409 VERSION_CONFLICT）。撤销后重复资料原样恢复为独立资料：字段与观察值状态不变、重新出现在列表与计数中；两份 version 均 +1。关联不存在或已撤销 404。",
+        "tags": [
+          "SLC-002"
+        ],
+        "x-slice": "SLC-002",
+        "x-requirements": [
+          "RQ-004",
+          "RQ-008"
+        ],
+        "x-invariants": [
+          "INV-009",
+          "INV-005"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FamilyId"
+          },
+          {
+            "$ref": "#/components/parameters/DocumentId"
+          },
+          {
+            "$ref": "#/components/parameters/DuplicateDocumentId"
+          },
+          {
+            "$ref": "#/components/parameters/ExpectedVersion"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "已撤销，返回恢复独立的重复资料摘要。",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "禁止缓存家庭、患者或病历数据。",
+                "required": true
+              },
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+                "required": true
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentSummary"
+                },
+                "examples": {
+                  "restored": {
+                    "value": {
+                      "id": "a1b2c3d4-5e6f-4a7b-8c9d-0e1f2a3b4c5e",
+                      "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                      "patientId": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+                      "date": {
+                        "precision": "day",
+                        "value": "2026-11-20"
+                      },
+                      "documentType": "lab_report",
+                      "title": "2026-11-20 血常规（副本）",
+                      "status": "active",
+                      "needsReview": true,
+                      "recognitionStatus": "complete",
+                      "duplicateOf": null,
+                      "duplicates": [],
+                      "version": 2,
+                      "createdAt": "2026-12-03T03:10:00Z",
+                      "deletedAt": null,
+                      "purgeAt": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          },
+          "409": {
+            "$ref": "#/components/responses/VersionConflict"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -527,6 +2808,135 @@
           "default": 20
         },
         "example": 20
+      },
+      "UploadSessionId": {
+        "name": "uploadSessionId",
+        "in": "path",
+        "required": true,
+        "description": "必须属于路径家庭；不存在、他家庭或已清除统一 404。",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "example": "6f0c2a1e-3b7d-4c9e-9a51-2d4f6b8e1c03"
+      },
+      "DocumentId": {
+        "name": "documentId",
+        "in": "path",
+        "required": true,
+        "description": "必须属于路径家庭；不存在、他家庭、已清除统一 404。回收站中的资料对除恢复以外的所有操作按 404 处理。",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "example": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d"
+      },
+      "SourceFileId": {
+        "name": "sourceFileId",
+        "in": "path",
+        "required": true,
+        "description": "必须属于路径资料；否则 404。",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "example": "2b7c8d9e-0f1a-4b2c-8d3e-4f5a6b7c8d9e"
+      },
+      "ObservationId": {
+        "name": "observationId",
+        "in": "path",
+        "required": true,
+        "description": "必须属于路径家庭且其资料仍为 active；否则 404。",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "example": "7c1d2e3f-4a5b-4c6d-8e7f-8a9b0c1d2e3f"
+      },
+      "DuplicateDocumentId": {
+        "name": "duplicateDocumentId",
+        "in": "path",
+        "required": true,
+        "description": "被折叠为当前资料重复的那份资料；关联不存在 404。",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "example": "a1b2c3d4-5e6f-4a7b-8c9d-0e1f2a3b4c5e"
+      },
+      "ExpectedVersion": {
+        "name": "expectedVersion",
+        "in": "query",
+        "required": true,
+        "description": "用于 DELETE 的乐观并发：必须等于目标当前版本，否则 409 VERSION_CONFLICT 且不写入。",
+        "schema": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "example": 3
+      },
+      "PatientFilter": {
+        "name": "patientId",
+        "in": "query",
+        "required": false,
+        "description": "只列该成员的资料；患者必须属于本家庭，否则 404。与 unassigned 互斥，同给 422。",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "example": "cd54dc93-1e84-4c72-8b31-88e7c411a020"
+      },
+      "UnassignedFilter": {
+        "name": "unassigned",
+        "in": "query",
+        "required": false,
+        "description": "true=只列待归档资料。与 patientId 同给 422。",
+        "schema": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "DocumentTypeFilter": {
+        "name": "documentType",
+        "in": "query",
+        "required": false,
+        "description": "只列该类型。",
+        "schema": {
+          "$ref": "#/components/schemas/DocumentType"
+        }
+      },
+      "DocumentStatusFilter": {
+        "name": "status",
+        "in": "query",
+        "required": false,
+        "description": "active=在档（默认）；deleted=回收站摘要（含 deletedAt/purgeAt）。",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "active",
+            "deleted"
+          ],
+          "default": "active"
+        }
+      },
+      "NeedsReviewFilter": {
+        "name": "needsReview",
+        "in": "query",
+        "required": false,
+        "description": "true=只列待核对资料。",
+        "schema": {
+          "type": "boolean"
+        }
+      },
+      "IncludeDuplicatesFilter": {
+        "name": "includeDuplicates",
+        "in": "query",
+        "required": false,
+        "description": "true=同时列出已被折叠为重复的资料；默认折叠。",
+        "schema": {
+          "type": "boolean",
+          "default": false
+        }
       }
     },
     "schemas": {
@@ -819,7 +3229,10 @@
               "VALIDATION_FAILED",
               "IDEMPOTENCY_CONFLICT",
               "IDEMPOTENCY_IN_PROGRESS",
-              "SERVICE_UNAVAILABLE"
+              "SERVICE_UNAVAILABLE",
+              "PAYLOAD_TOO_LARGE",
+              "VERSION_CONFLICT",
+              "STATE_CONFLICT"
             ]
           },
           "message": {
@@ -838,12 +3251,2671 @@
               "$ref": "#/components/schemas/Violation"
             },
             "maxItems": 20
+          },
+          "conflict": {
+            "$ref": "#/components/schemas/VersionConflictDetail",
+            "description": "仅 VERSION_CONFLICT 时返回；给出冲突资源与版本，不含其他数据。"
           }
         },
         "required": [
           "code",
           "message",
           "requestId"
+        ]
+      },
+      "PartialDate": {
+        "description": "只带日/月/年精度的日期；未知日期用 null，不伪造时间点（DEC-014：只有日精度进入趋势图，月/年精度另行分组）。",
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "precision": {
+                "const": "day"
+              },
+              "value": {
+                "type": "string",
+                "format": "date"
+              }
+            },
+            "required": [
+              "precision",
+              "value"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "precision": {
+                "const": "month"
+              },
+              "value": {
+                "type": "string",
+                "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+              }
+            },
+            "required": [
+              "precision",
+              "value"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "precision": {
+                "const": "year"
+              },
+              "value": {
+                "type": "string",
+                "pattern": "^\\d{4}$"
+              }
+            },
+            "required": [
+              "precision",
+              "value"
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "precision": "day",
+            "value": "2026-11-20"
+          },
+          {
+            "precision": "month",
+            "value": "2026-11"
+          },
+          {
+            "precision": "year",
+            "value": "2026"
+          }
+        ]
+      },
+      "DocumentType": {
+        "type": "string",
+        "enum": [
+          "lab_report",
+          "imaging_report",
+          "health_check_report",
+          "outpatient_record",
+          "discharge_summary",
+          "prescription",
+          "other"
+        ],
+        "description": "七类固定枚举（DEC-016）：lab_report 化验检验单、imaging_report 影像检查报告、health_check_report 体检报告、outpatient_record 门诊病历、discharge_summary 出院小结、prescription 处方、other 其他。"
+      },
+      "MediaType": {
+        "type": "string",
+        "enum": [
+          "image/jpeg",
+          "image/png",
+          "image/webp",
+          "application/pdf"
+        ],
+        "description": "原件媒体类型（DEC-015）。HEIC 由客户端转成 JPEG 后上传，服务端不接收。"
+      },
+      "DocumentLink": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "documentId",
+          "title"
+        ],
+        "description": "关联资料的 id 与标题；不含其他字段。"
+      },
+      "UploadSessionCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "fileName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "\\S",
+            "description": "客户端原始文件名，仅用于展示与默认标题；不含路径。"
+          },
+          "mediaType": {
+            "$ref": "#/components/schemas/MediaType"
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 52428800,
+            "description": "声明字节数；图片 ≤ 20971520，PDF ≤ 52428800（DEC-015）。"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "原件字节流的 SHA-256，小写十六进制，64 位。"
+          },
+          "patientId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "可选归属预设：必须是本家庭患者，否则 404（与他家庭患者不可区分）。"
+          },
+          "documentDate": {
+            "$ref": "#/components/schemas/PartialDate"
+          },
+          "documentType": {
+            "$ref": "#/components/schemas/DocumentType"
+          }
+        },
+        "required": [
+          "fileName",
+          "mediaType",
+          "size",
+          "sha256"
+        ],
+        "description": "创建一次逻辑上传的声明。预设归属在资料创建时作为人工确认值写入（确认人为上传者）。",
+        "examples": [
+          {
+            "fileName": "2026-11-20-血常规.jpg",
+            "mediaType": "image/jpeg",
+            "size": 1834213,
+            "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+            "patientId": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+            "documentDate": {
+              "precision": "day",
+              "value": "2026-11-20"
+            },
+            "documentType": "lab_report"
+          },
+          {
+            "fileName": "体检报告.pdf",
+            "mediaType": "application/pdf",
+            "size": 5242880,
+            "sha256": "60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752"
+          }
+        ]
+      },
+      "UploadSession": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "familyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "uploading",
+              "verifying",
+              "saved",
+              "failed",
+              "cancelled",
+              "expired"
+            ],
+            "description": "pending→uploading→verifying→saved；failed 可重试；cancelled 终止；24 小时未完成为 expired。"
+          },
+          "declared": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "fileName": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 255
+              },
+              "mediaType": {
+                "$ref": "#/components/schemas/MediaType"
+              },
+              "size": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$",
+                "description": "原件字节流的 SHA-256，小写十六进制，64 位。"
+              }
+            },
+            "required": [
+              "fileName",
+              "mediaType",
+              "size",
+              "sha256"
+            ]
+          },
+          "preset": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "patientId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "documentDate": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/PartialDate"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "documentType": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "lab_report",
+                  "imaging_report",
+                  "health_check_report",
+                  "outpatient_record",
+                  "discharge_summary",
+                  "prescription",
+                  "other",
+                  null
+                ],
+                "description": "七类固定枚举（DEC-016）；标题另为自由文本。"
+              }
+            },
+            "required": [
+              "patientId",
+              "documentDate",
+              "documentType"
+            ],
+            "description": "创建时的归属预设；未给的字段为 null。"
+          },
+          "failureReason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "size_mismatch",
+              "sha256_mismatch",
+              "undecodable",
+              "too_many_pages",
+              "media_type_mismatch",
+              "storage_unavailable",
+              null
+            ],
+            "description": "最近一次提交失败的原因；非 failed 为 null。"
+          },
+          "documentId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "saved 后指向创建的资料。"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "服务端 UTC 时间，RFC 3339，以 Z 结尾。"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "服务端 UTC 时间，RFC 3339，以 Z 结尾。"
+          }
+        },
+        "required": [
+          "id",
+          "familyId",
+          "status",
+          "declared",
+          "preset",
+          "failureReason",
+          "documentId",
+          "expiresAt",
+          "version",
+          "createdAt"
+        ],
+        "description": "一次逻辑上传的会话；只对创建它的家庭可见。",
+        "examples": [
+          {
+            "id": "6f0c2a1e-3b7d-4c9e-9a51-2d4f6b8e1c03",
+            "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+            "status": "pending",
+            "declared": {
+              "fileName": "2026-11-20-血常规.jpg",
+              "mediaType": "image/jpeg",
+              "size": 1834213,
+              "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+            },
+            "preset": {
+              "patientId": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+              "documentDate": {
+                "precision": "day",
+                "value": "2026-11-20"
+              },
+              "documentType": "lab_report"
+            },
+            "failureReason": null,
+            "documentId": null,
+            "expiresAt": "2026-12-04T03:10:00Z",
+            "version": 1,
+            "createdAt": "2026-12-03T03:10:00Z"
+          },
+          {
+            "id": "6f0c2a1e-3b7d-4c9e-9a51-2d4f6b8e1c03",
+            "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+            "status": "saved",
+            "declared": {
+              "fileName": "2026-11-20-血常规.jpg",
+              "mediaType": "image/jpeg",
+              "size": 1834213,
+              "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+            },
+            "preset": {
+              "patientId": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+              "documentDate": {
+                "precision": "day",
+                "value": "2026-11-20"
+              },
+              "documentType": "lab_report"
+            },
+            "failureReason": null,
+            "documentId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+            "expiresAt": "2026-12-04T03:10:00Z",
+            "version": 4,
+            "createdAt": "2026-12-03T03:10:00Z"
+          }
+        ]
+      },
+      "UploadCompleted": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "session": {
+            "$ref": "#/components/schemas/UploadSession"
+          },
+          "document": {
+            "$ref": "#/components/schemas/DocumentSummary"
+          },
+          "replayed": {
+            "type": "boolean",
+            "description": "同一字节流再次提交为 true；两者均返回同一资料。"
+          }
+        },
+        "required": [
+          "session",
+          "document",
+          "replayed"
+        ],
+        "examples": [
+          {
+            "session": {
+              "id": "6f0c2a1e-3b7d-4c9e-9a51-2d4f6b8e1c03",
+              "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+              "status": "saved",
+              "declared": {
+                "fileName": "2026-11-20-血常规.jpg",
+                "mediaType": "image/jpeg",
+                "size": 1834213,
+                "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+              },
+              "preset": {
+                "patientId": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+                "documentDate": {
+                  "precision": "day",
+                  "value": "2026-11-20"
+                },
+                "documentType": "lab_report"
+              },
+              "failureReason": null,
+              "documentId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+              "expiresAt": "2026-12-04T03:10:00Z",
+              "version": 4,
+              "createdAt": "2026-12-03T03:10:00Z"
+            },
+            "document": {
+              "id": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+              "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+              "patientId": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+              "date": {
+                "precision": "day",
+                "value": "2026-11-20"
+              },
+              "documentType": "lab_report",
+              "title": "2026-11-20 血常规",
+              "status": "active",
+              "needsReview": true,
+              "recognitionStatus": "complete",
+              "duplicateOf": null,
+              "duplicates": [],
+              "version": 2,
+              "createdAt": "2026-12-03T03:10:00Z",
+              "deletedAt": null,
+              "purgeAt": null
+            },
+            "replayed": false
+          },
+          {
+            "session": {
+              "id": "6f0c2a1e-3b7d-4c9e-9a51-2d4f6b8e1c03",
+              "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+              "status": "saved",
+              "declared": {
+                "fileName": "2026-11-20-血常规.jpg",
+                "mediaType": "image/jpeg",
+                "size": 1834213,
+                "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+              },
+              "preset": {
+                "patientId": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+                "documentDate": {
+                  "precision": "day",
+                  "value": "2026-11-20"
+                },
+                "documentType": "lab_report"
+              },
+              "failureReason": null,
+              "documentId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+              "expiresAt": "2026-12-04T03:10:00Z",
+              "version": 4,
+              "createdAt": "2026-12-03T03:10:00Z"
+            },
+            "document": {
+              "id": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+              "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+              "patientId": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+              "date": {
+                "precision": "day",
+                "value": "2026-11-20"
+              },
+              "documentType": "lab_report",
+              "title": "2026-11-20 血常规",
+              "status": "active",
+              "needsReview": true,
+              "recognitionStatus": "complete",
+              "duplicateOf": null,
+              "duplicates": [],
+              "version": 2,
+              "createdAt": "2026-12-03T03:10:00Z",
+              "deletedAt": null,
+              "purgeAt": null
+            },
+            "replayed": true
+          }
+        ]
+      },
+      "DocumentSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "familyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "patientId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "有效归属（= fields.patient.value）；null 为待归档。"
+          },
+          "date": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PartialDate"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "有效日期（= fields.date.value）。"
+          },
+          "documentType": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "lab_report",
+              "imaging_report",
+              "health_check_report",
+              "outpatient_record",
+              "discharge_summary",
+              "prescription",
+              "other",
+              null
+            ],
+            "description": "七类固定枚举（DEC-016）；标题另为自由文本。"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "默认取文件名去扩展名；可人工修改。"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "deleted"
+            ],
+            "description": "deleted=在回收站（30 天内可恢复），清除后不再可见。"
+          },
+          "needsReview": {
+            "type": "boolean",
+            "description": "待核对：归属未确认，或存在带候选的 pending 字段，或存在 pending 观察值。"
+          },
+          "recognitionStatus": {
+            "type": "string",
+            "enum": [
+              "never",
+              "queued",
+              "processing",
+              "complete",
+              "partial",
+              "failed"
+            ]
+          },
+          "duplicateOf": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DocumentLink"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "本资料被确认为某主资料的重复时给出主资料；否则 null。"
+          },
+          "duplicates": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/DocumentLink"
+            },
+            "description": "折叠在本资料名下的重复资料（仅 active 列表可见）。"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "服务端 UTC 时间，RFC 3339，以 Z 结尾。"
+          },
+          "deletedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "purgeAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "回收站清除时间 = deletedAt + 30 天（DEC-017）；非回收站为 null。"
+          }
+        },
+        "required": [
+          "id",
+          "familyId",
+          "patientId",
+          "date",
+          "documentType",
+          "title",
+          "status",
+          "needsReview",
+          "recognitionStatus",
+          "duplicateOf",
+          "duplicates",
+          "version",
+          "createdAt",
+          "deletedAt",
+          "purgeAt"
+        ],
+        "description": "资料摘要（列表与回收站用），不含观察值。",
+        "examples": [
+          {
+            "id": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+            "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+            "patientId": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+            "date": {
+              "precision": "day",
+              "value": "2026-11-20"
+            },
+            "documentType": "lab_report",
+            "title": "2026-11-20 血常规",
+            "status": "active",
+            "needsReview": true,
+            "recognitionStatus": "complete",
+            "duplicateOf": null,
+            "duplicates": [],
+            "version": 2,
+            "createdAt": "2026-12-03T03:10:00Z",
+            "deletedAt": null,
+            "purgeAt": null
+          },
+          {
+            "id": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+            "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+            "patientId": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+            "date": {
+              "precision": "day",
+              "value": "2026-11-20"
+            },
+            "documentType": "lab_report",
+            "title": "2026-11-20 血常规",
+            "status": "deleted",
+            "needsReview": true,
+            "recognitionStatus": "complete",
+            "duplicateOf": null,
+            "duplicates": [],
+            "version": 3,
+            "createdAt": "2026-12-03T03:10:00Z",
+            "deletedAt": "2026-12-03T03:20:00Z",
+            "purgeAt": "2027-01-02T03:20:00Z"
+          }
+        ]
+      },
+      "DocumentPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/DocumentSummary"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 2048,
+            "description": "不透明游标；null 表示没有下一页。"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "examples": [
+          {
+            "items": [
+              {
+                "id": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                "patientId": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+                "date": {
+                  "precision": "day",
+                  "value": "2026-11-20"
+                },
+                "documentType": "lab_report",
+                "title": "2026-11-20 血常规",
+                "status": "active",
+                "needsReview": true,
+                "recognitionStatus": "complete",
+                "duplicateOf": null,
+                "duplicates": [],
+                "version": 2,
+                "createdAt": "2026-12-03T03:10:00Z",
+                "deletedAt": null,
+                "purgeAt": null
+              }
+            ],
+            "nextCursor": null
+          }
+        ]
+      },
+      "SourceFileRef": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sourceFileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fileName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "mediaType": {
+            "$ref": "#/components/schemas/MediaType"
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "原件字节流的 SHA-256，小写十六进制，64 位。"
+          },
+          "pageCount": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageFrom": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageTo": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "sourceFileId",
+          "fileName",
+          "mediaType",
+          "size",
+          "sha256",
+          "pageCount",
+          "pageFrom",
+          "pageTo"
+        ],
+        "description": "不可变原件的引用。pageFrom/pageTo 为本资料引用的页段（首版总是整份：1..pageCount；按页拆分预留给 SLC-004）。同 sha256 可对应多条资料。",
+        "examples": [
+          {
+            "sourceFileId": "2b7c8d9e-0f1a-4b2c-8d3e-4f5a6b7c8d9e",
+            "fileName": "2026-11-20-血常规.jpg",
+            "mediaType": "image/jpeg",
+            "size": 1834213,
+            "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+            "pageCount": 1,
+            "pageFrom": 1,
+            "pageTo": 1
+          }
+        ]
+      },
+      "Observation": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "documentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "familyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "报告上的原项目名，不自动标准化。"
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "原文数值，按字符串保留（如 \"5.6\"、\"阴性\"、\"<0.01\"）。"
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "referenceRange": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "flag": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "normal",
+              "low",
+              "high",
+              "abnormal",
+              null
+            ]
+          },
+          "observedOn": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PartialDate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "confirmed",
+              "dismissed"
+            ],
+            "description": "pending=识别候选待核对；confirmed=人工确认（进入趋势与摘要）；dismissed=已驳回（不再出现在任何结果集）。"
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1,
+            "description": "识别置信度；人工补录为 null。"
+          },
+          "confirmedBy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "confirmedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "id",
+          "documentId",
+          "familyId",
+          "name",
+          "value",
+          "unit",
+          "referenceRange",
+          "flag",
+          "observedOn",
+          "page",
+          "status",
+          "confidence",
+          "confirmedBy",
+          "confirmedAt",
+          "version"
+        ],
+        "description": "一条观察值（指标/项目）；版本独立于资料版本。",
+        "examples": [
+          {
+            "id": "7c1d2e3f-4a5b-4c6d-8e7f-8a9b0c1d2e3f",
+            "documentId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+            "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+            "name": "白细胞计数",
+            "value": "6.2",
+            "unit": "10^9/L",
+            "referenceRange": "3.5-9.5",
+            "flag": "normal",
+            "observedOn": {
+              "precision": "day",
+              "value": "2026-11-20"
+            },
+            "page": 1,
+            "status": "pending",
+            "confidence": 0.97,
+            "confirmedBy": null,
+            "confirmedAt": null,
+            "version": 1
+          },
+          {
+            "id": "7c1d2e3f-4a5b-4c6d-8e7f-8a9b0c1d2e3f",
+            "documentId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+            "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+            "name": "白细胞计数",
+            "value": "6.2",
+            "unit": "10^9/L",
+            "referenceRange": "3.5-9.5",
+            "flag": "normal",
+            "observedOn": {
+              "precision": "day",
+              "value": "2026-11-20"
+            },
+            "page": 1,
+            "status": "confirmed",
+            "confidence": 0.97,
+            "confirmedBy": "78c4b180-3d77-4287-b2c8-18c065736149",
+            "confirmedAt": "2026-12-03T03:12:00Z",
+            "version": 2
+          },
+          {
+            "id": "8d2e3f4a-5b6c-4d7e-9f8a-9b0c1d2e3f4a",
+            "documentId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+            "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+            "name": "血红蛋白",
+            "value": "131",
+            "unit": "g/L",
+            "referenceRange": "130-175",
+            "flag": "normal",
+            "observedOn": {
+              "precision": "day",
+              "value": "2026-11-20"
+            },
+            "page": 1,
+            "status": "dismissed",
+            "confidence": 0.41,
+            "confirmedBy": null,
+            "confirmedAt": null,
+            "version": 2
+          }
+        ]
+      },
+      "ObservationCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "referenceRange": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "flag": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "normal",
+              "low",
+              "high",
+              "abnormal",
+              null
+            ]
+          },
+          "observedOn": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PartialDate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 1
+          }
+        },
+        "required": [
+          "name",
+          "value"
+        ],
+        "description": "人工补录观察值：创建即 confirmed（确认人=当前账号，confidence=null）。",
+        "examples": [
+          {
+            "name": "体温",
+            "value": "36.8",
+            "unit": "℃",
+            "referenceRange": null,
+            "flag": "normal",
+            "observedOn": {
+              "precision": "day",
+              "value": "2026-11-20"
+            },
+            "page": 1
+          }
+        ]
+      },
+      "ObservationConfirmation": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "referenceRange": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "flag": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "normal",
+              "low",
+              "high",
+              "abnormal",
+              null
+            ]
+          },
+          "observedOn": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PartialDate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "observationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "observationId",
+          "expectedVersion"
+        ],
+        "description": "确认一条观察值，可同时人工更正字段（更正后以人工值为准，记录确认人与时间）。",
+        "examples": [
+          {
+            "observationId": "7c1d2e3f-4a5b-4c6d-8e7f-8a9b0c1d2e3f",
+            "expectedVersion": 1,
+            "value": "6.3"
+          }
+        ]
+      },
+      "ObservationConfirmations": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 200,
+            "items": {
+              "$ref": "#/components/schemas/ObservationConfirmation"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "description": "整批原子：任一项失败则整批不写。",
+        "examples": [
+          {
+            "items": [
+              {
+                "observationId": "7c1d2e3f-4a5b-4c6d-8e7f-8a9b0c1d2e3f",
+                "expectedVersion": 1
+              },
+              {
+                "observationId": "8d2e3f4a-5b6c-4d7e-9f8a-9b0c1d2e3f4a",
+                "expectedVersion": 1,
+                "flag": "normal"
+              }
+            ]
+          }
+        ]
+      },
+      "ObservationDismissal": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "expectedVersion"
+        ],
+        "examples": [
+          {
+            "expectedVersion": 1
+          }
+        ]
+      },
+      "ObservationList": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 200,
+            "items": {
+              "$ref": "#/components/schemas/Observation"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "examples": [
+          {
+            "items": [
+              {
+                "id": "7c1d2e3f-4a5b-4c6d-8e7f-8a9b0c1d2e3f",
+                "documentId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                "name": "白细胞计数",
+                "value": "6.2",
+                "unit": "10^9/L",
+                "referenceRange": "3.5-9.5",
+                "flag": "normal",
+                "observedOn": {
+                  "precision": "day",
+                  "value": "2026-11-20"
+                },
+                "page": 1,
+                "status": "confirmed",
+                "confidence": 0.97,
+                "confirmedBy": "78c4b180-3d77-4287-b2c8-18c065736149",
+                "confirmedAt": "2026-12-03T03:12:00Z",
+                "version": 2
+              }
+            ]
+          }
+        ]
+      },
+      "RecognitionTask": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "documentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "documentVersion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "processing",
+              "complete",
+              "partial",
+              "failed"
+            ]
+          },
+          "failureReason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "recognition_unavailable",
+              "source_unreadable",
+              "document_deleted",
+              null
+            ]
+          },
+          "requestedBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "服务端 UTC 时间，RFC 3339，以 Z 结尾。"
+          },
+          "startedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "documentId",
+          "documentVersion",
+          "status",
+          "failureReason",
+          "requestedBy",
+          "requestedAt",
+          "startedAt",
+          "completedAt"
+        ],
+        "examples": [
+          {
+            "id": "3e4f5a6b-7c8d-4e9f-8a0b-1c2d3e4f5a6b",
+            "documentId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+            "documentVersion": 1,
+            "status": "queued",
+            "failureReason": null,
+            "requestedBy": "78c4b180-3d77-4287-b2c8-18c065736149",
+            "requestedAt": "2026-12-03T03:10:00Z",
+            "startedAt": null,
+            "completedAt": null
+          },
+          {
+            "id": "3e4f5a6b-7c8d-4e9f-8a0b-1c2d3e4f5a6b",
+            "documentId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+            "documentVersion": 1,
+            "status": "complete",
+            "failureReason": null,
+            "requestedBy": "78c4b180-3d77-4287-b2c8-18c065736149",
+            "requestedAt": "2026-12-03T03:10:00Z",
+            "startedAt": "2026-12-03T03:10:00Z",
+            "completedAt": "2026-12-03T03:12:00Z"
+          }
+        ]
+      },
+      "DuplicateSuggestion": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "documentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "patientId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "date": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PartialDate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "identical_sha256",
+              "similar_content"
+            ],
+            "description": "identical_sha256=原件摘要相同；similar_content=内容相似（首版由确定性替身给出，算法后续切片）。"
+          },
+          "score": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "required": [
+          "documentId",
+          "title",
+          "patientId",
+          "date",
+          "reason",
+          "score"
+        ],
+        "examples": [
+          {
+            "documentId": "a1b2c3d4-5e6f-4a7b-8c9d-0e1f2a3b4c5e",
+            "title": "2026-11-20 血常规（副本）",
+            "patientId": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+            "date": {
+              "precision": "day",
+              "value": "2026-11-20"
+            },
+            "reason": "identical_sha256",
+            "score": 1.0
+          }
+        ]
+      },
+      "DuplicateSuggestionList": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/DuplicateSuggestion"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "examples": [
+          {
+            "items": [
+              {
+                "documentId": "a1b2c3d4-5e6f-4a7b-8c9d-0e1f2a3b4c5e",
+                "title": "2026-11-20 血常规（副本）",
+                "patientId": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+                "date": {
+                  "precision": "day",
+                  "value": "2026-11-20"
+                },
+                "reason": "identical_sha256",
+                "score": 1.0
+              }
+            ]
+          },
+          {
+            "items": []
+          }
+        ]
+      },
+      "DuplicateLinkCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "duplicateDocumentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "expectedDuplicateVersion": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "duplicateDocumentId",
+          "expectedVersion",
+          "expectedDuplicateVersion"
+        ],
+        "description": "把 duplicateDocumentId 确认为当前资料的重复；expectedVersion 为当前资料版本，expectedDuplicateVersion 为重复资料版本。",
+        "examples": [
+          {
+            "duplicateDocumentId": "a1b2c3d4-5e6f-4a7b-8c9d-0e1f2a3b4c5e",
+            "expectedVersion": 2,
+            "expectedDuplicateVersion": 1
+          }
+        ]
+      },
+      "DuplicateLink": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "primaryDocumentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "duplicateDocumentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "confirmedBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "confirmedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "服务端 UTC 时间，RFC 3339，以 Z 结尾。"
+          },
+          "primaryVersion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "duplicateVersion": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "primaryDocumentId",
+          "duplicateDocumentId",
+          "confirmedBy",
+          "confirmedAt",
+          "primaryVersion",
+          "duplicateVersion"
+        ],
+        "examples": [
+          {
+            "primaryDocumentId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+            "duplicateDocumentId": "a1b2c3d4-5e6f-4a7b-8c9d-0e1f2a3b4c5e",
+            "confirmedBy": "78c4b180-3d77-4287-b2c8-18c065736149",
+            "confirmedAt": "2026-12-03T03:12:00Z",
+            "primaryVersion": 3,
+            "duplicateVersion": 2
+          }
+        ]
+      },
+      "DocumentRestore": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "expectedVersion"
+        ],
+        "examples": [
+          {
+            "expectedVersion": 3
+          }
+        ]
+      },
+      "VersionConflictDetail": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "resource": {
+            "type": "string",
+            "enum": [
+              "document",
+              "observation",
+              "upload_session",
+              "duplicate_link"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "currentVersion": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "resource",
+          "id",
+          "expectedVersion",
+          "currentVersion"
+        ],
+        "description": "版本冲突详情：资源、ID、请求携带的版本与当前版本；不包含其他数据。",
+        "examples": [
+          {
+            "resource": "document",
+            "id": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+            "expectedVersion": 2,
+            "currentVersion": 3
+          }
+        ]
+      },
+      "PatientField": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "confirmed",
+              "dismissed"
+            ],
+            "description": "pending=待核对（可有候选）；confirmed=人工确认（value 非空）；dismissed=候选已驳回且无人工值。"
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "candidate": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "value": {
+                    "type": [
+                      "string"
+                    ],
+                    "format": "uuid"
+                  },
+                  "confidence": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "value",
+                  "confidence",
+                  "page"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "confirmedBy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "确认人账号；未确认为 null。"
+          },
+          "confirmedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "status",
+          "value",
+          "candidate",
+          "confirmedBy",
+          "confirmedAt"
+        ],
+        "description": "归属成员字段。",
+        "examples": [
+          {
+            "status": "confirmed",
+            "value": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+            "candidate": null,
+            "confirmedBy": "78c4b180-3d77-4287-b2c8-18c065736149",
+            "confirmedAt": "2026-12-03T03:10:00Z"
+          },
+          {
+            "status": "pending",
+            "value": null,
+            "candidate": {
+              "value": "0d71bef4-28a8-4e26-959d-ef20b0c62192",
+              "confidence": 0.62,
+              "page": 1
+            },
+            "confirmedBy": null,
+            "confirmedAt": null
+          },
+          {
+            "status": "dismissed",
+            "value": null,
+            "candidate": null,
+            "confirmedBy": null,
+            "confirmedAt": null
+          }
+        ]
+      },
+      "DateField": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "confirmed",
+              "dismissed"
+            ],
+            "description": "pending=待核对（可有候选）；confirmed=人工确认（value 非空）；dismissed=候选已驳回且无人工值。"
+          },
+          "value": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PartialDate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "candidate": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "value": {
+                    "$ref": "#/components/schemas/PartialDate"
+                  },
+                  "confidence": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "value",
+                  "confidence",
+                  "page"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "confirmedBy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "确认人账号；未确认为 null。"
+          },
+          "confirmedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "status",
+          "value",
+          "candidate",
+          "confirmedBy",
+          "confirmedAt"
+        ],
+        "description": "日期字段（带精度）。",
+        "examples": [
+          {
+            "status": "pending",
+            "value": null,
+            "candidate": {
+              "value": {
+                "precision": "day",
+                "value": "2026-11-20"
+              },
+              "confidence": 0.93,
+              "page": 1
+            },
+            "confirmedBy": null,
+            "confirmedAt": null
+          },
+          {
+            "status": "confirmed",
+            "value": {
+              "precision": "day",
+              "value": "2026-11-20"
+            },
+            "candidate": null,
+            "confirmedBy": "78c4b180-3d77-4287-b2c8-18c065736149",
+            "confirmedAt": "2026-12-03T03:10:00Z"
+          }
+        ]
+      },
+      "TypeField": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "confirmed",
+              "dismissed"
+            ],
+            "description": "pending=待核对（可有候选）；confirmed=人工确认（value 非空）；dismissed=候选已驳回且无人工值。"
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "lab_report",
+              "imaging_report",
+              "health_check_report",
+              "outpatient_record",
+              "discharge_summary",
+              "prescription",
+              "other",
+              null
+            ],
+            "description": "七类固定枚举（DEC-016）；标题另为自由文本。"
+          },
+          "candidate": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "value": {
+                    "type": [
+                      "string"
+                    ],
+                    "enum": [
+                      "lab_report",
+                      "imaging_report",
+                      "health_check_report",
+                      "outpatient_record",
+                      "discharge_summary",
+                      "prescription",
+                      "other",
+                      null
+                    ],
+                    "description": "七类固定枚举（DEC-016）；标题另为自由文本。"
+                  },
+                  "confidence": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "value",
+                  "confidence",
+                  "page"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "confirmedBy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "确认人账号；未确认为 null。"
+          },
+          "confirmedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "status",
+          "value",
+          "candidate",
+          "confirmedBy",
+          "confirmedAt"
+        ],
+        "description": "资料类型字段。",
+        "examples": [
+          {
+            "status": "confirmed",
+            "value": "lab_report",
+            "candidate": null,
+            "confirmedBy": "78c4b180-3d77-4287-b2c8-18c065736149",
+            "confirmedAt": "2026-12-03T03:10:00Z"
+          },
+          {
+            "status": "dismissed",
+            "value": null,
+            "candidate": null,
+            "confirmedBy": null,
+            "confirmedAt": null
+          }
+        ]
+      },
+      "InstitutionField": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "confirmed",
+              "dismissed"
+            ],
+            "description": "pending=待核对（可有候选）；confirmed=人工确认（value 非空）；dismissed=候选已驳回且无人工值。"
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "candidate": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "value": {
+                    "type": [
+                      "string"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "confidence": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "value",
+                  "confidence",
+                  "page"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "confirmedBy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "确认人账号；未确认为 null。"
+          },
+          "confirmedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "status",
+          "value",
+          "candidate",
+          "confirmedBy",
+          "confirmedAt"
+        ],
+        "description": "医疗机构字段（自由文本）。",
+        "examples": [
+          {
+            "status": "pending",
+            "value": null,
+            "candidate": {
+              "value": "某某市第一医院检验科",
+              "confidence": 0.88,
+              "page": 1
+            },
+            "confirmedBy": null,
+            "confirmedAt": null
+          },
+          {
+            "status": "pending",
+            "value": null,
+            "candidate": null,
+            "confirmedBy": null,
+            "confirmedAt": null
+          }
+        ]
+      },
+      "PatientFieldInput": {
+        "description": "归属动作：set=改为本家庭某成员（他家庭患者 404）；accept=采纳候选；dismiss=驳回候选；clear=撤回到待归档。",
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "const": "set"
+              },
+              "value": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "required": [
+              "action",
+              "value"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "const": "accept"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "const": "dismiss"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "const": "clear"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          }
+        ]
+      },
+      "DateFieldInput": {
+        "description": "日期动作：set/accept/dismiss/clear。",
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "const": "set"
+              },
+              "value": {
+                "$ref": "#/components/schemas/PartialDate"
+              }
+            },
+            "required": [
+              "action",
+              "value"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "const": "accept"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "const": "dismiss"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "const": "clear"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          }
+        ]
+      },
+      "TypeFieldInput": {
+        "description": "类型动作：set/accept/dismiss/clear。",
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "const": "set"
+              },
+              "value": {
+                "$ref": "#/components/schemas/DocumentType"
+              }
+            },
+            "required": [
+              "action",
+              "value"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "const": "accept"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "const": "dismiss"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "const": "clear"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          }
+        ]
+      },
+      "InstitutionFieldInput": {
+        "description": "医疗机构动作：set/accept/dismiss/clear。",
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "const": "set"
+              },
+              "value": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              }
+            },
+            "required": [
+              "action",
+              "value"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "const": "accept"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "const": "dismiss"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "const": "clear"
+              }
+            },
+            "required": [
+              "action"
+            ]
+          }
+        ]
+      },
+      "DocumentPatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "patient": {
+            "$ref": "#/components/schemas/PatientFieldInput"
+          },
+          "date": {
+            "$ref": "#/components/schemas/DateFieldInput"
+          },
+          "documentType": {
+            "$ref": "#/components/schemas/TypeFieldInput"
+          },
+          "institution": {
+            "$ref": "#/components/schemas/InstitutionFieldInput"
+          }
+        },
+        "required": [
+          "expectedVersion"
+        ],
+        "anyOf": [
+          {
+            "required": [
+              "title"
+            ]
+          },
+          {
+            "required": [
+              "patient"
+            ]
+          },
+          {
+            "required": [
+              "date"
+            ]
+          },
+          {
+            "required": [
+              "documentType"
+            ]
+          },
+          {
+            "required": [
+              "institution"
+            ]
+          }
+        ],
+        "description": "至少携带一项修改；expectedVersion 必须等于资料当前版本。",
+        "examples": [
+          {
+            "expectedVersion": 1,
+            "patient": {
+              "action": "set",
+              "value": "cd54dc93-1e84-4c72-8b31-88e7c411a020"
+            },
+            "date": {
+              "action": "accept"
+            }
+          },
+          {
+            "expectedVersion": 2,
+            "title": "小禾 11 月血常规",
+            "institution": {
+              "action": "set",
+              "value": "市儿童医院"
+            }
+          }
+        ]
+      },
+      "Document": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "familyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "patientId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "有效归属（= fields.patient.value）；null 为待归档。"
+          },
+          "date": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PartialDate"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "有效日期（= fields.date.value）。"
+          },
+          "documentType": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "lab_report",
+              "imaging_report",
+              "health_check_report",
+              "outpatient_record",
+              "discharge_summary",
+              "prescription",
+              "other",
+              null
+            ],
+            "description": "七类固定枚举（DEC-016）；标题另为自由文本。"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "默认取文件名去扩展名；可人工修改。"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "deleted"
+            ],
+            "description": "deleted=在回收站（30 天内可恢复），清除后不再可见。"
+          },
+          "needsReview": {
+            "type": "boolean",
+            "description": "待核对：归属未确认，或存在带候选的 pending 字段，或存在 pending 观察值。"
+          },
+          "recognitionStatus": {
+            "type": "string",
+            "enum": [
+              "never",
+              "queued",
+              "processing",
+              "complete",
+              "partial",
+              "failed"
+            ]
+          },
+          "duplicateOf": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DocumentLink"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "本资料被确认为某主资料的重复时给出主资料；否则 null。"
+          },
+          "duplicates": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/DocumentLink"
+            },
+            "description": "折叠在本资料名下的重复资料（仅 active 列表可见）。"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "服务端 UTC 时间，RFC 3339，以 Z 结尾。"
+          },
+          "deletedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "purgeAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "回收站清除时间 = deletedAt + 30 天（DEC-017）；非回收站为 null。"
+          },
+          "fields": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "patient": {
+                "$ref": "#/components/schemas/PatientField"
+              },
+              "date": {
+                "$ref": "#/components/schemas/DateField"
+              },
+              "documentType": {
+                "$ref": "#/components/schemas/TypeField"
+              },
+              "institution": {
+                "$ref": "#/components/schemas/InstitutionField"
+              }
+            },
+            "required": [
+              "patient",
+              "date",
+              "documentType",
+              "institution"
+            ],
+            "description": "四个可人工字段的候选/人工值/状态。"
+          },
+          "originals": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/SourceFileRef"
+            }
+          },
+          "observations": {
+            "type": "array",
+            "maxItems": 2000,
+            "items": {
+              "$ref": "#/components/schemas/Observation"
+            },
+            "description": "未驳回的观察值（pending + confirmed）。"
+          },
+          "recognition": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "never",
+                  "queued",
+                  "processing",
+                  "complete",
+                  "partial",
+                  "failed"
+                ]
+              },
+              "task": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/RecognitionTask"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "status",
+              "task"
+            ]
+          },
+          "duplicateLink": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DuplicateLink"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "familyId",
+          "patientId",
+          "date",
+          "documentType",
+          "title",
+          "status",
+          "needsReview",
+          "recognitionStatus",
+          "duplicateOf",
+          "duplicates",
+          "version",
+          "createdAt",
+          "deletedAt",
+          "purgeAt",
+          "fields",
+          "originals",
+          "observations",
+          "recognition",
+          "duplicateLink"
+        ],
+        "description": "资料详情。patientId/date/documentType 与 fields.*.value 恒等。",
+        "examples": [
+          {
+            "id": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+            "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+            "patientId": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+            "date": {
+              "precision": "day",
+              "value": "2026-11-20"
+            },
+            "documentType": "lab_report",
+            "title": "2026-11-20 血常规",
+            "status": "active",
+            "needsReview": true,
+            "recognitionStatus": "complete",
+            "duplicateOf": null,
+            "duplicates": [],
+            "version": 2,
+            "createdAt": "2026-12-03T03:10:00Z",
+            "deletedAt": null,
+            "purgeAt": null,
+            "fields": {
+              "patient": {
+                "status": "confirmed",
+                "value": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+                "candidate": null,
+                "confirmedBy": "78c4b180-3d77-4287-b2c8-18c065736149",
+                "confirmedAt": "2026-12-03T03:10:00Z"
+              },
+              "date": {
+                "status": "confirmed",
+                "value": {
+                  "precision": "day",
+                  "value": "2026-11-20"
+                },
+                "candidate": null,
+                "confirmedBy": "78c4b180-3d77-4287-b2c8-18c065736149",
+                "confirmedAt": "2026-12-03T03:10:00Z"
+              },
+              "documentType": {
+                "status": "confirmed",
+                "value": "lab_report",
+                "candidate": null,
+                "confirmedBy": "78c4b180-3d77-4287-b2c8-18c065736149",
+                "confirmedAt": "2026-12-03T03:10:00Z"
+              },
+              "institution": {
+                "status": "pending",
+                "value": null,
+                "candidate": null,
+                "confirmedBy": null,
+                "confirmedAt": null
+              }
+            },
+            "originals": [
+              {
+                "sourceFileId": "2b7c8d9e-0f1a-4b2c-8d3e-4f5a6b7c8d9e",
+                "fileName": "2026-11-20-血常规.jpg",
+                "mediaType": "image/jpeg",
+                "size": 1834213,
+                "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+                "pageCount": 1,
+                "pageFrom": 1,
+                "pageTo": 1
+              }
+            ],
+            "observations": [
+              {
+                "id": "7c1d2e3f-4a5b-4c6d-8e7f-8a9b0c1d2e3f",
+                "documentId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                "name": "白细胞计数",
+                "value": "6.2",
+                "unit": "10^9/L",
+                "referenceRange": "3.5-9.5",
+                "flag": "normal",
+                "observedOn": {
+                  "precision": "day",
+                  "value": "2026-11-20"
+                },
+                "page": 1,
+                "status": "pending",
+                "confidence": 0.97,
+                "confirmedBy": null,
+                "confirmedAt": null,
+                "version": 1
+              },
+              {
+                "id": "7c1d2e3f-4a5b-4c6d-8e7f-8a9b0c1d2e3f",
+                "documentId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                "name": "白细胞计数",
+                "value": "6.2",
+                "unit": "10^9/L",
+                "referenceRange": "3.5-9.5",
+                "flag": "normal",
+                "observedOn": {
+                  "precision": "day",
+                  "value": "2026-11-20"
+                },
+                "page": 1,
+                "status": "confirmed",
+                "confidence": 0.97,
+                "confirmedBy": "78c4b180-3d77-4287-b2c8-18c065736149",
+                "confirmedAt": "2026-12-03T03:12:00Z",
+                "version": 2
+              }
+            ],
+            "recognition": {
+              "status": "complete",
+              "task": {
+                "id": "3e4f5a6b-7c8d-4e9f-8a0b-1c2d3e4f5a6b",
+                "documentId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                "documentVersion": 1,
+                "status": "complete",
+                "failureReason": null,
+                "requestedBy": "78c4b180-3d77-4287-b2c8-18c065736149",
+                "requestedAt": "2026-12-03T03:10:00Z",
+                "startedAt": "2026-12-03T03:10:00Z",
+                "completedAt": "2026-12-03T03:12:00Z"
+              }
+            },
+            "duplicateLink": null
+          }
         ]
       }
     },
@@ -1142,11 +6214,222 @@
             }
           }
         }
+      },
+      "PayloadTooLarge": {
+        "description": "413 请求体字节数超过会话声明的 size 或类型上限（图片 20 MiB、PDF 50 MiB，DEC-015）；会话置 failed(size_mismatch)，不保留字节。",
+        "headers": {
+          "Cache-Control": {
+            "schema": {
+              "type": "string",
+              "const": "no-store"
+            },
+            "description": "禁止缓存家庭、患者或病历数据。",
+            "required": true
+          },
+          "X-Request-Id": {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+            "required": true
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "examples": {
+              "default": {
+                "value": {
+                  "code": "PAYLOAD_TOO_LARGE",
+                  "message": "文件超过允许的大小。",
+                  "requestId": "req-example-001",
+                  "violations": [
+                    {
+                      "field": "content",
+                      "reason": "out_of_range"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "VersionConflict": {
+        "description": "409 携带的 expectedVersion 与当前版本不符：VERSION_CONFLICT，conflict 给出资源、ID、请求版本与当前版本；不写入。",
+        "headers": {
+          "Cache-Control": {
+            "schema": {
+              "type": "string",
+              "const": "no-store"
+            },
+            "description": "禁止缓存家庭、患者或病历数据。",
+            "required": true
+          },
+          "X-Request-Id": {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+            "required": true
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "examples": {
+              "document": {
+                "value": {
+                  "code": "VERSION_CONFLICT",
+                  "message": "资料已被他人修改，请刷新后重试。",
+                  "requestId": "req-example-001",
+                  "conflict": {
+                    "resource": "document",
+                    "id": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                    "expectedVersion": 2,
+                    "currentVersion": 3
+                  }
+                }
+              },
+              "observation": {
+                "value": {
+                  "code": "VERSION_CONFLICT",
+                  "message": "观察值已被他人修改，请刷新后重试。",
+                  "requestId": "req-example-001",
+                  "conflict": {
+                    "resource": "observation",
+                    "id": "7c1d2e3f-4a5b-4c6d-8e7f-8a9b0c1d2e3f",
+                    "expectedVersion": 1,
+                    "currentVersion": 2
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "StateConflict": {
+        "description": "409 目标当前状态不允许该操作：STATE_CONFLICT（会话已用不同字节完成/已取消/已过期；同版本识别任务进行中；观察值已驳回；资料已参与重复关联）。",
+        "headers": {
+          "Cache-Control": {
+            "schema": {
+              "type": "string",
+              "const": "no-store"
+            },
+            "description": "禁止缓存家庭、患者或病历数据。",
+            "required": true
+          },
+          "X-Request-Id": {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+            "required": true
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "examples": {
+              "default": {
+                "value": {
+                  "code": "STATE_CONFLICT",
+                  "message": "当前状态不允许该操作。",
+                  "requestId": "req-example-001"
+                }
+              }
+            }
+          }
+        }
+      },
+      "WriteConflict": {
+        "description": "409 之一：IDEMPOTENCY_CONFLICT（同键不同有效请求体）/ IDEMPOTENCY_IN_PROGRESS（同请求处理中，带 Retry-After）/ VERSION_CONFLICT（版本不符，带 conflict）/ STATE_CONFLICT（状态不允许）。均不写入。",
+        "headers": {
+          "Cache-Control": {
+            "schema": {
+              "type": "string",
+              "const": "no-store"
+            },
+            "description": "禁止缓存家庭、患者或病历数据。",
+            "required": true
+          },
+          "Retry-After": {
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "仅 IDEMPOTENCY_IN_PROGRESS 时必须返回；等待秒数。",
+            "required": false
+          },
+          "X-Request-Id": {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+            "required": true
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "examples": {
+              "idempotencyConflict": {
+                "value": {
+                  "code": "IDEMPOTENCY_CONFLICT",
+                  "message": "该请求标识已用于其他内容。",
+                  "requestId": "req-example-001"
+                }
+              },
+              "inProgress": {
+                "value": {
+                  "code": "IDEMPOTENCY_IN_PROGRESS",
+                  "message": "请求仍在处理中，请稍后重试。",
+                  "requestId": "req-example-001"
+                }
+              },
+              "versionConflict": {
+                "value": {
+                  "code": "VERSION_CONFLICT",
+                  "message": "观察值已被他人修改，请刷新后重试。",
+                  "requestId": "req-example-001",
+                  "conflict": {
+                    "resource": "observation",
+                    "id": "7c1d2e3f-4a5b-4c6d-8e7f-8a9b0c1d2e3f",
+                    "expectedVersion": 1,
+                    "currentVersion": 2
+                  }
+                }
+              },
+              "stateConflict": {
+                "value": {
+                  "code": "STATE_CONFLICT",
+                  "message": "当前状态不允许该操作。",
+                  "requestId": "req-example-001"
+                }
+              }
+            }
+          }
+        }
       }
     }
   },
-  "x-slice": "SLC-001",
-  "x-status": "reviewed_specification",
+  "x-status": "specified（SLC-001 已独立审查 ready 并由 TASK-001 实现、持有契约/集成证据；SLC-002 规约完成、待独立就绪审查后实现。实现与证据状态以 specs/slices.json、specs/tasks.json 与 evidence/ 为准）",
   "x-idempotency": {
     "scope": [
       "authenticatedAccountId",
@@ -1157,6 +6440,11 @@
     "samePayload": "replay committed response with original 201 and object ID",
     "differentPayload": "409 IDEMPOTENCY_CONFLICT",
     "concurrentSamePayload": "409 IDEMPOTENCY_IN_PROGRESS with Retry-After or replay committed response",
-    "retention": "不得在关联资源生命周期内复用已成功绑定的键；后续删除/账户关闭切片必须定义墓碑及清理规则，不能静默允许重复创建。"
-  }
+    "retention": "不得在关联资源生命周期内复用已成功绑定的键；后续删除/账户关闭切片必须定义墓碑及清理规则，不能静默允许重复创建。",
+    "deletion": "SLC-002 起资料软删除 30 天后清除（DEC-017）。资料级幂等键记录随资料清除一并清除，墓碑只留键与请求指纹、不保留响应载荷；清除后同键请求按资源不存在 404 处理，不得重新创建。上传会话级键记录随会话过期后 30 天清除。"
+  },
+  "x-slices": [
+    "SLC-001",
+    "SLC-002"
+  ]
 }

@@ -8,6 +8,8 @@
 
 ## 0. 先读：模拟器在规约里算什么
 
+> **2026-12-03 更新（CHG-006 已落规约）**：用户采纳提案 A——AC-401 原文一字不动留给 SLC-005 发布前真机验收；**新增 AC-403「Android 模拟器三模式」**（`specs/acceptance.json`）与 DEC-011，TASK-002 的 cases 以 AC-403 替换 AC-401。因此模拟器三模式**是** device 层证据，但只支撑 AC-403：写成 `evidence/task-002-device.json` 时 cases 必须是 `["AC-403"]`，并在 environment 里写明 AVD 配置、`ro.build.fingerprint`、有无 KVM、启动命令、TalkBack 来源与 sha256。下文「路线甲/乙」的讨论与「不作 device 证据」的措辞写于决策前，保留作背景，以本更新为准。
+
 **AC-401 原文**（`specs/acceptance.json`）【已核实】：
 
 - given：雾紫视觉、系统放大字体和 TalkBack
@@ -331,7 +333,7 @@ EXIT(normal)=0
 
 **在那边不要做**：不 commit / push、不改 `specs/`、`evidence/`、`reviews/`、`AGENTS.md`、`tools/`。任何代码修改都回到原环境走：改 → 构建机编译验证 → 新 CODE 摘要 → 重绑 integration 证据 → 增量独立审查。
 
-带回后的处理（路线甲）：结果写进 TASK-002 的 note 与 `evidence/README.md` 的说明段落，标明「模拟器预演，AC-401 仍待真机」；记录位置到时再定，原则同排练——**不冒充 device 证据**。
+带回后的处理（CHG-006 后）：三模式全过且退出码 0 → 原环境写 `evidence/task-002-device.json`（layer=device，cases=`["AC-403"]`，environment 标明模拟器来源）→ TASK-002 翻 done；AC-401 保持 specified 等真机。任何一模式失败/跳过 → 只记 note，不写 device 证据。
 
 ---
 
@@ -340,7 +342,7 @@ EXIT(normal)=0
 - 构建机 `1.15.62.20` 是用户在用的机器：不动既有内容，新装放 `/opt`，不在它上面装模拟器（无 KVM、磁盘只剩 5.5 GB）。
 - 一次只跑一个 Gradle；一个模拟器。
 - 服务器 JVM 文件名编码非 UTF-8：测试方法名、日志文件名保持 ASCII。
-- 模拟器 ≠ 真机，排练 ≠ 设备证据，HTML 模拟 ≠ 验收。
+- 模拟器 ≠ 真机（模拟器证据只支撑 AC-403，不冒充 AC-401），排练 ≠ 设备证据，HTML 模拟 ≠ 验收。
 - 改动后 `git diff` 核实再写记录；Kotlin 改动推送前后必须经服务器编译验证。
 - 用户级决策（路线甲/乙、TalkBack 来源）AI 不能替你采纳。
 
@@ -349,8 +351,8 @@ EXIT(normal)=0
 ## 8. 其余待办（新环境里也能推进，或等设备层结论后做）
 
 1. **规约侧攒一次变更（CHG-006）**：IR2-06 切片边界备注写进 `specs/slices/001-family-access.md`；检查器自测 3 项失败（夹具过期）修复；`in_progress` 任务也校验证据新鲜度；IR5-01/02/03；AC-001~014 翻 verified；工具链版本记入 `decisions.json`。若选路线乙，把 AC-401 文案与 DEC-011 并入这一次。任何规约变更 → SPEC 摘要变 → 全部证据重绑 + 复核审查。
-2. **TASK-002 收口**：拿到（真机或被采纳的）device 证据 → `evidence/task-002-device.json`（cases 含 AC-401）→ IR2-18 确认 → 翻 `done` → 此时 `check_specs` 才会校验 evidence 列表。
+2. **TASK-002 收口**（CHG-006 后口径）：模拟器三模式 device 证据 → `evidence/task-002-device.json`（cases 含 AC-403）→ IR2-18 确认 → 翻 `done`；AC-401 真机留给 SLC-005。
 3. **IR2-19/20**（info 级，无需改动）：下次触碰 `run-device.mjs` 时顺手——`pm path` 失败把 stderr 写进日志；退出码 6/1 路径补 `RESULT FAIL (n)` 行。
-4. **仍 open 的用户级决策**：DEC-003（国内云供应商）、DEC-005（登录方式）、DEC-007（邀请/回收站/导出有效期）——阻断真实部署与真实登录验收。
+4. **仍 open 的用户级决策**：DEC-005（登录方式）、DEC-007（邀请/导出有效期）——阻断真实部署与真实登录验收；DEC-003 已定为腾讯云（2026-12-03），回收站 30 天已采纳（DEC-017）。
 5. **TASK-002 之后**：SLC-001 只定义了两个任务，后续切片（RQ-004~014：就诊调档、指标趋势、保险报销导出、AI 分析）尚未细化，走 `templates/change.md` 新增切片与任务。
 6. **最大未验证假设**：真实病历照片的 OCR 识别质量（需用户云账号，15–20 张真实报告打码测试）。

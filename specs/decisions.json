@@ -16,10 +16,10 @@
     },
     {
       "id": "DEC-003",
-      "status": "open",
-      "authority": "unresolved",
+      "status": "adopted",
+      "authority": "user",
       "title": "国内云供应商",
-      "decision": "此前阿里/腾讯仅为建议；取决于用户已有云账号，阻断真实部署，不阻断领域契约与本地集成测试。"
+      "decision": "腾讯云：用户已有云账号，腾讯云 OCR 已开通且有免费额度（2026-12-03 用户告知）。阻断真实部署，不阻断领域契约与本地集成测试。密钥经安全输入提供，不进聊天、仓库与规约（AGENTS.md 规则 8）。"
     },
     {
       "id": "DEC-004",
@@ -69,6 +69,83 @@
       "authority": "engineering",
       "title": "服务端工具链（TASK-001）",
       "decision": "TypeScript 严格模式；Fastify 5（HTTP 与基于 JSON Schema 的请求校验）；pg 8（PostgreSQL 驱动，SQL 迁移手写，不用 ORM）；node:test + node:assert（测试）；ajv（契约响应校验）；npm 为包管理器，依赖版本由 services/api/package-lock.json 锁定。集成测试使用 embedded-postgres（npm 分发的真实 PostgreSQL 二进制，经 TCP 连接，仅测试依赖），启动与连接验证记录见 evidence/toolchain-001.json（真实运行输出）。可逆工程选择，由 AI 依据 AGENTS.md 规则 2 记录。"
+    },
+    {
+      "id": "DEC-011",
+      "status": "adopted",
+      "authority": "engineering",
+      "title": "设备层证据口径",
+      "decision": "AC-401 原文（真机）一字不动，留给 SLC-005 发布前验收；新增 AC-403「Android 模拟器三模式」作为 TASK-002 的 device 层证据口径。模拟器证据必须标明来源（AVD 配置、系统指纹、有无 KVM、启动命令），不冒充真机；模拟器 ≠ 真机，HTML 模拟 ≠ 验收。可逆工程选择。"
+    },
+    {
+      "id": "DEC-012",
+      "status": "adopted",
+      "authority": "engineering",
+      "title": "识别端口与确定性替身先行",
+      "decision": "服务端定义识别端口（输入原件引用，输出字段候选与观察值候选），首版实现为按 sha256 固定输出的确定性替身，不接真实 OCR。识别质量试验（腾讯云 OCR，需密钥与 15–20 张打码真实报告）在 TASK-004 之外并行，结果决定是否替换适配器；契约与响应结构不随供应商变化；与医生冲突时以医生为准。"
+    },
+    {
+      "id": "DEC-013",
+      "status": "adopted",
+      "authority": "engineering",
+      "title": "存储端口与本地文件系统适配器先行",
+      "decision": "服务端定义存储端口（put/get，按 sha256 寻址、不可变），首版落到服务器本地目录；对象存储适配器留待 DEC-003 部署阶段。原件不进数据库、不进大模型。"
+    },
+    {
+      "id": "DEC-014",
+      "status": "adopted",
+      "authority": "engineering",
+      "title": "日期精度",
+      "decision": "资料与观察值日期只带日/月/年精度或未知（null）；只有日精度进入趋势图；月/年精度与未知日期另行分组列出，不造时间点。"
+    },
+    {
+      "id": "DEC-015",
+      "status": "adopted",
+      "authority": "engineering",
+      "title": "文件上限与会话过期",
+      "decision": "JPEG/PNG/WebP ≤ 20 MiB，PDF ≤ 50 MiB 且 ≤ 200 页；HEIC 由客户端转 JPEG 后上传；上传会话创建后 24 小时未完成即过期。"
+    },
+    {
+      "id": "DEC-016",
+      "status": "adopted",
+      "authority": "engineering",
+      "title": "资料类型枚举",
+      "decision": "七类固定枚举：化验检验单、影像检查报告、体检报告、门诊病历、出院小结、处方、其他；另有自由标题。类型可由识别候选填充，人工可改。"
+    },
+    {
+      "id": "DEC-017",
+      "status": "adopted",
+      "authority": "user",
+      "title": "回收站保留 30 天",
+      "decision": "删除为软删除，回收站保留 30 天，任何有效成员可恢复；到期由清除任务物理删除原件、观察值与其幂等键墓碑。用户 2026-12-03 按建议采纳。"
+    },
+    {
+      "id": "DEC-018",
+      "status": "adopted",
+      "authority": "user",
+      "title": "删除与改归属权限",
+      "decision": "删除资料与改归属不限于上传者或管理员：任何有效成员皆可，记录操作人；撤销资格后不能操作。用户 2026-12-03 按建议采纳。"
+    },
+    {
+      "id": "DEC-019",
+      "status": "adopted",
+      "authority": "user",
+      "title": "切片拆分",
+      "decision": "SLC-002「收纳、识别与核对」先行；新立 SLC-006「查档搜索与指标趋势」（outline）承接 AC-104/AC-106。用户 2026-12-03 按建议采纳。"
+    },
+    {
+      "id": "DEC-020",
+      "status": "adopted",
+      "authority": "engineering",
+      "title": "Android 工具链与模拟器（TASK-002）",
+      "decision": "Gradle 8.14.3 / AGP 8.13.2 / Kotlin 2.2.21 / Compose BOM 2025.12.01 / JDK 17 / compileSdk 36 / minSdk 29 / OkHttp 5.4.0 / Robolectric 4.18.1；模拟器 emulator 37.3.10 + system-images;android-35;google_apis;x86_64（r9），AVD fh-api35；构建机只读，不在其上装模拟器。版本经服务器冒烟锁定（TASK-002 note）。"
+    },
+    {
+      "id": "DEC-021",
+      "status": "adopted",
+      "authority": "engineering",
+      "title": "客户端幂等键只在进程内存活",
+      "decision": "Android 客户端为一次逻辑创建生成的幂等键只在应用进程内保持；进程被回收后重试视为新的逻辑创建，可能产生重复档案，需人工处理。首版不做跨进程持久化（IR2-06 记录的边界）。"
     }
   ]
 }

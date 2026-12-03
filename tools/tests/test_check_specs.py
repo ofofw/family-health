@@ -1,4 +1,5 @@
 import importlib.util
+import re
 import json
 import os
 from pathlib import Path
@@ -46,7 +47,9 @@ class SpecificationChecks(unittest.TestCase):
 
     def test_task_status_evidence_note_change_keeps_digest_and_review(self):
         before, before_defs = checker.spec_digest(self.root), checker.task_definitions_digest(self.root)
-        self.change('specs/tasks.json', lambda d: d['tasks'][0].update(status='planned', note='changed', evidence=[{'id':'EV-X','layer':'contract','cases':[]}] ))
+        # 夹具自带真实运行态：把依赖它的后续任务一并退回 planned，使断言只取决于本测试的改动
+        self.change('specs/tasks.json', lambda d: (d['tasks'][0].update(status='planned', note='changed', evidence=[{'id':'EV-X','layer':'contract','cases':[]}] ),
+                                                   [t.update(status='planned') for t in d['tasks'][1:] if t['status'] == 'in_progress']))
         self.assertEqual(checker.spec_digest(self.root), before)
         self.assertEqual(checker.task_definitions_digest(self.root), before_defs)
         self.assertEqual(checker.validate(self.root), [])
@@ -181,7 +184,7 @@ class SpecificationChecks(unittest.TestCase):
     def test_scoped_code_digest_ignores_other_paths(self):
         (self.root / 'services/api').mkdir(parents=True, exist_ok=True); (self.root / 'services/api/a.ts').write_text('a')
         (self.root / 'tests/integration').mkdir(parents=True, exist_ok=True); (self.root / 'tests/integration/t.mjs').write_text('t')
-        (self.root / 'apps/android').mkdir(parents=True); (self.root / 'apps/android/B.kt').write_text('b')
+        (self.root / 'apps/android').mkdir(parents=True, exist_ok=True); (self.root / 'apps/android/B.kt').write_text('b')
         scope = ['services/api/', 'tests/integration/']
         before = checker.code_digest(self.root, scope)
         (self.root / 'apps/android/B.kt').write_text('b2'); (self.root / 'package-lock.json').write_text('root change')
@@ -205,9 +208,9 @@ class SpecificationChecks(unittest.TestCase):
         (evidence / 'i.json').write_text(json.dumps(rec('integration')))
         (evidence / 'r.json').write_text(json.dumps(rec('independent_review', {'reviewer': 'fixture', 'findings': []})))
         self.change('specs/tasks.json', lambda d: d['tasks'][0].update({'status': 'done', 'evidence': ['evidence/i.json', 'evidence/r.json']}))
-        self.assertFalse(any('缺当前代码证据' in e for e in checker.validate(self.root)))
-        (self.root / 'apps/android').mkdir(parents=True); (self.root / 'apps/android/B.kt').write_text('b')
-        self.assertFalse(any('缺当前代码代码证据' in e or '缺当前代码证据' in e for e in checker.validate(self.root)), '范围外文件不应作废证据')
+        self.assertFalse(any(e.startswith('TASK-001') and '缺当前代码证据' in e for e in checker.validate(self.root)))
+        (self.root / 'apps/android').mkdir(parents=True, exist_ok=True); (self.root / 'apps/android/B.kt').write_text('b')
+        self.assertFalse(any(e.startswith('TASK-001') and '缺当前代码证据' in e for e in checker.validate(self.root)), '范围外文件不应作废证据')
         (self.root / 'services/api/a.ts').write_text('a2')
         self.reject('缺当前代码证据')
         (evidence / 'i.json').write_text(json.dumps(rec('integration', {'task': 'TASK-999'})))
@@ -282,6 +285,50 @@ class SpecificationChecks(unittest.TestCase):
     def test_snapshot_cannot_drop_source_inputs(self):
         self.change('specs/snapshot-inputs.json', lambda d: d['implementation'].update({'include':['*']}))
         self.reject('快照遗漏构建或执行依赖')
+
+    def test_in_progress_evidence_must_be_fresh(self):
+        # in_progress 任务挂上的证据可以缺层，但过期或借用必须响亮失败
+        self.change('specs/tasks.json', lambda d: d['tasks'][1].update(evidence=['evidence/old.json']))
+        evidence = self.root / 'evidence'
+        (evidence / 'run.log').write_text('Example output for checker fault injection, not a product run.')
+        (evidence / 'old.json').write_text(json.dumps({'id':'EV-001','layer':'integration','task':'TASK-001',
+            'spec_digest':'old','code_digest':'old','cases':['AC-001'],'command':'example',
+            'exit_code':0,'output_path':'evidence/run.log','timestamp':'2026-12-01T00:00:00Z','environment':'fault-injection'}))
+        self.reject('TASK-002 证据规约快照过期'); self.reject('TASK-002 借用其他任务证据')
+
+    def test_cli_digest_paths_fail_loudly_on_broken_inputs(self):
+        # IR5-01/02：摘要路径不在守卫内时输出 Traceback；畸形 tasks.json 下 --task-digest 曾输出过滤后的摘要
+        cli = lambda *a: subprocess.run([sys.executable, str(self.root / 'tools/check_specs.py'), '--root', str(self.root), *a], capture_output=True, text=True)
+        original = (self.root / 'specs/tasks.json').read_text()
+        for text in ('[]', '{}', '{"tasks": {}}', '{"tasks": [1]}', 'not json', '{"tasks": [{"id": "TASK-001", "hidden": 1}]}'):
+            with self.subTest(text=text):
+                (self.root / 'specs/tasks.json').write_text(text)
+                for args in (('--task-digest',), ('--code-digest', 'TASK-001')):
+                    r = cli(*args)
+                    self.assertEqual(r.returncode, 1, r.stdout + r.stderr); self.assertNotIn('Traceback', r.stderr); self.assertIn('FAIL:', r.stdout); self.assertNotRegex(r.stdout, r'^[0-9a-f]{64}$', re.M)
+        (self.root / 'specs/tasks.json').write_text(original)
+        (self.root / 'specs/snapshot-inputs.json').write_text('not json')
+        r = cli('--digest')
+        self.assertEqual((r.returncode, 'Traceback' in r.stderr, 'FAIL:' in r.stdout), (1, False, True))
+
+    def test_symlink_inside_excluded_name_directory_is_reported(self):
+        # IR5-03：目录名命中排除名（notes.md/）时其内部文件仍入清单，因此其中的链接同样不可信
+        outside = self.outside(); (outside / 'x.ts').write_text('x')
+        (self.root / 'services/api/notes.md').mkdir(parents=True)
+        (self.root / 'services/api/notes.md/Link.ts').symlink_to(outside / 'x.ts')
+        self.assertIn(self.root / 'services/api/notes.md/Link.ts', checker.code_symlinks(self.root))
+        self.assertIsNone(checker.code_digest(self.root))
+        (self.root / 'services/api/notes.md/Link.ts').unlink()
+        self.assertEqual(checker.code_symlinks(self.root), set())
+
+    def test_local_build_products_do_not_change_code_digest(self):
+        # TASK-002 审查盲区：.kotlin/ 与 local.properties 是本地产物，同一提交在跑过构建的克隆里算出不同摘要
+        before = checker.code_digest(self.root)
+        (self.root / 'apps/android/.kotlin/errors').mkdir(parents=True); (self.root / 'apps/android/.kotlin/errors/x.log').write_text('log')
+        (self.root / 'apps/android/local.properties').write_text('sdk.dir=/tmp')
+        self.assertEqual(checker.code_digest(self.root), before)
+        (self.root / 'apps/android/proguard-rules.pro').write_text('# real source')
+        self.assertNotEqual(checker.code_digest(self.root), before)
 
 
 if __name__ == '__main__':

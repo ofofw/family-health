@@ -43,6 +43,23 @@ def task_definitions_digest(root):
     return hashlib.sha256(json.dumps(defs, sort_keys=True, ensure_ascii=False, separators=(',', ':')).encode()).hexdigest()
 
 
+def tasks_shape_errors(root):
+    """specs/tasks.json 的结构问题（供只读摘要路径使用：结构非法时不输出摘要，而是 FAIL）。"""
+    try:
+        doc = json.loads((root / 'specs/tasks.json').read_text())
+    except (OSError, ValueError) as e:
+        return [f'specs/tasks.json 不可读: {e}']
+    if not isinstance(doc, dict) or set(doc) != {'tasks'} or not isinstance(doc['tasks'], list):
+        return ['specs/tasks.json 顶层只能含 tasks']
+    errors = []
+    for row in doc['tasks']:
+        if not isinstance(row, dict) or not isinstance(row.get('id'), str) or not re.fullmatch(r'TASK-\d{3}', row['id']):
+            errors.append('tasks 清单结构非法（必须是带 TASK-nnn 编号的对象数组）')
+        elif not set(row) <= TASK_KEYS:
+            errors.append(f'{row["id"]} 任务对象含未知键 {sorted(set(row) - TASK_KEYS)}')
+    return errors
+
+
 def code_files(root):
     """代码清单（snapshot-inputs.implementation）：实现证据可能覆盖的全部文件。"""
     config = json.loads((root / 'specs/snapshot-inputs.json').read_text())['implementation']
@@ -58,7 +75,8 @@ def code_files(root):
 
 def code_symlinks(root):
     """代码清单范围内出现的符号链接（文件与目录都算，被排除的组件内部不算）。
-    链接会让文件按目标位置解析而逃出任务范围，或让整个目录从清单消失后不再被追踪，因此摘要对它不可信（IR4-03）。"""
+    链接会让文件按目标位置解析而逃出任务范围，或让整个目录从清单消失后不再被追踪，因此摘要对它不可信（IR4-03）。
+    目录不按排除名/后缀/前缀跳过（IR5-03）：code_files 只按文件名套用这些排除，目录名命中排除名（如 notes.md/）时其内部文件仍入清单，故其中的链接同样要报。"""
     config = json.loads((root / 'specs/snapshot-inputs.json').read_text())['implementation']
     components = set(config['exclude_components'])
     def skipped(p):
@@ -74,8 +92,8 @@ def code_symlinks(root):
         if pattern.endswith('/**'):
             for folder, dirs, names in os.walk(top, followlinks=False):
                 here = Path(folder)
-                found.update(here / n for n in dirs if (here / n).is_symlink() and n not in components and not skipped(here / n))
-                dirs[:] = [n for n in dirs if n not in components and not skipped(here / n)]  # os.walk 不进入链接目录
+                found.update(here / n for n in dirs if (here / n).is_symlink() and n not in components)
+                dirs[:] = [n for n in dirs if n not in components]  # os.walk 不进入链接目录
                 found.update(here / n for n in names if (here / n).is_symlink() and not skipped(here / n))
         else:
             found.update(p for p in top.iterdir() if p.is_symlink() and not skipped(p))
@@ -195,9 +213,13 @@ def validate(root):
             params = [deref(p) for p in item.get('parameters', []) + op.get('parameters', [])]
             for name in re.findall(r'\{([^}]+)\}', path):
                 check(any(p.get('name') == name and p.get('in') == 'path' and p.get('required') for p in params), f'{id} 缺路径参数 {name}')
-            required_codes = {'401', '404', '422', '503', '201' if method == 'post' else '200'}
+            # POST 至少声明 200/201/202 之一（创建类为 201；恢复/确认等不建新资源的为 200；异步受理可为 202），且必须有 409 与幂等键
             if method == 'post':
-                required_codes.add('409')
+                check(any(c in op.get('responses', {}) for c in ('200', '201', '202')), f'{id} 缺 2xx 成功响应')
+                required_codes = {'401', '404', '422', '503', '409'}
+            else:
+                required_codes = {'401', '404', '422', '503', '200'}
+            if method == 'post':
                 check(any(p.get('name') == 'Idempotency-Key' and p.get('required') for p in params), f'{id} 缺幂等键')
             check(required_codes.issubset(op.get('responses', {})), f'{id} 缺必要响应')
             check(any(id in c.get('operations', []) for c in scenarios), f'{id} 无验收场景')
@@ -349,9 +371,12 @@ def validate(root):
             check(all(taskmap.get(d, {}).get('status') == 'done' for d in row.get('depends_on', [])), f'{id} 前置任务未完成')
             check(sl.get(row.get('slice'), {}).get('status') == 'ready', f'{id} 切片尚未ready')
             check(all(dec.get(d, {}).get('status') == 'adopted' for d in row.get('blocking_decisions', [])), f'{id} 依赖未决决策')
-        if row.get('status') == 'done':
+        if row.get('status') in ('in_progress', 'done'):
+            # in_progress 期间已挂上的证据同样必须对应当前规约与代码（可以缺层，但不能过期或借用）
             proof = evidence(row.get('evidence', []), id)
             check(all(e.get('task') == id for e in proof), f'{id} 借用其他任务证据')
+        if row.get('status') == 'done':
+            proof = [e for e in evidence(row.get('evidence', []), id)]
             layers = {e.get('layer') for e in proof}
             check(set(row.get('required_evidence', [])).issubset(layers), f'{id} 缺必要证据层')
             covered = {c for e in proof if e.get('layer') in ('integration','device') for c in e.get('cases', [])}
@@ -376,23 +401,33 @@ def main():
     parser.add_argument('--code-digest', nargs='?', const='*', help='代码快照摘要；给定任务ID时只取其 allowed_paths 范围（证据 JSON 的 code_digest）')
     args = parser.parse_args()
     root = args.root.resolve()
-    if args.digest:
-        print(spec_digest(root)); return 0
-    if args.code_digest is not None:
-        if args.code_digest == '*':
-            print(code_digest(root) or ''); return 0
-        tasks = {t['id']: t for t in json.loads((root / 'specs/tasks.json').read_text())['tasks'] if isinstance(t, dict) and isinstance(t.get('id'), str)}
-        if args.code_digest not in tasks:
-            print('未知任务: ' + args.code_digest, file=sys.stderr); return 2
-        links = code_symlinks(root)
-        if links:
-            print('代码清单含符号链接，代码摘要不可信: ' + ', '.join(sorted(p.relative_to(root).as_posix() for p in links)), file=sys.stderr); return 2
-        print(code_digest(root, tasks[args.code_digest].get('allowed_paths')) or ''); return 0
-    if args.task_digest:
-        print(task_definitions_digest(root)); return 0
+
+    def fail(errors):
+        print('\n'.join('FAIL: ' + e for e in errors)); return 1
+
     try:
+        if args.digest:
+            print(spec_digest(root)); return 0
+        if args.code_digest is not None:
+            if args.code_digest == '*':
+                print(code_digest(root) or ''); return 0
+            shape = tasks_shape_errors(root)
+            if shape:
+                return fail(shape)  # IR5-02：结构非法时不给摘要，门禁语义与 validate 一致
+            tasks = {t['id']: t for t in json.loads((root / 'specs/tasks.json').read_text())['tasks']}
+            if args.code_digest not in tasks:
+                print('未知任务: ' + args.code_digest, file=sys.stderr); return 2
+            links = code_symlinks(root)
+            if links:
+                print('代码清单含符号链接，代码摘要不可信: ' + ', '.join(sorted(p.relative_to(root).as_posix() for p in links)), file=sys.stderr); return 2
+            print(code_digest(root, tasks[args.code_digest].get('allowed_paths')) or ''); return 0
+        if args.task_digest:
+            shape = tasks_shape_errors(root)
+            if shape:
+                return fail(shape)
+            print(task_definitions_digest(root)); return 0
         errors = validate(root)
-    except Exception as e:  # 任何未预料的情况都输出 FAIL，不以堆栈代替结论
+    except Exception as e:  # 任何未预料的情况都输出 FAIL，不以堆栈代替结论（IR5-01：摘要路径同样守卫）
         errors = [f'检查器异常（响亮失败）: {type(e).__name__}: {e}']
     if errors:
         print('\n'.join('FAIL: ' + e for e in errors)); return 1

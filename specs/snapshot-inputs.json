@@ -27,10 +27,12 @@
       ".gradle",
       "build",
       "dist",
-      "target"
+      "target",
+      ".kotlin"
     ],
     "exclude_names": [
-      ".gitignore"
+      ".gitignore",
+      "local.properties"
     ],
     "exclude_suffixes": [
       ".md",

@@ -1,6 +1,6 @@
 {
-  "version": "0.1.0",
-  "note": "给定/当/则是验收定义，不是已执行测试。首切片细化，其他为验收边界。",
+  "version": "0.2.0",
+  "note": "给定/当/则是验收定义，不是已执行测试。首两个切片细化，其他为验收边界；verified 需相应层次的运行证据。",
   "cases": [
     {
       "id": "AC-001",
@@ -318,7 +318,11 @@
       "given": "上传响应丢失且识别服务关闭",
       "when": "重试上传完成",
       "then": "只有一个可读原件，识别状态不影响保存；校验不通过不能报已保存",
-      "operations": [],
+      "operations": [
+        "createUploadSession",
+        "completeUpload",
+        "getOriginalContent"
+      ],
       "status": "specified",
       "evidence": []
     },
@@ -336,7 +340,11 @@
       "given": "成员已确定但指标小数点不清",
       "when": "只确认成员",
       "then": "原件可在该成员找到，未确认数值不进入趋势与摘要",
-      "operations": [],
+      "operations": [
+        "updateDocument",
+        "getDocument",
+        "confirmObservations"
+      ],
       "status": "specified",
       "evidence": []
     },
@@ -354,14 +362,17 @@
       "given": "两账号读取同一版本，另有旧识别任务",
       "when": "先后提交修改并完成旧任务",
       "then": "第二次旧版本保存明确冲突，后台不覆盖人工值",
-      "operations": [],
+      "operations": [
+        "updateDocument",
+        "requestRecognition"
+      ],
       "status": "specified",
       "evidence": []
     },
     {
       "id": "AC-104",
       "title": "搜索删除传播",
-      "slice": "SLC-002",
+      "slice": "SLC-006",
       "requirements": [
         "RQ-007"
       ],
@@ -391,14 +402,17 @@
       "given": "同报告照片与截图，另有同日同值独立报告",
       "when": "确认/撤销重复关联",
       "then": "同报告计一次，独立报告保留，撤销可恢复来源",
-      "operations": [],
+      "operations": [
+        "confirmDuplicate",
+        "removeDuplicate"
+      ],
       "status": "specified",
       "evidence": []
     },
     {
       "id": "AC-106",
       "title": "可比性与日期",
-      "slice": "SLC-002",
+      "slice": "SLC-006",
       "requirements": [
         "RQ-008"
       ],
@@ -557,6 +571,373 @@
       "given": "规约存在旧证据，随后契约或源码变化",
       "when": "申报任务完成",
       "then": "当前版本必须有相应层次证据；旧hash或仅规约检查不能证明运行通过",
+      "operations": [],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-107",
+      "title": "原件可靠保存",
+      "slice": "SLC-002",
+      "requirements": [
+        "RQ-004",
+        "RQ-005"
+      ],
+      "invariants": [
+        "INV-003"
+      ],
+      "kind": "positive",
+      "given": "家庭成员已登录，持一张 JPEG 化验单照片与其 SHA-256",
+      "when": "创建上传会话并提交字节流，再读会话、资料与原件",
+      "then": "会话 saved、资料 active；下载字节与提交一致（SHA-256 相同、ETag 一致）；同字节流的再次提交返回同一资料",
+      "operations": [
+        "createUploadSession",
+        "getUploadSession",
+        "completeUpload",
+        "getOriginalContent"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-108",
+      "title": "字节不符不落库",
+      "slice": "SLC-002",
+      "requirements": [
+        "RQ-004",
+        "RQ-005"
+      ],
+      "invariants": [
+        "INV-003"
+      ],
+      "kind": "negative",
+      "given": "已声明 size 与 sha256 的会话",
+      "when": "分别提交长度不符、摘要不符、非声明媒体类型与超限的字节流",
+      "then": "分别 422（带原因）或 413；会话 failed、不建资料、不保留字节；随后用正确字节重试成功",
+      "operations": [
+        "createUploadSession",
+        "completeUpload",
+        "listDocuments"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-109",
+      "title": "人工值优先",
+      "slice": "SLC-002",
+      "requirements": [
+        "RQ-006"
+      ],
+      "invariants": [
+        "INV-004"
+      ],
+      "kind": "positive",
+      "given": "识别任务已写入 pending 候选的资料",
+      "when": "成员 set/accept 字段并批量确认观察值（其中一项人工更正数值），再人工补录一条",
+      "then": "字段与观察值为 confirmed 并记录确认人与时间；更正后数值以人工为准进入 confirmed；资料与观察值 version 前进",
+      "operations": [
+        "updateDocument",
+        "confirmObservations",
+        "createObservation",
+        "getDocument"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-110",
+      "title": "后台不覆盖人工值",
+      "slice": "SLC-002",
+      "requirements": [
+        "RQ-006"
+      ],
+      "invariants": [
+        "INV-004"
+      ],
+      "kind": "negative",
+      "given": "字段与观察值已有 confirmed、dismissed，另有 pending 候选",
+      "when": "识别任务完成（含重跑）",
+      "then": "已确认/已驳回的一字不变；pending 候选被新候选替换；dismissed 不再出现在任何结果集；资料 version 不变",
+      "operations": [
+        "requestRecognition",
+        "getDocument",
+        "confirmObservations",
+        "dismissObservation"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-111",
+      "title": "乐观并发",
+      "slice": "SLC-002",
+      "requirements": [
+        "RQ-006"
+      ],
+      "invariants": [
+        "INV-005"
+      ],
+      "kind": "positive",
+      "given": "两成员读到同一版本",
+      "when": "先后提交修改，后者携带刷新后的版本（含批量确认与重复确认）",
+      "then": "两次都成功且 version 依次前进；记录各自操作人",
+      "operations": [
+        "updateDocument",
+        "confirmObservations"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-112",
+      "title": "版本冲突不写入",
+      "slice": "SLC-002",
+      "requirements": [
+        "RQ-006"
+      ],
+      "invariants": [
+        "INV-005"
+      ],
+      "kind": "negative",
+      "given": "两成员读到同一版本",
+      "when": "先后以旧版本提交（含批量确认中任一项版本不符）",
+      "then": "第二次 409 VERSION_CONFLICT 带 conflict（资源、ID、两版本）且无任何写入；批量确认整批不写",
+      "operations": [
+        "updateDocument",
+        "confirmObservations"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-113",
+      "title": "改归属",
+      "slice": "SLC-002",
+      "requirements": [
+        "RQ-002",
+        "RQ-007"
+      ],
+      "invariants": [
+        "INV-007"
+      ],
+      "kind": "positive",
+      "given": "一份已归到成员甲的资料",
+      "when": "成员乙改为待归档，再改归成员丙",
+      "then": "按归属过滤的列表随之变化，甲名下不再包含它；改到他家庭患者 404",
+      "operations": [
+        "updateDocument",
+        "listDocuments",
+        "getDocument"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-114",
+      "title": "删除后不可见",
+      "slice": "SLC-002",
+      "requirements": [
+        "RQ-002",
+        "RQ-007"
+      ],
+      "invariants": [
+        "INV-007"
+      ],
+      "kind": "negative",
+      "given": "回收站中的资料",
+      "when": "读详情、下载原件、列表；30 天内恢复；恢复已清除的资料",
+      "then": "统一 404 或不列出；恢复后原样回到在档并 version+1；已清除不可恢复 404",
+      "operations": [
+        "deleteDocument",
+        "getDocument",
+        "getOriginalContent",
+        "listDocuments",
+        "restoreDocument"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-115",
+      "title": "重复折叠",
+      "slice": "SLC-002",
+      "requirements": [
+        "RQ-004",
+        "RQ-008"
+      ],
+      "invariants": [
+        "INV-009"
+      ],
+      "kind": "positive",
+      "given": "同一报告的两张照片（字节相同）",
+      "when": "列出候选并确认关联，再撤销关联",
+      "then": "确认后重复资料在列表、计数、核对队列折叠到主资料，观察值只按主资料计一次；撤销后恢复独立且字段状态不变",
+      "operations": [
+        "listDuplicateSuggestions",
+        "confirmDuplicate",
+        "listDocuments",
+        "removeDuplicate"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-116",
+      "title": "未确认不合并",
+      "slice": "SLC-002",
+      "requirements": [
+        "RQ-004",
+        "RQ-008"
+      ],
+      "invariants": [
+        "INV-009"
+      ],
+      "kind": "negative",
+      "given": "仅有重复候选、尚未确认",
+      "when": "列表并读取两份资料",
+      "then": "两份各自独立、不折叠、不合并任何值；已删除或已关联的资料不出现在候选中",
+      "operations": [
+        "listDuplicateSuggestions",
+        "listDocuments",
+        "getDocument"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-117",
+      "title": "家庭共同可见",
+      "slice": "SLC-002",
+      "requirements": [
+        "RQ-002",
+        "RQ-004"
+      ],
+      "invariants": [
+        "INV-001",
+        "INV-008"
+      ],
+      "kind": "positive",
+      "given": "成员甲上传的资料",
+      "when": "成员乙在同一家庭读取、修改、删除与恢复",
+      "then": "乙都能完成且各记录操作人；同家庭内没有只对上传者可见的资料",
+      "operations": [
+        "createUploadSession",
+        "completeUpload",
+        "getDocument",
+        "updateDocument",
+        "deleteDocument",
+        "restoreDocument"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-118",
+      "title": "跨家庭隔离",
+      "slice": "SLC-002",
+      "requirements": [
+        "RQ-002",
+        "RQ-005"
+      ],
+      "invariants": [
+        "INV-001",
+        "INV-008"
+      ],
+      "kind": "negative",
+      "given": "家庭甲成员的会话、资料、原件与观察值",
+      "when": "家庭乙成员或被撤销资格的甲用这些 ID 访问",
+      "then": "统一 404 且不可区分；撤销后旧会话不能再提交；非声明的 Idempotency-Key 重放不泄密",
+      "operations": [
+        "createUploadSession",
+        "getUploadSession",
+        "completeUpload",
+        "getOriginalContent",
+        "getDocument",
+        "cancelUploadSession"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-119",
+      "title": "Android 批量收纳",
+      "slice": "SLC-002",
+      "requirements": [
+        "RQ-004"
+      ],
+      "invariants": [],
+      "kind": "boundary",
+      "given": "成员在诊室用 Android 选择多张报告照片",
+      "when": "上传并归到家人，中途断网恢复",
+      "then": "每张成为一份资料，失败项可重试且不重复；流程不依赖 OCR 准确率；设备验收口径按 DEC-011",
+      "operations": [
+        "createUploadSession",
+        "completeUpload",
+        "listDocuments",
+        "deleteDocument",
+        "restoreDocument"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-120",
+      "title": "Android 疑点核对",
+      "slice": "SLC-002",
+      "requirements": [
+        "RQ-006"
+      ],
+      "invariants": [],
+      "kind": "boundary",
+      "given": "识别后的待核对列表",
+      "when": "成员逐条确认、更正或驳回",
+      "then": "只确认成员与数值后进入已确认；未确认数值不进入趋势与摘要；设备验收口径按 DEC-011",
+      "operations": [
+        "listDocuments",
+        "updateDocument",
+        "confirmObservations",
+        "dismissObservation"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-121",
+      "title": "删除后旧任务不复活",
+      "slice": "SLC-002",
+      "requirements": [
+        "RQ-002",
+        "RQ-006"
+      ],
+      "invariants": [
+        "INV-007"
+      ],
+      "kind": "negative",
+      "given": "资料有进行中的识别任务",
+      "when": "先删除资料，任务随后完成；再恢复资料",
+      "then": "结果被丢弃：不写候选、不改任何字段；恢复后也不出现晚到的候选",
+      "operations": [
+        "deleteDocument",
+        "requestRecognition",
+        "getDocument"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-403",
+      "title": "Android 模拟器三模式",
+      "slice": "SLC-005",
+      "requirements": [
+        "RQ-001",
+        "RQ-014"
+      ],
+      "invariants": [],
+      "kind": "boundary",
+      "given": "雾紫视觉、系统放大字体和 TalkBack，在 Android 模拟器（emulator 37.3.10 + android-35 google_apis x86_64，AVD fh-api35）上",
+      "when": "以 normal、large-font、talkback 三模式完成查档和返回",
+      "then": "三模式用例全部通过且无跳过；证据标明模拟器来源（AVD 配置、系统指纹、有无 KVM）；模拟器证据只支撑本条，不冒充 AC-401 真机",
       "operations": [],
       "status": "specified",
       "evidence": []
