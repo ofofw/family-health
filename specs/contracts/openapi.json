@@ -720,7 +720,7 @@
       "delete": {
         "operationId": "cancelUploadSession",
         "summary": "取消上传会话",
-        "description": "取消尚未完成的会话；任意有效成员均可。状态置 cancelled（终态，不能再提交），已临时落盘的字节必须删除。已 saved 的会话不能取消：409 STATE_CONFLICT（资料须用 deleteDocument）。响应返回会话当前状态。",
+        "description": "取消尚未完成的会话；任意有效成员均可。状态置 cancelled（终态，不能再提交），已临时落盘的字节必须删除。已 saved 的会话不能取消：409 STATE_CONFLICT（资料须用 deleteDocument）。与 completeUpload 并发时先到者胜：取消先完成则提交 409 STATE_CONFLICT，提交先完成则取消 409；不带版本号。响应返回会话当前状态。",
         "tags": [
           "SLC-002"
         ],
@@ -827,7 +827,7 @@
       "put": {
         "operationId": "completeUpload",
         "summary": "提交原件字节流并完成上传",
-        "description": "以声明的 mediaType 作为 Content-Type 提交完整字节流（PUT 天然幂等，不使用 Idempotency-Key）。服务端流式接收并同时计算长度与 SHA-256：Content-Type 与声明不符 422 且会话置 failed(media_type_mismatch)；长度与声明不符 422(size_mismatch)；摘要不符 422(sha256_mismatch)；无法解码或 PDF 超过 200 页 422(undecodable/too_many_pages)。任一校验失败：不保留字节、不创建资料、会话为 failed 且可用同一会话再次 PUT 重试。请求体超过声明大小或上限 413。校验通过后必须先把原件持久化（存储端口返回 sourceFileId），再在同一事务写入 SourceFile、Document（version=1、active、预设字段为 confirmed）与会话 saved/documentId；存储失败 503 且会话为 failed(storage_unavailable)、可重试。同会话再次提交相同字节流（同 sha256）返回同一资料且 Upload-Replayed=true；不同字节流、已取消或已过期的会话 409 STATE_CONFLICT。同会话并发提交：同一字节流一个提交、另一个 replayed=true；不同字节流先到者胜。响应不得回显字节内容。",
+        "description": "以声明的 mediaType 作为 Content-Type 提交完整字节流（PUT 天然幂等，不使用 Idempotency-Key）。服务端流式接收并同时计算长度与 SHA-256：Content-Type 与声明不符 422 且会话置 failed(media_type_mismatch)；长度与声明不符 422(size_mismatch)；摘要不符 422(sha256_mismatch)；无法解码或 PDF 超过 200 页 422(undecodable/too_many_pages)。任一校验失败：不保留字节、不创建资料、会话为 failed 且可用同一会话再次 PUT 重试。请求体超过声明大小或上限 413。校验通过后必须先把原件持久化（存储端口返回 sourceFileId），再在同一事务写入 SourceFile、Document（version=1、active、预设字段为 confirmed）与会话 saved/documentId；存储失败 503 且会话为 failed(storage_unavailable)、可重试。同会话再次提交相同字节流（同 sha256）返回同一资料且 Upload-Replayed=true；不同字节流、已取消或已过期的会话 409 STATE_CONFLICT。同会话并发提交：同一字节流一个提交、另一个 replayed=true；不同字节流先到者胜。重放时若对应资料已删除或已清除，按 404 处理（与读取该资料一致），客户端不得据此自动重传。响应不得回显字节内容。",
         "tags": [
           "SLC-002"
         ],
@@ -1328,7 +1328,7 @@
       "patch": {
         "operationId": "updateDocument",
         "summary": "人工修改归属与元数据",
-        "description": "人工修改 title 与四个字段，PATCH + expectedVersion 乐观并发。每个字段用 action：set（人工给值→confirmed，记录确认人与时间）、accept（采纳当前候选→confirmed；无候选 422）、dismiss（驳回候选→dismissed：不存值、不再进入核对队列、后续识别不再写入）、clear（撤回人工值或状态→pending，patient 变为待归档）。patient 的值必须是本家庭患者，否则 404。至少携带一项修改（只带 expectedVersion 422）。expectedVersion 与当前不符 409 VERSION_CONFLICT（带 conflict），不写入；成功 version+1。识别任务晚到的结果只写仍为 pending 的字段，不覆盖本次人工值。回收站中的资料 404。",
+        "description": "人工修改 title 与四个字段，PATCH + expectedVersion 乐观并发。每个字段用 action，前置状态固定：set（人工给值→confirmed，记录确认人与时间，候选清空；pending/confirmed/dismissed 任意状态可用）、accept（采纳当前候选→confirmed，候选清空；只允许 pending 且有候选，否则 422）、dismiss（驳回候选→dismissed：不存值、候选清空、不再进入核对队列、后续识别不再写入；只允许 pending 且有候选，否则 422——撤回已确认值用 clear）、clear（撤回人工值与状态→pending，patient 变为待归档；值、候选、确认人与时间一并清空，候选只能由重新识别产生；任意状态可用）。同一请求对同一字段只允许一个 action。patient 的值必须是本家庭患者，否则 404。至少携带一项修改（只带 expectedVersion 422）。expectedVersion 与当前不符 409 VERSION_CONFLICT（带 conflict），不写入；成功 version+1。识别任务晚到的结果只写仍为 pending 的字段，不覆盖本次人工值。回收站中的资料 404。",
         "tags": [
           "SLC-002"
         ],

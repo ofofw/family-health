@@ -40,7 +40,7 @@
     {
       "id": "SLC-002",
       "title": "收纳识别核对",
-      "status": "specified",
+      "status": "ready",
       "requirements": [
         "RQ-002",
         "RQ-004",
@@ -99,7 +99,8 @@
         "AC-121"
       ],
       "blocking_decisions": [],
-      "path": "specs/slices/002-intake-recognition-review.md"
+      "path": "specs/slices/002-intake-recognition-review.md",
+      "review": "reviews/002-slice-readiness.json"
     },
     {
       "id": "SLC-003",

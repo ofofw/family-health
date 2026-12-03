@@ -73,9 +73,9 @@
     {
       "id": "DEC-011",
       "status": "adopted",
-      "authority": "engineering",
+      "authority": "user",
       "title": "设备层证据口径",
-      "decision": "AC-401 原文（真机）一字不动，留给 SLC-005 发布前验收；新增 AC-403「Android 模拟器三模式」作为 TASK-002 的 device 层证据口径。模拟器证据必须标明来源（AVD 配置、系统指纹、有无 KVM、启动命令），不冒充真机；模拟器 ≠ 真机，HTML 模拟 ≠ 验收。可逆工程选择。"
+      "decision": "AC-401 原文（真机）一字不动，留给 SLC-005 发布前验收；新增 AC-403「Android 模拟器三模式」作为 TASK-002 的 device 层证据口径。模拟器证据必须标明来源（AVD 配置、系统指纹、有无 KVM、启动命令），不冒充真机；模拟器 ≠ 真机，HTML 模拟 ≠ 验收。经用户 2026-12-03 选定提案 A；可逆，改回真机口径须用户确认。"
     },
     {
       "id": "DEC-012",

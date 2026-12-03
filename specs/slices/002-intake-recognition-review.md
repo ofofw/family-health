@@ -14,7 +14,7 @@
 
 Document 有四个可人工字段 patient/date/documentType/institution，各自保存 status（pending/confirmed/dismissed）、value（仅 confirmed 非空）、candidate（识别候选：值、置信度、页码）、confirmedBy/confirmedAt。标题为自由文本（默认文件名）。日期只带精度（日/月/年）或 null（DEC-014）。资料类型七类枚举（DEC-016）。
 
-updateDocument 为 PATCH + expectedVersion，每个字段用 action：set（人工给值→confirmed）、accept（采纳候选）、dismiss（驳回候选→dismissed，不存值）、clear（撤回到 pending；patient 变为待归档）。patient 的值必须是本家庭患者，否则 404。
+updateDocument 为 PATCH + expectedVersion，每个字段用 action，前置状态固定：set（人工给值→confirmed，候选清空；任意状态可用）、accept（采纳当前候选→confirmed，候选清空；只允许 pending 且有候选，否则 422）、dismiss（驳回候选→dismissed，不存值、候选清空、后续识别不再写入；只允许 pending 且有候选，否则 422——撤回已确认值用 clear）、clear（撤回到 pending，值、候选与确认记录一并清空，候选只能由重新识别产生；patient 变为待归档；任意状态可用）。同一请求对同一字段只允许一个 action。patient 的值必须是本家庭患者，否则 404。
 
 识别任务完成时的写入规则：只往仍为 pending 的字段写候选；confirmed/dismissed 一律不碰；先删除早期任务留下的 pending 观察值再写新候选；人工补录与已确认/已驳回观察值不动；资料已删除或已清除则丢弃结果；不改变资料 version。发起时的资料版本即使已前进，也只按上述规则补 pending 字段，不做整体回写（AC-103）。
 
@@ -34,7 +34,7 @@ deleteDocument 为软删除：status→deleted，deletedAt，purgeAt=deletedAt+3
 
 ## 失败语义与边界
 
-鉴权先于一切；无资格的家庭、不存在与他家庭对象统一 404；字段与查询 422；非 JSON 400；幂等冲突与版本/状态冲突 409（Error.code 增加 PAYLOAD_TOO_LARGE、VERSION_CONFLICT、STATE_CONFLICT；conflict 详情只含资源、ID 与两个版本号）；依赖不可用 503。幂等键作用域与重放规则同 SLC-001；DELETE 类操作用查询参数 expectedVersion 做乐观并发。
+鉴权先于一切；无资格的家庭、不存在与他家庭对象统一 404；字段与查询 422；非 JSON 400；幂等冲突与版本/状态冲突 409（Error.code 增加 PAYLOAD_TOO_LARGE、VERSION_CONFLICT、STATE_CONFLICT；conflict 详情只含资源、ID 与两个版本号）；依赖不可用 503。幂等键作用域与重放规则同 SLC-001；DELETE 类资源删除操作（deleteDocument、removeDuplicate）用查询参数 expectedVersion 做乐观并发；cancelUploadSession 是状态迁移、不带版本，与 completeUpload 并发时先到者胜、另一方 409。completeUpload 重放时若资料已删除或已清除按 404 处理，客户端不得据此自动重传。
 
 最重要反例：字节不符不落库、跨家庭访问会话/原件/观察值、撤销资格后旧会话、旧识别任务晚到不覆盖人工值、旧版本保存与批量确认部分冲突整批不写、删除后不可读且旧任务不复活、未确认的重复不合并。实际用例覆盖情况以脚本测试绑定记录为准，目前全部为 specified。
 
