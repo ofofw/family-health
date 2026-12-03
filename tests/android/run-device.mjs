@@ -14,7 +14,7 @@
 // 多档同时命中时取 EXIT_ORDER 里靠前的一档（每一档各打一行日志）；Gradle 自己的退出码不外传，只留在日志里。
 // 身份夹具不代表真实登录（DEC-005 未决）。
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { counts, seedFamily, startHarness } from '../integration/harness.mjs';
@@ -192,8 +192,18 @@ function prepareDevice() {
     log(`[adb] font_scale=${getSetting('system', 'font_scale')}  accessibility_enabled=${getSetting('secure', 'accessibility_enabled')}  enabled_accessibility_services=${getSetting('secure', 'enabled_accessibility_services')}  reverse: ${adb('reverse', '--list')}`);
   }
 
+  // DEC-011：设备层证据必须标明来源，模拟器与真机由系统属性可辨（ro.kernel.qemu=1、ro.build.characteristics 含 emulator、ro.hardware 为 ranchu/goldfish、AVD 名），KVM 在宿主机侧
   const describe = () => ({
     device: adb('shell', 'getprop', 'ro.product.model'),
+    provenance: {
+      fingerprint: adb('shell', 'getprop', 'ro.build.fingerprint'),
+      sdk: adb('shell', 'getprop', 'ro.build.version.sdk'),
+      hardware: adb('shell', 'getprop', 'ro.hardware'),
+      characteristics: adb('shell', 'getprop', 'ro.build.characteristics'),  // 模拟器镜像含 emulator
+      qemu: adb('shell', 'getprop', 'ro.kernel.qemu'),
+      avd: adb('shell', 'getprop', 'ro.boot.qemu.avd_name'),
+      kvmOnHost: process.platform === 'linux' && existsSync('/dev/kvm') ? 'yes' : 'no',
+    },
     api: `http://127.0.0.1:${port}`,
     accessibility: { accessibility_enabled: getSetting('secure', 'accessibility_enabled'), enabled_accessibility_services: getSetting('secure', 'enabled_accessibility_services') },
     fontScaleApplied: getSetting('system', 'font_scale'),
@@ -203,7 +213,7 @@ function prepareDevice() {
 }
 
 async function main() {
-  const label = rehearse ? 'JVM 排练（Robolectric，不是设备证据）' : '真机';
+  const label = rehearse ? 'JVM 排练（Robolectric，不是设备证据）' : '设备（真机或模拟器，来源见 [device] 行）';
   log(`repo: ${repoRoot}`);
   log(`run: ${label}  mode: ${mode}（font_scale=${FONT_SCALE}，TalkBack=${TALKBACK_ON ? '开启' : '关闭'}）  port: ${port}  gradle: ${gradleBin}`);
   log(`node: ${process.version}  时间: ${new Date().toISOString()}`);
@@ -215,6 +225,10 @@ async function main() {
   // 准备阶段只读设备信息、不改任何设置，这里失败无需恢复现场；失败一律按环境缺失（退出码 6），不带堆栈
   try { device = rehearse ? { restore: () => {}, apply: async () => {}, describe: () => ({ device: 'JVM（Robolectric）' }) } : prepareDevice(); }
   catch (e) { if (e instanceof EnvironmentError) fail(e.message, 6); throw e; }
+  if (!rehearse) {
+    const p = device.describe().provenance;
+    log(`[device] 来源: fingerprint=${p.fingerprint} sdk=${p.sdk} hardware=${p.hardware} characteristics=${p.characteristics} qemu=${p.qemu || '0'} avd=${p.avd || '-'} 宿主机KVM=${p.kvmOnHost}`);
+  }
 
   const h = await startHarness();
   let exitCode = 0;

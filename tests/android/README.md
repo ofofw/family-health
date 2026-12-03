@@ -28,6 +28,7 @@ node tests/android/run-device.mjs --rehearse --mode large-font
 ### 真机前置
 
 - 手机：Android 10（API 29）及以上，USB 调试已开启并已授权本机；**运行前手动解锁**——带密码/图案的锁屏自动化解不开。运行器会唤醒屏幕、尝试滑开无密码的锁屏，并在 USB 供电期间保持常亮（改的是 `stay_on_while_plugged_in`，结束后恢复原值）；用例开头断言屏幕已亮且未锁定。
+- 运行器在准备阶段读取并打印设备来源（`[device] 来源: fingerprint=… sdk=… hardware=… characteristics=… qemu=… avd=… 宿主机KVM=…`，同时写入报告的 `provenance`）：模拟器（`qemu=1`、AVD 名非空）与真机由此可辨；AC-403 的模拟器证据必须附这一行，不得写成真机。
 - 跑运行器的机器：Node、JDK 17、Android SDK（platform-tools 与 AGP 需要的 platform、build-tools，许可已接受），并已在 `services/api` 与 `tests/integration` 执行 `npm ci`——服务与数据库就跑在这台机器上，手机经 `adb reverse` 访问 `127.0.0.1:<端口>`（默认 3000，`--port` 可改）。多台设备在线时用 `--serial`（或环境变量 `ANDROID_SERIAL`）指定。
 - talkback 模式需要手机装有 TalkBack；用其他读屏服务时以环境变量 `FH_TALKBACK_SERVICE` 指定组件名（`包名/服务类名`）。首次启用 TalkBack 的手机可能弹出教程页：先在系统设置里手动开关过一次再跑。
 
