@@ -299,15 +299,16 @@ done
 [adb] 设备: emulator-5554  sdk_gphone64_x86_64  Android 15（API 35）
 [adb] 现场原值：font_scale=…  accessibility_enabled=…  …
 [adb] font_scale=1.0  accessibility_enabled=…  enabled_accessibility_services=…  reverse: …
+[device] 来源: fingerprint=… sdk=35 hardware=ranchu characteristics=emulator qemu=1 avd=fh-api35 宿主机KVM=…
 [gradle] :test-device:connectedDebugAndroidTest --console=plain --no-daemon -P…
 [gradle] exit 0
-[junit] 真机（normal）: 4 个用例，失败 0，跳过 0（1 个结果文件）
+[junit] 设备（真机或模拟器，来源见 [device] 行）（normal）: 4 个用例，失败 0，跳过 0（1 个结果文件）
 [db] 写入增量 {"patients":1,"families":0,"memberships":0}，期望 {"patients":1,"families":0,"memberships":0}
 RESULT PASS
 EXIT(normal)=0
 ```
 
-日志里的「真机」字样是运行器的既有标签，不代表这次是真机。
+`[junit]` 行的标签自提交 74fada0 起是「设备（真机或模拟器，来源见 [device] 行）」：设备是哪一种看紧随准备阶段的 `[device] 来源: …` 行（模拟器会显示 `qemu=1`、AVD 名与 `characteristics=emulator`，同时写入报告的 `provenance`）。示例里的 `[device] 来源` 与 `[junit]` 两行按当前运行器（74fada0 起）的格式给出，其余行照旧。
 
 可选但推荐：talkback 那一轮运行期间在另一个终端录屏，供人工核对读屏观感——`adb shell screenrecord --time-limit 900 /sdcard/talkback.mp4 &`，结束后 `adb pull /sdcard/talkback.mp4 ~/`。
 
