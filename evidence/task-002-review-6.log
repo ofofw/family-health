@@ -1,0 +1,1106 @@
+==================================================================
+T3 审查员日志 —— TASK-002 第六轮增量复核 (reviews/002-implementation-6.md)
+本日志为独立审查员执行命令的原始输出拼接，不含任何凭证。
+生成日期: 2026-12-03  本地工作区: /workspace/t3dev/family-health  HEAD=0fa77df
+==================================================================
+$ git diff 74fada0 HEAD --stat
+ tests/android/README.md      | 16 ++++++++--------
+ tests/android/run-device.mjs |  7 +++++--
+ 2 files changed, 13 insertions(+), 10 deletions(-)
+
+$ git diff 74fada0 HEAD -- apps/android (期望为空)
+(exit=0 / 输出行数: 0)
+$ python3 tools/check_specs.py --digest
+f0a03e04a2a8076d9c808a7d0cb9baaa0355f3abd4ba1a351c31f0f5cdb9bc15
+
+$ python3 tools/check_specs.py --task-digest
+762973e9db471aaf824cef17287613bf82a720cc4e10bba89beb52ee381bf8dd
+
+$ python3 tools/check_specs.py --code-digest TASK-002
+2cab66ef7d6970f6bcadce7cc84e56dd69c5814f284f2b712678cf27984b7f5c
+$ git diff 74fada0 HEAD
+diff --git a/tests/android/README.md b/tests/android/README.md
+index fe2a01a..68ae5f4 100644
+--- a/tests/android/README.md
++++ b/tests/android/README.md
+@@ -6,7 +6,7 @@ TASK-002（SLC-001 Android 家庭档案连接首切片）的测试与证据运
+ | --- | --- | --- |
+ | `api/` | 纯 JVM：MockWebServer 请求形态与错误映射、列表/创建状态机、输入校验（`test`）；对接真实 `services/api`（`integrationTest`） | `:test-api:test`、`:test-api:integrationTest` |
+ | `apps/android/app` 的 `src/test` | 应用界面层的纯 JVM 单元测试（`app.familyhealth.android.*`，如创建状态的可观察性）；同时存放排练专用的 `RehearsalHooks` | `:app:testDebugUnitTest --tests "app.familyhealth.android.*"` |
+-| `device/` | Compose 界面用例（调试包 `app.familyhealth.android.debug`）。同一份源码既打进真机测试包，也在 JVM（Robolectric）上原样编译执行，用于上真机前的排练 | `:test-device:connectedDebugAndroidTest`；排练 `:app:testDebugUnitTest` |
++| `device/` | Compose 界面用例（调试包 `app.familyhealth.android.debug`）。同一份源码既打进设备测试包，也在 JVM（Robolectric）上原样编译执行，用于上设备前的排练 | `:test-device:connectedDebugAndroidTest`；排练 `:app:testDebugUnitTest` |
+ 
+ ## 运行
+ 
+@@ -14,9 +14,9 @@ TASK-002（SLC-001 Android 家庭档案连接首切片）的测试与证据运
+ # 仓库根：真实 services/api（embedded PostgreSQL）+ Android 客户端 JVM 测试
+ node tests/android/run-integration.mjs            # 默认用 apps/android/gradlew；可用 --gradle / FH_GRADLE 指定
+ 
+-# 真机：需要 adb 可见设备、JDK 17、Android SDK；手机经 adb reverse 访问本机端口
++# 设备（真机或 Android 模拟器，DEC-011）：需要 adb 可见设备、JDK 17、Android SDK；设备经 adb reverse 访问本机端口。模拟器三模式作为正式 device 证据（AC-403）的做法见 docs/device-emulator-runbook.md
+ node tests/android/run-device.mjs --mode normal        # 字体 1.0，触摸浏览关闭
+-node tests/android/run-device.mjs --mode large-font    # 字体 2.0（AC-401），触摸浏览关闭
++node tests/android/run-device.mjs --mode large-font    # 字体 2.0，触摸浏览关闭
+ node tests/android/run-device.mjs --mode talkback      # 字体 2.0 + TalkBack 开启（设备需装有 TalkBack）
+ 
+ # JVM 排练（Robolectric）：不需要设备，JDK 17 + Android SDK 即可；先自查同一批用例与界面逻辑
+@@ -25,7 +25,7 @@ node tests/android/run-device.mjs --rehearse --mode normal
+ node tests/android/run-device.mjs --rehearse --mode large-font
+ ```
+ 
+-### 真机前置
++### 设备前置
+ 
+ - 手机：Android 10（API 29）及以上，USB 调试已开启并已授权本机；**运行前手动解锁**——带密码/图案的锁屏自动化解不开。运行器会唤醒屏幕、尝试滑开无密码的锁屏，并在 USB 供电期间保持常亮（改的是 `stay_on_while_plugged_in`，结束后恢复原值）；用例开头断言屏幕已亮且未锁定。
+ - 运行器在准备阶段读取并打印设备来源（`[device] 来源: fingerprint=… sdk=… hardware=… characteristics=… qemu=… avd=… 宿主机KVM=…`，同时写入报告的 `provenance`）：模拟器（`qemu=1`、AVD 名非空）与真机由此可辨；AC-403 的模拟器证据必须附这一行，不得写成真机。
+@@ -34,9 +34,9 @@ node tests/android/run-device.mjs --rehearse --mode large-font
+ 
+ ### JVM 排练不是设备证据
+ 
+-- 排练只回答“用例与界面逻辑在 JVM 上是否自洽”：同一份 `device/` 用例原样跑在 Robolectric 上，连的仍是真实 `services/api` 与全新数据库，写入增量照常核对。它不能证明真机上的触控、系统字体缩放、TalkBack 与截图观感；AC-401 及任何设备层结论仍以真机运行为准。
+-- 报告写在 `tests/android/device/build/reports/rehearsal-<mode>.json`（`kind: "rehearsal"`），与真机报告 `device-<mode>.json`（`kind: "device"`）不同名；排练报告不进 `evidence/`。
+-- 排练开不了 TalkBack：`--rehearse --mode talkback` 直接按用法错误退出（退出码 1），不降级成普通模式。用例开头同样断言“触摸浏览”关闭，TalkBack 开着时真机模式会临时关闭、结束后恢复，排练不碰任何设备设置。
++- 排练只回答“用例与界面逻辑在 JVM 上是否自洽”：同一份 `device/` 用例原样跑在 Robolectric 上，连的仍是真实 `services/api` 与全新数据库，写入增量照常核对。它不能证明真机上的触控、系统字体缩放、TalkBack 与截图观感；设备层结论以设备运行（真机或模拟器）为准：AC-403「Android 模拟器三模式」是 TASK-002 的 device 证据口径，AC-401 只认真机（DEC-011）。
++- 报告写在 `tests/android/device/build/reports/rehearsal-<mode>.json`（`kind: "rehearsal"`），与设备报告 `device-<mode>.json`（`kind: "device"`）不同名；排练报告不进 `evidence/`。
++- 排练开不了 TalkBack：`--rehearse --mode talkback` 直接按用法错误退出（退出码 1），不降级成普通模式。用例开头同样断言“触摸浏览”关闭，TalkBack 开着时设备模式会临时关闭、结束后恢复，排练不碰任何设备设置。
+ - 排练固定在 API 35（`apps/android/app/src/test/resources/robolectric.properties`）：Robolectric 在 API 36 上要求 Java 21，与仓库锁定的 JDK 17 冲突。
+ - Robolectric 首次运行要下载 `android-all-instrumented` 运行时镜像，地址经 `FH_ROBOLECTRIC_REPO` → `-ProbolectricRepoUrl` 传入，属环境级配置，不写进仓库。
+ - 排练专有分支全部收在用例里的 `Rehearsal` 对象，经反射调用 `app.familyhealth.android.RehearsalHooks`（只在 `app` 的测试源码里，真机包中不存在）；用例主体不分叉。
+@@ -57,4 +57,4 @@ Gradle 自己的退出码不直接外传——构建失败、安装失败与用
+ - 设备测试的点击走语义动作（与 TalkBack 点按同路径），不依赖触摸注入；TalkBack 的实际朗读不是自动化断言能证明的。
+ - 每次运行都启动独立的 services/api 与全新数据库并重播夹具，所以三个模式各跑一次运行器即可；设备用例会新建 1 位成员，运行器按写入增量核对（只允许 patients +1）。
+ - 应用单测与排练结果都不进构建缓存、不做 up-to-date 判断（结果依赖运行器注入的地址与夹具），每次都真跑。
+-- 设备用例覆盖的每个验收条目（AC-003/004/005/401）在 normal 模式全量断言；large-font / talkback 模式重跑同一批用例，证明字体放大与读屏开启时界面仍可用。
++- 设备用例覆盖的每个验收条目（AC-003/004/005，以及三模式下复用的 AC-401 凭证场景）在 normal 模式全量断言——用例名里的 `ac401_*` 是场景出处，设备口径声明只在证据的 `cases` 字段；large-font / talkback 模式重跑同一批用例，证明字体放大与读屏开启时界面仍可用。
+diff --git a/tests/android/run-device.mjs b/tests/android/run-device.mjs
+index f9baf13..33cff18 100644
+--- a/tests/android/run-device.mjs
++++ b/tests/android/run-device.mjs
+@@ -226,8 +226,11 @@ async function main() {
+   try { device = rehearse ? { restore: () => {}, apply: async () => {}, describe: () => ({ device: 'JVM（Robolectric）' }) } : prepareDevice(); }
+   catch (e) { if (e instanceof EnvironmentError) fail(e.message, 6); throw e; }
+   if (!rehearse) {
+-    const p = device.describe().provenance;
+-    log(`[device] 来源: fingerprint=${p.fingerprint} sdk=${p.sdk} hardware=${p.hardware} characteristics=${p.characteristics} qemu=${p.qemu || '0'} avd=${p.avd || '-'} 宿主机KVM=${p.kvmOnHost}`);
++    // 读来源同样按环境缺失处理：设备此刻已确认在线，adb 失败多半是刚离线——退出码 6、不带堆栈（IR5A-01）
++    try {
++      const p = device.describe().provenance;
++      log(`[device] 来源: fingerprint=${p.fingerprint} sdk=${p.sdk} hardware=${p.hardware} characteristics=${p.characteristics} qemu=${p.qemu || '0'} avd=${p.avd || '-'} 宿主机KVM=${p.kvmOnHost}`);
++    } catch (e) { if (e instanceof EnvironmentError) fail(`${e.message}（读取设备来源时失败）`, 6); throw e; }
+   }
+ 
+   const h = await startHarness();
+$ python3 -c json.load evidence/task-002-integration.json
+cases: ["AC-003", "AC-004", "AC-005"]
+code_digest: 2cab66ef7d6970f6bcadce7cc84e56dd69c5814f284f2b712678cf27984b7f5c
+command: node tests/android/run-integration.mjs   # 同进程启动真实 services/api（tests/integration/harness.mjs 内嵌 PostgreSQL + 夹具身份），注入 FH_API_URL/FH_FIXTURES 后执行 apps/android: ./gradlew :test-api:test :test-api:integrationTest :app:testDebugUnitTest --tests "app.familyhealth.android.*" --console=plain --no-daemon --continue；校验 JUnit XML 与数据库写入增量
+environment: Linux x86_64 服务器（4 vCPU / 3.6G，fhdev 用户）；JDK 17 (/opt/jdk-17)；Gradle 8.14.3 / AGP 8.13.2 / Kotlin 2.2.21；Android SDK (/opt/android-sdk，仅编译与 JVM 测试，无真机)；Node v24.22.3；PostgreSQL 19.0 (embedded-postgres 19.0.0-beta.20，仅测试)；被测提交 0fa77df（CHG-006 规约批次 + 收口修正 + 运行器来源记录，服务器工作克隆干净检出；apps/android 自 0156d87 起零改动，tests/android 只有 run-device.mjs 的来源记录与 README 同步，TASK-002 范围代码摘要 2cab66ef）；依赖由 services/api、tests/integration 的 package-lock 与 Gradle 版本目录锁定
+exit_code: 0
+id: EV-TASK-002-INTEGRATION
+layer: integration
+note: Android 客户端代码对真实 services/api 的集成验证，不代表真机 UI 验收（AC-401 需 device 层）。单元 36 例（:test-api:test：MockWebServer、幂等状态机、输入校验、列表控制器）+ 集成 14 例（:test-api:integrationTest）+ 应用层单元 4 例（:app:testDebugUnitTest，仅 app.familyhealth.android.*：创建状态的可观察性；不含需要运行器参数的设备用例）全部通过、无跳过。集成覆盖：仅称呼建档并读回一致、可选出生日期原样往返、同名不合别（AC-003）；同页大小逐页翻完无重复、他家庭患者不出现、空家庭空数组与 null 游标、非法游标是校验错误而非空列表（AC-004）；非成员对列表/详情/创建统一 404、同时属两家庭者不能跨读、不存在与无权对客户端不可区分、字段违规带 field+reason、同键并发只建一份（AC-005）；撤销/伪造凭证在每个操作上都是未认证；建家庭返回 admin 成员资格且同键同载荷重放同一 ID。运行器核对数据库写入增量 {patients:7, families:1, memberships:1} 与期望一致（404/401/422/409 路径零写入）。被测提交已含第 1 轮独立审查（reviews/002-implementation.md，verdict=blocked）的修复；JVM 排练（Robolectric）结果不是证据、未计入本记录。身份为测试夹具 ok.<name>/revoked.<name>，不代表 DEC-005 真实登录。 2026-12-02 第 2 轮独立审查（reviews/002-implementation-2.md，verdict=ready，被审提交 0de702c/CODE 376756e2…）后做实现收尾并重跑，结果不变：运行器退出码按结果分类（4 有失败 > 2 结果缺失 > 3 有跳过 > 5 写入量不符，Gradle 原始码只留日志）、集成加 --continue、删未用版本目录条目、测试代码显式 opt-in ExperimentalCoroutinesApi（提交 02296f7、7631cb1、c59ff24；其中 7631cb1 的 import 写错被运行器按退出码 2 当场拦下，c59ff24 修正）。收尾还包括尚未经真机验证的亮屏前置（运行器保持常亮并恢复、设备用例开头断言亮屏未锁），只影响设备运行器与设备用例的真机分支，不在本记录覆盖范围内。 2026-12-02 重绑收尾提交 0156d87（第 3 轮审查记录项 IR2-16/17 的处理：设备运行器 adb 失败一律按环境缺失、头注释对齐 README、恢复现场逐项尽力）：单元 36 + 对真实 services/api 的集成 14 + 应用层单元 4 例全部通过、无跳过，写入增量 {"patients":7,"families":1,"memberships":1}，BUILD SUCCESSFUL in 18s，日志 230 行；同一提交的 JVM 排练 normal 模式 4/4（只是上真机前的自查，不是证据）。 2026-12-03 CHG-006 规约批次后重绑（SLC-002 契约落地 → contract.generated.json 含 21 个操作；SLC-001 四个操作未变）：在提交 74605d7 的干净克隆上先 npm run build 再跑运行器，单元 36 + 集成 14 + 应用层单元 4 例全部通过、无跳过，写入增量 {"patients":7,"families":1,"memberships":1} 与期望一致，RESULT PASS，日志 230 行。TASK-002 的 cases 自本批起为 AC-003/004/005 + AC-403（设备层口径改为模拟器三模式，DEC-011）；本记录仍只声明 AC-003/004/005。 2026-12-03 CHG-006 规约批次后重绑（SLC-002 契约落地 → contract.generated.json 含 21 个操作；SLC-001 四个操作未变）：在提交 b0619f7 的干净克隆上先 npm run build 再跑运行器（74605d7 上同法跑过一次，结果相同），单元 36 + 集成 14 + 应用层单元 4 例全部通过、无跳过，写入增量 {"patients":7,"families":1,"memberships":1} 与期望一致，RESULT PASS，日志 230 行。TASK-002 的 cases 自本批起为 AC-003/004/005 + AC-403（设备层口径改为模拟器三模式，DEC-011）；本记录仍只声明 AC-003/004/005。 2026-12-03 CHG-006 规约批次后重绑（SLC-002 契约落地 → contract.generated.json 含 21 个操作；SLC-001 四个操作未变）：在提交 c41b393 的干净克隆上先 npm run build 再跑运行器（74605d7、b0619f7 上同法各跑过一次，结果相同）；同提交的 run-device.mjs 改动（准备阶段读取并打印设备来源 fingerprint/sdk/hardware/qemu/avd/宿主机 KVM，写入报告 provenance）只影响真机/模拟器分支，本记录不覆盖、未经设备验证，单元 36 + 集成 14 + 应用层单元 4 例全部通过、无跳过，写入增量 {"patients":7,"families":1,"memberships":1} 与期望一致，RESULT PASS，日志 230 行。TASK-002 的 cases 自本批起为 AC-003/004/005 + AC-403（设备层口径改为模拟器三模式，DEC-011）；本记录仍只声明 AC-003/004/005。 2026-12-03 CHG-006 规约批次后重绑（SLC-002 契约落地 → contract.generated.json 含 21 个操作；SLC-001 四个操作未变）：在提交 74fada0 的干净克隆上先 npm run build 再跑运行器（74605d7、b0619f7、c41b393 上同法各跑过一次，结果相同）；同提交的 run-device.mjs 改动（准备阶段读取并打印设备来源 fingerprint/sdk/hardware/characteristics/qemu/avd/宿主机 KVM，写入报告 provenance）只影响真机/模拟器分支，本记录不覆盖、未经设备验证，单元 36 + 集成 14 + 应用层单元 4 例全部通过、无跳过，写入增量 {"patients":7,"families":1,"memberships":1} 与期望一致，RESULT PASS，日志 230 行。TASK-002 的 cases 自本批起为 AC-003/004/005 + AC-403（设备层口径改为模拟器三模式，DEC-011）；本记录仍只声明 AC-003/004/005。 2026-12-03 CHG-006 规约批次后重绑（SLC-002 契约落地 → contract.generated.json 含 21 个操作；SLC-001 四个操作未变）：在提交 0fa77df 的工作克隆干净检出上先 npm run build 再跑运行器（74605d7、b0619f7、74fada0 上同法各跑过一次，结果相同；第五轮审查员另在一次性克隆上复跑 74fada0，结果逐字节一致）；同提交的 run-device.mjs 改动（准备阶段读取并打印设备来源 fingerprint/sdk/hardware/characteristics/qemu/avd/宿主机 KVM，写入报告 provenance）只影响真机/模拟器分支，本记录不覆盖、未经设备验证，单元 36 + 集成 14 + 应用层单元 4 例全部通过、无跳过，写入增量 {"patients":7,"families":1,"memberships":1} 与期望一致，RESULT PASS，日志 230 行。TASK-002 的 cases 自本批起为 AC-003/004/005 + AC-403（设备层口径改为模拟器三模式，DEC-011）；本记录仍只声明 AC-003/004/005。
+output_path: evidence/task-002-integration.log
+spec_digest: f0a03e04a2a8076d9c808a7d0cb9baaa0355f3abd4ba1a351c31f0f5cdb9bc15
+task: TASK-002
+timestamp: 2026-12-03T09:08:19.106Z
+
+$ evidence/task-002-integration.log 头 5 行 + RESULT/计数/增量行
+repo: /home/fhdev/fh-android-work
+gradle: /home/fhdev/fh-android-work/apps/android/gradlew
+node: v24.22.3  时间: 2026-12-03T09:08:19.106Z
+git: 0fa77dfa3e2cf6f28027a9e7242acba5a663a1ea（工作区干净）
+[pg] The files belonging to this database system will be owned by user "fhdev".
+...
+4:git: 0fa77dfa3e2cf6f28027a9e7242acba5a663a1ea（工作区干净）
+218:[junit] 单元（MockWebServer / 状态机 / 输入校验）: 36 个用例，失败 0，跳过 0（4 个结果文件）
+219:[junit] 集成（真实 services/api）: 14 个用例，失败 0，跳过 0（1 个结果文件）
+220:[junit] 应用单元（界面层状态，不含设备用例）: 4 个用例，失败 0，跳过 0（1 个结果文件）
+221:[db] 写入增量 {"patients":7,"families":1,"memberships":1}，期望 {"patients":7,"families":1,"memberships":1}
+222:RESULT PASS
+
+$ wc -l
+230 evidence/task-002-integration.log
+$ 凭证扫描
+0
+0 命中
+$ changes/006 中关于 TASK-002 证据重跑与工作克隆的措辞（IR5A-03 核实）
+20:- **快照清单**（`specs/snapshot-inputs.json`）：代码清单 exclude_components 补 `.kotlin`、exclude_names 补 `local.properties`——同一提交在「编译过的树」与「干净树」摘要不再不同（TASK-002 note 记录的盲区：22609af 在干净克隆 1d4d144c…、在构建克隆 e7fab4f2…）。本批起 code_digest 一律在干净检出上计算（AGENTS.md 规则 7、workflow.md、evidence/README.md 同步）。
+34:- `evidence/task-002-integration.json`：SPEC 过期；CODE `1d4d144c…` → `4bad894f…`（收口时设备运行器 `tests/android/run-device.mjs` 新增设备来源记录，DEC-011，提交 74fada0；apps/android 未动）→ 服务器工作克隆干净检出同名重生成（`run-integration.mjs`，36+14+4，RESULT PASS）。
+41:当前文件快照及执行证据：SPEC_SHA256=`f0a03e04a2a8076d9c808a7d0cb9baaa0355f3abd4ba1a351c31f0f5cdb9bc15`（`65e2ef64…` → `e686b778…`（74605d7，审查所审）→ 本值（b0619f7 收口修正：IR6-03/04/05/08 + SLC-002 翻 ready）），TASK_DEFINITIONS_SHA256=`762973e9db471aaf824cef17287613bf82a720cc4e10bba89beb52ee381bf8dd`（`1f825e0a…` → 本值；收口只改 note，不在摘要内），TASK-001 范围代码摘要=`8f7c3ca37fb8f8d927bb80bd7eb8a0967418bca3f72b545954f5fa9914012062`（`268fc33a…` → 本值，仅因 contract.generated.json 重新生成），TASK-002 范围代码摘要=`4bad894f98d31e350c3d09b8f99986215c8058a87549efa58694463908b8f62a`（`1d4d144c…` → 本值，仅因 tests/android/run-device.mjs 来源记录与 README），全量代码摘要=`827ee690a498358b4e2af45bf35538c5a76f778128382db740ffafd52c8fb0c9`（提交 74fada0）。
+43:执行记录（+08:00，2026-12-03）：契约生成一次性脚本（`output/family-health-slc002-contract-gen/`，不入库，有幂等防护）→ `check_specs.py` 只剩验收映射类失败 → 契约测试首轮 1 项失败（生成物响应头缺 `required: true`，脚本 `header()` 只在 false 时写键）→ 修复后 4/4；集成 14/14 本机通过（embedded-postgres，非 root）；验收/切片/决策/任务脚本写入后 `check_specs.py` 只剩「证据过期/就绪记录过期」16 条；检查器加固后自测 36 项，2 项因证据未重绑暂红（夹具要求全绿）。命令：`cd services/api && npm run build && npm run test:contract && npm run test:integration` → 4/4 + 14/14；`python3 tools/check_specs.py` → FAIL 16（全部为待重绑项）；`python3 -m unittest tools/tests/test_check_specs.py` → 34/36（2 项待重绑）。收口（14:40–15:00）：就绪审查 verdict=ready/rebind_ready → 按其 findings 修规约并翻 SLC-002 ready（b0619f7）→ 契约生成物重新生成 → TASK-001 证据本机重生成（4/4 + 14/14）→ TASK-002 证据在服务器工作克隆（`git status` 干净的检出）重跑（36+14+4，RESULT PASS；审查员另在一次性克隆上独立复跑，结果逐字节一致）→ 就绪记录重绑（SLC-001 history 新增 CHG-006 条目、SLC-002 新记录）→ `check_specs.py` 只剩 TASK-001/TASK-002 审查记录两项待新轮次替换。
+
+$ evidence/README.md 中 TASK-002 审查记录句子（收口须同步）
+7:task-001-review.json/.log 与 reviews/001-implementation.md 是第一轮独立审查（claude-sonnet-5-5，verdict ready，IR1-01~06）；task-001-review-2.* 与 reviews/001-implementation-2.md 是第二轮复审（IR1-01/02/03/05/06 resolved，新增 IR2-01/02）；task-001-review-3.* 与 reviews/001-implementation-3.md 是第三轮复审（核实 IR2-01，新增 IR3-01）；task-001-review-4.* 与 reviews/001-implementation-4.md 是 CHG-004 后第四轮（verdict blocked：IR4I-01 记录声称的 harness 契约驱动改造不存在；已修复）；task-001-review-5.* 与 reviews/001-implementation-5.md 是第五轮复核（verdict ready：IR4I-01/03 resolved，IR4I-02 随 CHG-004 收口）；task-001-review-6.* 与 reviews/001-implementation-6.md 是 CHG-005 后第六轮（verdict ready：契约/实现/测试零改动，证据重绑到新规约）；task-001-review-7.* 与 reviews/001-implementation-7.md 是 CHG-006 后第七轮（verdict ready：TASK-001 范围唯一变化是重新生成的 contract.generated.json，SLC-001 四操作与 16 个引用组件逐字节未变、共享 Error 仅加性放宽，审查员独立复现生成物与 4/4 + 14/14）。审查记录同样绑定 spec_digest 与该任务范围的 code_digest，修复后即过期，仅作追溯；当前有效、被 TASK-001 引用的是 task-001-review-7。contract/integration 证据按 TASK-001 范围摘要 8f7c3ca3… 重生成（CHG-006：生成物并入 SLC-002 契约；268fc33a…、5ed2d4bb… 等旧版本与更早的全量摘要 1eba3783… 见 git 历史）。仍 open 的非阻断项：IR2-02（缓存键无回归断言，固有限制）、IR4-04 与同族的 IR5-04（范围外/排除面不作废，有意边界）、IR7I-03（生成器 deref 丢弃 $ref 同级键，纯文档字段，接受为既有语义）；IR1-04、IR3-01 已在 CHG-004 解决，IR4-03、IR3-05 已在 CHG-005 解决；规约检查工具的 IR5-01（low）/IR5-02/03（info）已在 CHG-006 关闭（tools/check_specs.py 加固，见 changes/006 与 reviews/001-slice-readiness.json 的 resolution）。
+9:TASK-002（SLC-001 Android 客户端首切片，进行中）已产生 integration 与 independent_review 两层证据，**device 层仍缺**：task-002-integration.json/.log（EV-TASK-002-INTEGRATION，layer=integration）是客户端代码对真实 services/api 的集成验证（单元 36 + 集成 14 + 应用层单元 4），cases 只声明 AC-003/004/005，不代表真机；task-002-review.json/.log 与 reviews/002-implementation{,-2,-3,-4}.md 是四轮独立审查（claude-sonnet-5-5：第 1 轮 blocked，第 2/3/4 轮 ready；当前有效、被 TASK-002 引用的是 task-002-review）。两者均绑定当前 spec_digest 与 TASK-002 范围的 code_digest 1d4d144c…（实现提交 0de702c 加收尾提交至 0156d87）。JVM 排练（Robolectric）报告不入本目录、不作证据。设备层口径自 CHG-006（DEC-011）起：TASK-002 的 device 证据是 AC-403「Android 模拟器三模式」（normal/large-font/talkback），`evidence/task-002-device.json` 的 cases 必须是 `["AC-403"]`、environment 必须写明 AVD 配置、`ro.build.fingerprint`、有无 KVM、启动命令、TalkBack 来源与 sha256（运行器会在日志里打印 `[device] 来源: …` 一行，须原样附上）；模拟器证据不得写成真机，AC-401（真机）原文不动、留给 SLC-005 发布前验收。拿到 device 证据并经 IR2-18 确认前 TASK-002 不会 done，AC 状态保持 specified。仍 open 的非阻断项：IR2-05/07/11（接受为边界）、IR2-06（已以 DEC-021「客户端幂等键只在进程内存活」写入规约关闭）、IR2-18（亮屏/锁屏行为待设备层）、IR2-19/20（运行器日志精度，无需改动），清单见 task-002-review.json 的 findings 与 specs/tasks.json 的 TASK-002 note。
+$ specs/acceptance.json AC-403 原文
+
+$ specs/tasks.json TASK-002 状态与 cases
+{"id": "TASK-002", "status": "in_progress", "cases": ["AC-003", "AC-004", "AC-005", "AC-403"], "evidence": ["evidence/task-002-integration.json", "evidence/task-002-review.json"], "note": "DEC-006/DEC-008 已采纳；需 TASK-001 完成并提供契约实现；不得把HTML模拟当真机验收。AC-401 属 SLC-005 的设备验收用例，按基线设计由本任务提前执行（Android 连接首切片时验证可读性），SLC-005 实现时复用该证据、不重复声称（此口径已被 2026-12-03 DEC-011 取代：设备证据改走 AC-403 模拟器三模式，AC-401 留给 SLC-005 真机）。 2026-12-02 进入实现：工具链版本经服务器冒烟锁定（Gradle 8.14.3 / AGP 8.13.2 / Kotlin 2.2.21 / Compose BOM 2025.12.01 / OkHttp 5.4.0 / JDK 17 / compileSdk 36 / minSdk 29）；设备证据待用户以 T3 链接环境提供真机后执行。 2026-12-02 integration 证据 EV-TASK-002-INTEGRATION 重绑实现提交 c59ff24（TASK-002 范围 CODE 74a0f671…；实现提交 0de702c 加收尾提交 02296f7/7631cb1/c59ff24，已含第 1 轮审查修复）：单元 36 + 对真实 services/api 的集成 14 + 应用层单元 4 例全部通过、无跳过，数据库写入增量与期望一致；只覆盖 AC-003/004/005 的客户端-服务端行为，不代表真机（AC-401 待 device 层）。第 1 轮独立审查 verdict=blocked（reviews/002-implementation.md），阻断项 IR2-01/02/03 已修复；第 2 轮独立审查 verdict=ready（reviews/002-implementation-2.md，绑定 0de702c/CODE 376756e2…），记录项 IR2-05/07/11 无需改动、IR2-06（幂等键不跨进程存活）待记入切片边界备注，IR2-14/15 已在收尾提交中处理（删未用版本条目；运行器退出码按结果分类，不再外传 Gradle 原始码）。收尾提交还补了真机亮屏前置（运行器保持常亮并恢复、设备用例开头断言亮屏未锁），只经 JVM 排练编译与 normal 模式通过，未经真机验证；收尾提交本身尚无独立审查，第 3 轮（增量）审查待出。JVM 排练（Robolectric）只是上真机前的自查、不是证据：normal 与 large-font 模式各 4/4 通过，talkback 模式按设计拒绝；排练中发现并修复两处真实缺陷（档案行被拆成两个读屏焦点；创建状态不可观察，提交后按钮仍可点、再点会换新的幂等键多建一条）。 第 3 轮（增量）独立审查 verdict=ready（reviews/002-implementation-3.md，绑定 098afdc/CODE 74a0f671…：确认 IR2-14/15 关闭，IR2-06 仍待规约侧备注；新记录项 IR2-16/17/18）：IR2-16（运行器头注释滞后）与 IR2-17（设备中途离线时 adb 裸调用以退出码 1 带堆栈退出）已在收尾提交 0156d87 处理，恢复现场同时改为逐项尽力；integration 证据重绑 0156d87（TA
+
+$ specs/decisions.json DEC-011 / DEC-021
+DEC-011 | status: adopted | AC-401 原文（真机）一字不动，留给 SLC-005 发布前验收；新增 AC-403「Android 模拟器三模式」作为 TASK-002 的 device 层证据口径。模拟器证据必须标明来源（AVD 配置、系统指纹、有无 KVM、启动命令），不冒充真机；模拟器 ≠ 真机，HTML 模拟 ≠ 验收。经用户 2026-12-03 选定提案 A；可逆，改回真机口径须用户确认。
+DEC-021 | status: adopted | Android 客户端为一次逻辑创建生成的幂等键只在应用进程内保持；进程被回收后重试视为新的逻辑创建，可能产生重复档案，需人工处理。首版不做跨进程持久化（IR2-06 记录的边界）。
+$ git diff changes/006-slc002-spec-and-device-scope.md（工作区 vs HEAD，主代理本轮手改内容）
+diff --git a/changes/006-slc002-spec-and-device-scope.md b/changes/006-slc002-spec-and-device-scope.md
+index 54040fc..5b69410 100644
+--- a/changes/006-slc002-spec-and-device-scope.md
++++ b/changes/006-slc002-spec-and-device-scope.md
+@@ -21,23 +21,23 @@
+ - **文本规约**：`specs/domain.md`（上传 API 已细化、字段状态与候选写入规则、DuplicateLink、删除期限 30 天）、`specs/product.md`（云厂商已定、仍 open 项更新）、`specs/workflow.md`（DEC-011 口径与干净检出）、`specs/contracts/README.md`（覆盖两个切片、生成器约束、POST 规则）、`AGENTS.md`（规则 7 补 in_progress 证据、干净检出、设备来源一致；生成物只能重新生成；外部凭证只经安全输入）。
+ - **纯文档**（不在任何摘要内）：`README.md` 更新为当前真实状态；`docs/device-emulator-runbook.md` 顶部加 2026-12-03 更新（模拟器三模式是 device 证据但只支撑 AC-403，cases 必须写 AC-403）。
+ 
+-影响的RQ、INV、SLC、operationId、AC、TASK：RQ-001~016 期望与状态不变；INV-001~012 不变。SLC-002 outline → specified；SLC-006 新立；SLC-005 增 AC-403。operationId 新增 17 个（见上）。AC 新增 16 条（107~121、403），AC-104/106 归属改 SLC-006，AC-101~014 状态仍为 specified（翻 verified 需要运行证据逐条声明覆盖，本批不做）。TASK-002 cases 改；TASK-003~006 新立。
++影响的RQ、INV、SLC、operationId、AC、TASK：RQ-001~016 期望与状态不变；INV-001~012 不变。SLC-002 outline → specified → ready（就绪审查 verdict=ready 后翻）；SLC-006 新立；SLC-005 增 AC-403。operationId 新增 17 个（见上）。AC 新增 16 条（107~121、403），AC-104/106 归属改 SLC-006，AC-101~014 状态仍为 specified（翻 verified 需要运行证据逐条声明覆盖，本批不做）。TASK-002 cases 改；TASK-003~006 新立。
+ 
+ 是否改变共享/删除/费用/首版范围及已有授权依据：删除语义由「待确认、不采用 30 天默认值」改为用户采纳的回收站 30 天 + 任何有效成员可删除/恢复/改归属（DEC-017/018，用户 2026-12-03「其他按建议」）；共同可见不变；费用：腾讯云 OCR 已开通、有免费额度，真实接入前先做质量试验并报费用预估（DEC-012），不在本批产生费用；首版范围不变（SLC-006 只是拆分，不新增功能）。
+ 
+-数据迁移、兼容、异步任务与回退影响：无生产数据、无迁移。SLC-001 四个操作的路径、参数、状态码、成功响应与全部原 schema 逐字节未变（已用脚本比对 HEAD 版本），只有共享 Error.code 枚举追加三个值；contract.generated.json 仍含全部 21 个操作，本机 SLC-001 集成 14/14 照常通过。识别任务执行器在 API 进程内、完成时只写仍为 pending 的字段——属 TASK-004 实现约束，无既有异步任务。回退 = 恢复本批文件并重新重绑（代价同等一次重绑）。
++数据迁移、兼容、异步任务与回退影响：无生产数据、无迁移。SLC-001 四个操作对象（路径、方法、参数、全部响应与描述）与其引用的 16 个组件逐字节未变（主代理脚本比对 + 独立审查员复比），共享 Error 的增量只有两处：`code` 枚举追加 PAYLOAD_TOO_LARGE/VERSION_CONFLICT/STATE_CONFLICT，以及新增**可选**属性 `conflict`（$ref VersionConflictDetail，仅 VERSION_CONFLICT 时返回；required 未变）——均为加性，SLC-001 无任何端点能产生 VERSION_CONFLICT，响应集合不变（IR6-01 更正了本句原先「只有枚举 +3」的不完整表述）；根键 `x-slice` → `x-slices`，`x-idempotency` 只追加 `deletion`。contract.generated.json 仍含全部 21 个操作，本机 SLC-001 集成 14/14 照常通过。识别任务执行器在 API 进程内、完成时只写仍为 pending 的字段——属 TASK-004 实现约束，无既有异步任务。回退 = 恢复本批文件并重新重绑（代价同等一次重绑）。
+ 
+ 需要重验或失效的证据（全部既有证据因 SPEC 变化过期，一次性重绑）：
+ - `reviews/001-slice-readiness.json`：SLC-001 就绪记录须重绑到新 SPEC 与 TASKDEF（`e686b778…` / `762973e9…`），经独立审查（本批合并 SLC-002 新审与 SLC-001 重绑复核）。
+-- `evidence/task-001-{contract,integration}.json`：同名重生成（contract.generated.json 变化 → TASK-001 范围 CODE `268fc33a…` → `5ed2d4bb…`；命令 `cd services/api && npm test`：4/4 + 14/14）。
++- `evidence/task-001-{contract,integration}.json`：同名重生成（contract.generated.json 两次重新生成 → TASK-001 范围 CODE `268fc33a…` → `5ed2d4bb…`（74605d7）→ `8f7c3ca3…`（b0619f7，收口修正改了 openapi 描述）；命令 `cd services/api && npm run build && npm run test:contract && npm run test:integration`：4/4 + 14/14，本机）。
+ - `evidence/task-001-review-6.json` → 第七轮复核出具 review-7 并替换引用（review-6 原样保留仅追溯）。
+-- `evidence/task-002-integration.json`：SPEC 过期，CODE `1d4d144c…` 不变（apps/android、tests/android 未动）→ 同名重生成（服务器 `run-integration.mjs`）。
++- `evidence/task-002-integration.json`：SPEC 过期；CODE `1d4d144c…` → `4bad894f…`（收口时设备运行器 `tests/android/run-device.mjs` 新增设备来源记录，DEC-011，提交 74fada0；apps/android 未动）→ 服务器工作克隆干净检出同名重生成（`run-integration.mjs`，36+14+4，RESULT PASS）。
+ - `evidence/task-002-review.json`：第五轮（增量）复核 ready 后替换引用。
+ - `evidence/baseline-check.*`：重跑（EV-SPEC-006），上一版归档 baseline-check-005。
+-- `evidence/toolchain-002.*`：layer=spec_check 绑定旧 SPEC → 重跑 verify-toolchain 脚本重生成。
++- `evidence/toolchain-002.*`：只是环境冒烟记录，不被任何任务/切片引用、不进门禁，本批不重跑（文件内无 spec_digest 字段）。
+ 
+-独立审查结论、遗留问题：待本批独立审查出具后补填（SLC-002 就绪审查 + SLC-001 重绑复核，claude-sonnet-5-5；TASK-001/TASK-002 增量复核）。已知遗留（非阻断，维持）：IR2-02、IR4-04/IR5-04、IR2-05/07/11、IR2-19/20；IR2-18 随 AC-403 模拟器证据确认；IR5-01/02/03 本批关闭；IR2-06 本批以 DEC-021 记录关闭。
++独立审查结论、遗留问题：**SLC-002 就绪审查 + SLC-001 重绑复核 + 检查器变更审查**（claude-sonnet-5-5，报告 `reviews/002-slice-readiness.md`，所审提交 74605d7 / SPEC `e686b778…`）：`VERDICT: SLC-002=ready SLC-001-REBIND=rebind_ready`，0 阻断、8 条 findings（IR6-01~08）全部在收口提交处理：IR6-01（high）本记录「只有枚举 +3」表述不完整 → 已更正（见上「数据迁移」节）；IR6-02（high）evidence/README.md 未同步 → 已同步；IR6-03（medium）updateDocument 四 action 前置状态矩阵 → 契约描述与切片写明（set/clear 任意状态；accept/dismiss 只允许 pending 且有候选；三种动作都清空候选，候选只能由重新识别产生）；IR6-04（low）DELETE 类措辞收窄、cancelUploadSession 无版本先到者胜；IR6-05（low）completeUpload 重放遇已删除/已清除资料 404；IR6-06/07（note 口径）已改；IR6-08（info）DEC-011 authority 改 user。检查器变更 a–f 全部「成立、不构成弱化」，变红实验 E1–E4 实证；IR5-01/02/03 关闭。IR6-03/05 的澄清由主代理选定读法（clear 清空候选、重放 404），**未经审查员二次复核**，记入 `reviews/002-slice-readiness.json` 的 history 与 limitations；实现 TASK-003/004 须按当前契约文本，改读法先改规约。**TASK-001 第七轮 / TASK-002 第五轮**：REVIEW_PENDING已知遗留（非阻断，维持）：IR2-02、IR4-04/IR5-04、IR2-05/07/11、IR2-19/20；IR2-18 随 AC-403 模拟器证据确认；IR5-01/02/03 本批关闭；IR2-06 本批以 DEC-021 记录关闭。
+ 
+-当前文件快照及执行证据：SPEC_SHA256=`e686b7783db4ab93dc4ff4431a3f5db2e929ea84fb6c286861596b734c8f0e09`（`65e2ef64…` → 本值），TASK_DEFINITIONS_SHA256=`762973e9db471aaf824cef17287613bf82a720cc4e10bba89beb52ee381bf8dd`（`1f825e0a…` → 本值），TASK-001 范围代码摘要=`5ed2d4bbb0bbe601356ef285e727f9c5e52b447c24d13d2beca91651f8d6de43`（`268fc33a…` → 本值，仅因 contract.generated.json 重新生成），TASK-002 范围代码摘要=`1d4d144c5793dc9b4fde297a611604d098b2f96589918ee5d6b84bcf74efe42a`（不变），全量代码摘要=`00a0816113a9c8d190e2ea7f420261533233fbbb0afb646650f0393052e1ce3f`。以上为本批提交时的值；独立审查若要求改规约，以收口提交的值为准并在此更新。
+-本变更触及文件：`specs/contracts/openapi.json`、`services/api/src/http/contract.generated.json`（生成物）、`specs/acceptance.json`、`specs/slices.json`、`specs/slices/002-intake-recognition-review.md`（新）、`specs/slices/001-family-access.md`、`specs/decisions.json`、`specs/tasks.json`、`specs/snapshot-inputs.json`、`specs/domain.md`、`specs/product.md`、`specs/workflow.md`、`specs/contracts/README.md`、`tools/check_specs.py`、`tools/tests/test_check_specs.py`、`AGENTS.md`、`README.md`、`docs/device-emulator-runbook.md`、本文件。
+-执行记录（+08:00，2026-12-03）：契约生成一次性脚本（`output/family-health-slc002-contract-gen/`，不入库，有幂等防护）→ `check_specs.py` 只剩验收映射类失败 → 契约测试首轮 1 项失败（生成物响应头缺 `required: true`，脚本 `header()` 只在 false 时写键）→ 修复后 4/4；集成 14/14 本机通过（embedded-postgres，非 root）；验收/切片/决策/任务脚本写入后 `check_specs.py` 只剩「证据过期/就绪记录过期」16 条；检查器加固后自测 36 项，2 项因证据未重绑暂红（夹具要求全绿）。命令：`cd services/api && npm run build && npm run test:contract && npm run test:integration` → 4/4 + 14/14；`python3 tools/check_specs.py` → FAIL 16（全部为待重绑项）；`python3 -m unittest tools/tests/test_check_specs.py` → 34/36（2 项待重绑）。
++当前文件快照及执行证据：SPEC_SHA256=`f0a03e04a2a8076d9c808a7d0cb9baaa0355f3abd4ba1a351c31f0f5cdb9bc15`（`65e2ef64…` → `e686b778…`（74605d7，审查所审）→ 本值（b0619f7 收口修正：IR6-03/04/05/08 + SLC-002 翻 ready）），TASK_DEFINITIONS_SHA256=`762973e9db471aaf824cef17287613bf82a720cc4e10bba89beb52ee381bf8dd`（`1f825e0a…` → 本值；收口只改 note，不在摘要内），TASK-001 范围代码摘要=`8f7c3ca37fb8f8d927bb80bd7eb8a0967418bca3f72b545954f5fa9914012062`（`268fc33a…` → 本值，仅因 contract.generated.json 重新生成），TASK-002 范围代码摘要=`4bad894f98d31e350c3d09b8f99986215c8058a87549efa58694463908b8f62a`（`1d4d144c…` → 本值，仅因 tests/android/run-device.mjs 来源记录与 README），全量代码摘要=`827ee690a498358b4e2af45bf35538c5a76f778128382db740ffafd52c8fb0c9`（提交 74fada0）。
++本变更触及文件：`specs/contracts/openapi.json`、`services/api/src/http/contract.generated.json`（生成物）、`specs/acceptance.json`、`specs/slices.json`、`specs/slices/002-intake-recognition-review.md`（新）、`specs/slices/001-family-access.md`、`specs/decisions.json`、`specs/tasks.json`、`specs/snapshot-inputs.json`、`specs/domain.md`、`specs/product.md`、`specs/workflow.md`、`specs/contracts/README.md`、`tools/check_specs.py`、`tools/tests/test_check_specs.py`、`AGENTS.md`、`README.md`、`docs/device-emulator-runbook.md`、本文件。收口提交另触及：`tests/android/run-device.mjs`、`tests/android/README.md`（设备来源记录）、`evidence/README.md`、`reviews/001-slice-readiness.json`、`reviews/002-slice-readiness.{md,json}`、`evidence/task-001-{contract,integration}.*`、`evidence/task-002-integration.*`、`evidence/task-001-review-7.*`、`evidence/task-002-review-5.*`、`evidence/baseline-check.*`（上一版归档 baseline-check-005）。
++执行记录（+08:00，2026-12-03）：契约生成一次性脚本（`output/family-health-slc002-contract-gen/`，不入库，有幂等防护）→ `check_specs.py` 只剩验收映射类失败 → 契约测试首轮 1 项失败（生成物响应头缺 `required: true`，脚本 `header()` 只在 false 时写键）→ 修复后 4/4；集成 14/14 本机通过（embedded-postgres，非 root）；验收/切片/决策/任务脚本写入后 `check_specs.py` 只剩「证据过期/就绪记录过期」16 条；检查器加固后自测 36 项，2 项因证据未重绑暂红（夹具要求全绿）。命令：`cd services/api && npm run build && npm run test:contract && npm run test:integration` → 4/4 + 14/14；`python3 tools/check_specs.py` → FAIL 16（全部为待重绑项）；`python3 -m unittest tools/tests/test_check_specs.py` → 34/36（2 项待重绑）。收口（14:40–15:00）：就绪审查 verdict=ready/rebind_ready → 按其 findings 修规约并翻 SLC-002 ready（b0619f7）→ 契约生成物重新生成 → TASK-001 证据本机重生成（4/4 + 14/14）→ TASK-002 证据在服务器工作克隆（`git status` 干净的检出）重跑（36+14+4，RESULT PASS；审查员另在一次性克隆上独立复跑，结果逐字节一致）→ 就绪记录重绑（SLC-001 history 新增 CHG-006 条目、SLC-002 新记录）→ `check_specs.py` 只剩 TASK-001/TASK-002 审查记录两项待新轮次替换。
+
+$ git diff --stat（工作区全部改动）
+ changes/006-slc002-spec-and-device-scope.md | 18 +++---
+ evidence/README.md                          |  8 ++-
+ evidence/task-001-contract.json             | 10 ++--
+ evidence/task-001-contract.log              | 15 ++---
+ evidence/task-001-integration.json          | 10 ++--
+ evidence/task-001-integration.log           | 91 ++++++++++++++---------------
+ evidence/task-002-integration.json          | 10 ++--
+ evidence/task-002-integration.log           | 42 ++++++-------
+ reviews/001-slice-readiness.json            | 39 ++++++++-----
+ specs/tasks.json                            |  4 +-
+ 10 files changed, 128 insertions(+), 119 deletions(-)
+$ acceptance.json 顶层结构
+dict ['version', 'note', 'cases']
+
+$ AC-403 / AC-401 原文
+527:      "id": "AC-401",
+528-      "title": "Android 与可读性",
+529-      "slice": "SLC-005",
+530-      "requirements": [
+531-        "RQ-001",
+--
+929:      "id": "AC-403",
+930-      "title": "Android 模拟器三模式",
+931-      "slice": "SLC-005",
+932-      "requirements": [
+933-        "RQ-001",
+$ TASK-002 note 末 1200 字（尾部轮次记录）
+ verdict=ready（reviews/002-implementation-4.md，绑定 0156d87/CODE 1d4d144c…；IR2-16/17 确认关闭，新记录项 IR2-19/20 无需改动），独立审查证据记为 evidence/task-002-review.json。实现侧四轮审查收口，0156d87 可以上真机；TASK-002 仍 in_progress，只差 device 层证据（AC-401，normal/large-font/talkback 三模式，IR2-18 随之确认）。 注：检查器只在任务 done 时才校验 evidence 列表，in_progress 期间的 PASS 不证明证据新鲜；已用一次性副本把 TASK-002 硬标 done 做变红演练——因缺 device 层与 AC-401 运行证据而失败、无任何过期类报错，说明现有两份证据绑定有效；「in_progress 任务也校验证据新鲜度」列为下次 tools/ 变更的改进项。 设备层下一步：用户将改在另一环境（VM-0-3-opencloudos）用 Android 模拟器预演 normal/large-font/talkback 三模式，步骤见 docs/device-emulator-runbook.md（纯文档，不改变任何摘要）。AC-401 文案要求真机：模拟器预演只用于提前暴露问题，不作 device 证据、不改任务状态；是否让模拟器计入设备层属用户级决策（需规约变更并重绑全部证据），未采纳前仍以真机三模式收口。 检查器盲区（新，2026-12-02）：代码摘要按文件系统取清单，被 .gitignore 忽略的本地产物（实测 apps/android/.kotlin/errors/*.log、local.properties）不在排除项里——同一提交 22609af 在干净克隆算得 1d4d144c…，在跑过构建的服务器工作克隆算得 e7fab4f2…；现有证据均在干净检出上绑定，结论不受影响，但复核必须在干净克隆里做。下次 tools/ 变更时把 .kotlin、local.properties 等补进 exclude_components，并写明「摘要一律在干净检出上计算」。 2026-12-03 规约批次 CHG-006：设备层口径改为 AC-403「Android 模拟器三模式」（DEC-011；AC-401 真机原文留给 SLC-005），本任务 cases 以 AC-403 替换 AC-401；IR2-06（幂等键不跨进程存活）已记为 DEC-021 并补入切片文件。规约摘要变化后既有 integration/review 证据与 SLC-001 就绪记录一次性重绑（见 note 后续与 evidence/README.md）。
+
+$ 全量运行 check_specs.py（预期只剩待替换的审查记录对）
+FAIL: TASK-002 证据规约快照过期
+FAIL: TASK-002 缺当前代码证据
+EXIT=0
+$ check_specs.py 退出码（正确捕获）
+EXIT=1
+FAIL: TASK-002 证据规约快照过期
+FAIL: TASK-002 缺当前代码证据
+
+$ AC-401 全文
+{
+ "id": "AC-401",
+ "title": "Android 与可读性",
+ "slice": "SLC-005",
+ "requirements": [
+  "RQ-001",
+  "RQ-014"
+ ],
+ "invariants": [],
+ "kind": "boundary",
+ "given": "雾紫视觉、系统放大字体和TalkBack",
+ "when": "真机完成查档和返回",
+ "then": "核心内容可读可达，Android行为正确；未安装应用不能声称真机通过",
+ "operations": [],
+ "status": "specified",
+ "evidence": []
+}
+$ AC-403 全文
+{
+ "id": "AC-403",
+ "title": "Android 模拟器三模式",
+ "slice": "SLC-005",
+ "requirements": [
+  "RQ-001",
+  "RQ-014"
+ ],
+ "invariants": [],
+ "kind": "boundary",
+ "given": "雾紫视觉、系统放大字体和 TalkBack，在 Android 模拟器（emulator 37.3.10 + android-35 google_apis x86_64，AVD fh-api35）上",
+ "when": "以 normal、large-font、talkback 三模式完成查档和返回",
+ "then": "三模式用例全部通过且无跳过；证据标明模拟器来源（AVD 配置、系统指纹、有无 KVM）；模拟器证据只支撑本条，不冒充 AC-401 真机",
+ "operations": [],
+ "status": "specified",
+ "evidence": []
+}
+$ docs/device-emulator-runbook.md 与 README 新措辞交叉核对（关键句）
+3:> 用途：在 **VM-0-3-opencloudos**（另一台机器，无真机）上，用 Android 模拟器把 `run-device.mjs` 的三模式跑一遍。
+11:> **2026-12-03 更新（CHG-006 已落规约）**：用户采纳提案 A——AC-401 原文一字不动留给 SLC-005 发布前真机验收；**新增 AC-403「Android 模拟器三模式」**（`specs/acceptance.json`）与 DEC-011，TASK-002 的 cases 以 AC-403 替换 AC-401。因此模拟器三模式**是** device 层证据，但只支撑 AC-403：写成 `evidence/task-002-device.json` 时 cases 必须是 `["AC-403"]`，并在 environment 里写明 AVD 配置、`ro.build.fingerprint`、有无 KVM、启动命令、TalkBack 来源与 sha256。下文「路线甲/乙」的讨论与「不作 device 证据」的措辞写于决策前，保留作背景，以本更新为准。
+13:**AC-401 原文**（`specs/acceptance.json`）【已核实】：
+16:- when：**真机**完成查档和返回
+17:- then：核心内容可读可达，Android 行为正确；**未安装应用不能声称真机通过**
+19:所以：**模拟器三模式全过 ≠ AC-401 通过。** 模拟器报告不能写成 `evidence/task-002-device.json` 并声明覆盖 AC-401——那会是假证据。
+27:模拟器覆盖不到的：小米/华为/OPPO 等厂商 ROM 的差异、真实屏幕与系统版本碎片化、厂商版 TalkBack、真机的锁屏与电池策略。
+34:| AC-401 | 保持 `specified`，等以后任意一次真机三模式跑完再收 | 改文案「真机」→「Android 设备（真机或模拟器，须注明）」后翻 verified |
+38:建议走甲：规约里写「真机」是有意的；模拟器预演把问题提前暴露掉，最后只剩一次很短的真机收口。
+50:   都没有 → 只跑 normal + large-font，talkback 留给真机。**不要**用 `FH_TALKBACK_SERVICE` 指一个不是读屏的服务来凑开关——那是名不副实。
+51:3. **新 VM 怎么拿到仓库和工具链**：能否 `ssh root@1.15.62.20`（构建机，公网）；或那边有 GitHub 令牌。另外，如果把 VM-0-3 链接进 T3（Settings → Labs → Linked environments），原环境的 AI 可以直接过去执行这份手册。
+76:# KVM
+77:test -c /dev/kvm && test -r /dev/kvm && test -w /dev/kvm && echo KVM_OK || echo NO_KVM
+93:| **KVM** | 有 → 硬件加速，启动 1–2 分钟 | **无 → 只能 `-no-accel` 软件模拟**【待实测】：启动 10–30 分钟、用例 5–15 秒的等待可能超时。腾讯云 CVM/Lighthouse 一般不向内层 VM 暴露 KVM。跑不动就如实记「环境能力不足」，**不得放宽用例的等待时间来凑通过** |
+95:没有 KVM 且软件模拟确实跑不起来 → 这条路到此为止，回来再谈真机经 `adb tcpip`/无线调试接到构建机（路径 ①）。
+246:启动（KVM 需要用户可读写 `/dev/kvm`：`sudo groupadd -f kvm; sudo chgrp kvm /dev/kvm; sudo usermod -aG kvm fhdev`，重新登录生效）：
+251:# 有 KVM：
+253:# 无 KVM：在上面命令里加 -no-accel，并做好等 10–30 分钟的准备
+256:adb shell getprop ro.build.fingerprint; adb shell getprop ro.product.model   # sdk_gphone64_x86_64
+280:## 5. 跑三模式
+294:规则：**一次只跑一个 Gradle**；三个模式**串行**；按 normal → large-font → talkback 顺序。有 KVM 时首次编译约 5–8 分钟，之后每个模式 2–3 分钟。
+304:[junit] 真机（normal）: 4 个用例，失败 0，跳过 0（1 个结果文件）
+310:日志里的「真机」字样是运行器的既有标签，不代表这次是真机。
+329:- `tests/android/device/build/reports/device-*.json`（内容照原样，带回后按模拟器标注，不冒充真机）
+330:- `~/emu.log` 头 30 行、`emulator -version`、`getprop ro.build.fingerprint`、`nproc`/`free -g`、有无 KVM、模拟器完整启动命令行
+336:带回后的处理（CHG-006 后）：三模式全过且退出码 0 → 原环境写 `evidence/task-002-device.json`（layer=device，cases=`["AC-403"]`，environment 标明模拟器来源）→ TASK-002 翻 done；AC-401 保持 specified 等真机。任何一模式失败/跳过 → 只记 note，不写 device 证据。
+342:- 构建机 `1.15.62.20` 是用户在用的机器：不动既有内容，新装放 `/opt`，不在它上面装模拟器（无 KVM、磁盘只剩 5.5 GB）。
+345:- 模拟器 ≠ 真机（模拟器证据只支撑 AC-403，不冒充 AC-401），排练 ≠ 设备证据，HTML 模拟 ≠ 验收。
+353:1. **规约侧攒一次变更（CHG-006）**：IR2-06 切片边界备注写进 `specs/slices/001-family-access.md`；检查器自测 3 项失败（夹具过期）修复；`in_progress` 任务也校验证据新鲜度；IR5-01/02/03；AC-001~014 翻 verified；工具链版本记入 `decisions.json`。若选路线乙，把 AC-401 文案与 DEC-011 并入这一次。任何规约变更 → SPEC 摘要变 → 全部证据重绑 + 复核审查。
+354:2. **TASK-002 收口**（CHG-006 后口径）：模拟器三模式 device 证据 → `evidence/task-002-device.json`（cases 含 AC-403）→ IR2-18 确认 → 翻 `done`；AC-401 真机留给 SLC-005。
+
+$ IR5A-02 现状确认（不重审，只看是否仍为旧版）
+5:- 仓库：`https://github.com/ofofw/family-health.git`（私有），或构建机裸库 `ssh://root@1.15.62.20/opt/family-health`。main 顶端提交 `3da7518`。
+7:- TASK-002 目前只差 device 层。规约里的 AC-401 写明要求「真机」，所以这次模拟器运行只是预演：不算 device 证据，不能声称 AC-401 通过，也不能把 TASK-002 标成完成。
+14:- 仓库：clone 之后、**第一次跑 Gradle 之前**，核对 `git status` 干净，并计算 `python3 tools/check_specs.py --code-digest TASK-002`，必须等于 `1d4d144c5793dc9b4fde297a611604d098b2f96589918ee5d6b84bcf74efe42a`。构建跑过之后这个值会变，属于已知现象，届时要复核就用一次性克隆。
+34:- `env.md`：主机规格、有无 KVM、每个安装包的来源 URL 与 sha1 核对结果、`emulator -version`、系统镜像 fingerprint、模拟器完整启动命令、TalkBack 有无/版本/来源、仓库提交与 code_digest 核对值。
+$ harness.mjs 头部（startHarness 依赖）
+// 测试夹具：真实 PostgreSQL + services/api 构建产物。
+// 身份适配器与 SQL 种子都是测试夹具，只用于验证切片边界，不代表真实登录（DEC-005 未决）或真机验收。
+import EmbeddedPostgres from 'embedded-postgres';
+import { Pool } from 'pg';
+import { randomUUID } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import assert from 'node:assert';
+import { buildApp } from '../../services/api/dist/http/app.js';
+import { migrate } from '../../services/api/dist/db/migrations.js';
+import { validateResponse } from '../../services/api/dist/contract.js';
+
+import contract from '../../services/api/dist/http/contract.generated.json' with { type: 'json' };
+
+export const CURSOR_SECRET = randomUUID() + randomUUID();
+export const key = () => 'k-' + randomUUID();
+
+/** 夹具身份：`ok.<name>` 为有效会话，`revoked.<name>` 与其他一切为失效/错误凭证（字符集遵循 RFC 6750 b64token）。 */
+export function fixtureAuth(accounts) {
+  return {
+    async verify(token) {
+      const m = /^ok\.(.+)$/.exec(token ?? '');
+      if (!m || !accounts.has(m[1])) return null;
+      return { accountId: accounts.get(m[1]) };
+    },
+  };
+}
+
+export async function startHarness() {
+  const port = 55000 + Math.floor(Math.random() * 4000);
+  const dir = mkdtempSync(join(tmpdir(), 'fh-pg-'));
+  // PG 日志走 stderr：node --test 的子进程用 stdout 传序列化结果，日志打到 stdout 会偶发污染报告流
+  const pg = new EmbeddedPostgres({
+    databaseDir: dir, user: 'postgres', password: 'test', port, persistent: false,
+    initdbFlags: ['-A', 'trust'], postgresFlags: ['-k', dir],
+    onLog: msg => process.stderr.write(`[pg] ${msg}`),
+  });
+  await pg.initialise();
+  await pg.start();
+
+$ 本机演练前置
+tests/integration/node_modules 存在
+services/api/dist 存在
+tests/android/.gitignore:1:build/	tests/android/device/build/reports/device-normal.json
+apps/android/.gitignore:3:.kotlin/	apps/android/.kotlin/x
+apps/android/.gitignore:4:local.properties	apps/android/local.properties
+before 快照行数: 17
+$ ===== P1: 模拟器档全流程（无注入，fake gradle 失败→期望退出 2） =====
+P1 EXIT=6
+--- 关键行 ---
+run: 设备（真机或模拟器，来源见 [device] 行）  mode: normal（font_scale=1，TalkBack=关闭）  port: 3000  gradle: /tmp/fhr6/fake-gradle
+[adb] 设备: emulator-5554  sdk_gphone64_x86_64  Android 15（API 35）
+[device] 来源: fingerprint=google/sdk_gphone64_x86_64/emu64xa/android-15/AD1X.240930.004/dev-keys sdk=35 hardware=ranchu characteristics=emulator qemu=1 avd=fh-api35 宿主机KVM=no
+--- 报告 provenance ---
+{
+ "kind": "device",
+ "mode": "normal",
+ "provenance": {
+  "fingerprint": "google/oriole/oriole:15/AP4A.250105.002/12610006:user/release-keys",
+  "sdk": "35",
+  "hardware": "gs101",
+  "characteristics": "default",
+  "qemu": "",
+  "avd": "",
+  "kvmOnHost": "no"
+ },
+ "git": "74fada0dec823ddbe45ab35f3c02b2d237b0e55e（含未提交改动）"
+}
+--- 恢复序列（adb 调用末 6 条） ---
+["shell","settings","put","system","font_scale","1"]
+["shell","input","keyevent","KEYCODE_WAKEUP"]
+["shell","wm","dismiss-keyguard"]
+["shell","settings","delete","system","font_scale"]
+["shell","settings","delete","global","stay_on_while_plugged_in"]
+["reverse","--remove","tcp:3000"]
+$ ===== P1(重跑): 模拟器档全流程（无注入，fake gradle 失败→期望退出 2） =====
+P1 EXIT=2
+--- 关键行 ---
+[adb] 设备: emulator-5554  sdk_gphone64_x86_64  Android 15（API 35）
+[adb] 屏幕 1080x2400  密度 420
+[adb] 现场原值：font_scale=未设置  accessibility_enabled=未设置  enabled_accessibility_services=未设置  stay_on_while_plugged_in=未设置
+[device] 来源: fingerprint=google/sdk_gphone64_x86_64/emu64xa/android-15/AD1X.240930.004/dev-keys sdk=35 hardware=ranchu characteristics=emulator qemu=1 avd=fh-api35 宿主机KVM=no
+[api] 服务监听 http://127.0.0.1:3000；夹具 P=25 名患者（createdAt 稳定排序）、A、B；基线 {"families":3,"patients":27,"memberships":3,"idem":0}
+[adb] font_scale=1  accessibility_enabled=null  enabled_accessibility_services=null  reverse: tcp:3000 tcp:3000
+[junit] 设备（真机或模拟器，来源见 [device] 行）（normal）: 0 个用例，失败 0，跳过 0（0 个结果文件）
+[junit] ✗ 结果缺失
+[db] 写入增量 {"patients":0,"families":0,"memberships":0}，期望 {"patients":1,"families":0,"memberships":0}
+[db] ✗ 写入量不符：patients（404/401 路径不得产生写入）
+RESULT FAIL (2)
+[adb] 调试包保留在设备上（app.familyhealth.android.debug、app.familyhealth.devicetest），可手工复查读屏；不需要时：adb uninstall app.familyhealth.android.debug && adb uninstall app.familyhealth.devicetest
+--- 报告 provenance/kind/git ---
+{"kind": "device", "mode": "normal", "provenance": {"fingerprint": "google/sdk_gphone64_x86_64/emu64xa/android-15/AD1X.240930.004/dev-keys", "sdk": "35", "hardware": "ranchu", "characteristics": "emulator", "qemu": "1", "avd": "fh-api35", "kvmOnHost": "no"}, "git": "0fa77dfa3e2cf6f28027a9e7242acba5a663a1ea（含未提交改动）"}
+--- 恢复序列（adb 调用末 4 条） ---
+["shell","settings","get","system","font_scale"]
+["shell","settings","delete","system","font_scale"]
+["shell","settings","delete","global","stay_on_while_plugged_in"]
+["reverse","--remove","tcp:3000"]
+$ ===== P3': [device] 行处离线（仅 ro.build.fingerprint 失败，IR5A-01 修复验证；期望退出 6、无堆栈、有 ✗ 行） =====
+P3' EXIT=6
+--- 全部输出 ---
+repo: /workspace/t3dev/family-health
+run: 设备（真机或模拟器，来源见 [device] 行）  mode: normal（font_scale=1，TalkBack=关闭）  port: 3000  gradle: /tmp/fhr6/fake-gradle
+node: v24.22.3  时间: 2026-12-03T09:28:42.701Z
+git: 0fa77dfa3e2cf6f28027a9e7242acba5a663a1ea（含未提交改动）
+[adb] 设备: emulator-5554  sdk_gphone64_x86_64  Android 15（API 35）
+[adb] 屏幕 1080x2400  密度 420
+[adb] 现场原值：font_scale=未设置  accessibility_enabled=未设置  enabled_accessibility_services=未设置  stay_on_while_plugged_in=未设置
+✗ adb shell getprop ro.build.fingerprint 失败: injected failure for ro.build.fingerprint（设备是否中途离线或拒绝了该命令？现场原值见上方 [adb] 行）（读取设备来源时失败）
+SYNCHRONOUS TERMINATION NOTICE: When explicitly exiting the process via process.exit or via a parent process, asynchronous tasks in your exitHooks will not run. Either remove these tasks, use gracefulExit() instead of process.exit(), or ensure your parent process sends a SIGINT to the process running this code.
+--- 堆栈帧检查（应无 "at " 帧） ---
+0
+0 个堆栈帧 ✓
+--- 最后一行 adb 调用 ---
+["shell","getprop","ro.build.fingerprint"]
+$ ===== P3'': describe 处抛 TypeError（非 EnvironmentError；期望退出 1、带堆栈） =====
+P3'' EXIT=126
+--- 输出末 8 行 ---
+/bin/bash: line 11: /tmp/fhr6/inject-typeerror.js: Permission denied
+--- 堆栈帧行数 ---
+0
+$ ===== P4': prepareDevice 内离线（仅 ro.product.model 失败；期望退出 6、无堆栈） =====
+P4' EXIT=6
+--- 全部输出 ---
+repo: /workspace/t3dev/family-health
+run: 设备（真机或模拟器，来源见 [device] 行）  mode: normal（font_scale=1，TalkBack=关闭）  port: 3000  gradle: /tmp/fhr6/fake-gradle
+node: v24.22.3  时间: 2026-12-03T09:29:14.456Z
+git: 0fa77dfa3e2cf6f28027a9e7242acba5a663a1ea（含未提交改动）
+✗ adb shell getprop ro.product.model 失败: injected failure for ro.product.model（设备是否中途离线或拒绝了该命令？现场原值见上方 [adb] 行）
+SYNCHRONOUS TERMINATION NOTICE: When explicitly exiting the process via process.exit or via a parent process, asynchronous tasks in your exitHooks will not run. Either remove these tasks, use gracefulExit() instead of process.exit(), or ensure your parent process sends a SIGINT to the process running this code.
+--- 堆栈帧数 ---
+0
+$ ===== P3''（重跑）: describe 处抛 TypeError（期望退出 1、带堆栈） =====
+P3'' EXIT=1
+--- 输出末 10 行 ---
+TypeError: 模拟非环境类运行器缺陷（注入）
+    at cp.spawnSync (/tmp/fhr6/inject-typeerror.js:5:75)
+    at adb (file:///workspace/t3dev/family-health/tests/android/run-device.mjs:54:13)
+    at Object.describe (file:///workspace/t3dev/family-health/tests/android/run-device.mjs:199:20)
+    at main (file:///workspace/t3dev/family-health/tests/android/run-device.mjs:231:24)
+    at file:///workspace/t3dev/family-health/tests/android/run-device.mjs:323:1
+    at ModuleJob.run (node:internal/modules/esm/module_job:561:25)
+    at async node:internal/modules/esm/loader:647:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)
+SYNCHRONOUS TERMINATION NOTICE: When explicitly exiting the process via process.exit or via a parent process, asynchronous tasks in your exitHooks will not run. Either remove these tasks, use gracefulExit() instead of process.exit(), or ensure your parent process sends a SIGINT to the process running this code.
+--- 堆栈帧行数 ---
+8
+$ NOTICE 出现面核查
+--- P1 日志中 NOTICE 计数 ---
+1
+--- 被审证据 log 中 NOTICE 计数 ---
+1
+--- NOTICE 流向：P3 类失败分离 stdout/stderr 复跑 ---
+EXIT=6
+stdout 行数: 8  stderr 行数: 1
+--- stderr 内容 ---
+SYNCHRONOUS TERMINATION NOTICE: When explicitly exiting the process via process.exit or via a parent process, asynchronous tasks in your exitHooks will not run. Either remove these tasks, use gracefulExit() instead of process.exit(), or ensure your parent process sends a SIGINT to the process running this code.
+--- stdout 是否含 ✗ 行与堆栈 ---
+1
+$ ===== P5: --rehearse --mode normal（期望：无 [device] 来源 行、标签 JVM 排练、fake gradle 失败→退出 2；全程零 adb 调用） =====
+P5 EXIT=2
+--- 运行头与关键行 ---
+run: JVM 排练（Robolectric，不是设备证据）  mode: normal（font_scale=1，TalkBack=关闭）  port: 3000  gradle: /tmp/fhr6/fake-gradle
+[junit] JVM 排练（Robolectric，不是设备证据）（normal）: 0 个用例，失败 0，跳过 0（0 个结果文件）
+[junit] ✗ 结果缺失
+[db] 写入增量 {"patients":0,"families":0,"memberships":0}，期望 {"patients":1,"families":0,"memberships":0}
+[db] ✗ 写入量不符：patients（404/401 路径不得产生写入）
+RESULT FAIL (2)
+--- [device] 来源 行计数（应为 0） ---
+0
+--- adb 调用计数（应为 0 文件或 0 行） ---
+无 adb-calls.log（零调用）
+--- rehearse 报告 kind ---
+rehearsal JVM（Robolectric）
+$ 演练后 git status 快照对比（期望逐行一致）
+完全一致 ✓
+
+$ 演练产物位置（均在 gitignore 范围或 /tmp）
+device-normal.json
+rehearsal-normal.json
+(上面应为空——build 产物已忽略)
+$ ===== 服务器勘察 =====
+$ df -h /home（磁盘）
+/dev/vda1        40G   37G  3.3G  92% /
+$ /opt/family-health 顶端
+0fa77df TASK-002 实现收尾（未验收）: 第五轮独立审查 IR5A-01/IR5A-04——读取设备来源失败按环境缺失退出 6（不带堆栈）；tests/android README 的 AC-401/真机 措辞同步为 DEC-011 口径（AC-403 模拟器三模式）
+$ ~/fh-android-work HEAD 与工作区（只读核对，不改动）
+0fa77dfa3e2cf6f28027a9e7242acba5a663a1ea
+  status 行数: 0
+$ gradle 进程
+（无）
+$ 版本
+Python 3.11.6
+v24.22.3
+
+$ ===== 一次性克隆 /home/fhdev/fh-rev6 =====
+$ git clone /opt/family-health → ~/fh-rev6 && checkout 0fa77df
+克隆+检出 OK
+$ HEAD
+0fa77dfa3e2cf6f28027a9e7242acba5a663a1ea
+$ status --porcelain 行数（期望 0）: 0
+$ git log --oneline -2
+0fa77df TASK-002 实现收尾（未验收）: 第五轮独立审查 IR5A-01/IR5A-04——读取设备来源失败按环境缺失退出 6（不带堆栈）；tests/android README 的 AC-401/真机 措辞同步为 DEC-011 口径（AC-403 模拟器三模式）
+74fada0 TASK-002 实现收尾（未验收）: 设备运行器记录并打印设备来源（DEC-011：fingerprint/sdk/hardware/qemu/avd/宿主机 KVM，写入报告 provenance），日志标签「真机」改为「设备」；README 同步
+
+$ ===== 克隆上的三项摘要 =====
+$ --digest
+f0a03e04a2a8076d9c808a7d0cb9baaa0355f3abd4ba1a351c31f0f5cdb9bc15
+$ --task-digest
+762973e9db471aaf824cef17287613bf82a720cc4e10bba89beb52ee381bf8dd
+$ --code-digest TASK-002
+2cab66ef7d6970f6bcadce7cc84e56dd69c5814f284f2b712678cf27984b7f5c
+$ ===== npm ci + build（fhdev 身份） =====
+$ services/api: npm ci
+
+added 66 packages in 984ms
+  npm ci EXIT=0
+$ services/api: npm run build
+> node scripts/gen-contract.mjs && tsc -p tsconfig.json
+
+contract.generated.json: 21 operations, source 66f43b22b652…
+  build EXIT=0
+$ contract.generated.json 操作数
+0 paths / 
+Traceback (most recent call last):
+  File "<stdin>", line 3, in <module>
+KeyError: 'paths'
+$ tests/integration: npm ci
+npm warn install-scripts   @embedded-postgres/linux-x64@19.0.0-beta.20 (postinstall: node scripts/hydrate-symlinks.js)
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+  npm ci EXIT=0
+$ ===== 独立复跑 run-integration.mjs（fhdev，一次性克隆 0fa77df） =====
+EXIT=0
+$ 跑后克隆 status 行数（期望 0）: 0
+$ 日志行数: 230
+$ 关键行
+1:repo: /home/fhdev/fh-rev6
+3:node: v24.22.3  时间: 2026-12-03T09:31:27.818Z
+4:git: 0fa77dfa3e2cf6f28027a9e7242acba5a663a1ea（工作区干净）
+46:> Task :core-api:checkKotlinGradlePluginConfigurationErrors SKIPPED
+52:> Task :test-api:checkKotlinGradlePluginConfigurationErrors SKIPPED
+167:> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+215:BUILD SUCCESSFUL in 20s
+218:[junit] 单元（MockWebServer / 状态机 / 输入校验）: 36 个用例，失败 0，跳过 0（4 个结果文件）
+219:[junit] 集成（真实 services/api）: 14 个用例，失败 0，跳过 0（1 个结果文件）
+220:[junit] 应用单元（界面层状态，不含设备用例）: 4 个用例，失败 0，跳过 0（1 个结果文件）
+221:[db] 写入增量 {"patients":7,"families":1,"memberships":1}，期望 {"patients":7,"families":1,"memberships":1}
+222:RESULT PASS
+$ scp 取回独立复跑日志
+  230 /tmp/fhr6/rev6-integration.log
+  230 evidence/task-002-integration.log
+  460 total
+
+$ 结构化过滤 diff（PASSED/FAILED/SKIPPED 行尾、[junit]、[db]、RESULT）
+过滤后 diff 完全一致 ✓
+
+$ PASSED 行计数（两侧）
+54
+54
+
+$ 全行 diff（应全为易变类差异）
+< repo: /home/fhdev/fh-rev6
+< gradle: /home/fhdev/fh-rev6/apps/android/gradlew
+< node: v24.22.3  时间: 2026-12-03T09:31:27.818Z
+> repo: /home/fhdev/fh-android-work
+> gradle: /home/fhdev/fh-android-work/apps/android/gradlew
+> node: v24.22.3  时间: 2026-12-03T09:08:19.106Z
+< fixing permissions on existing directory /tmp/fh-pg-pux8Aj ... ok
+< creating subdirectories ... [pg] ok
+< [pg] selecting dynamic shared memory implementation ... [pg] posix
+> fixing permissions on existing directory /tmp/fh-pg-UCVSIw ... ok
+> creating subdirectories ... ok
+> [pg] selecting dynamic shared memory implementation ... posix
+<     '/home/fhdev/fh-rev6/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl' -D /tmp/fh-pg-pux8Aj -l logfile start
+>     '/home/fhdev/fh-android-work/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl' -D /tmp/fh-pg-UCVSIw -l logfile start
+< [pg] 2026-12-03 17:31:28.844 CST [3359491] LOG:  starting PostgreSQL 19.0 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
+< [pg] 2026-12-03 17:31:28.844 CST [3359491] LOG:  listening on IPv6 address "::1", port 58024
+< 2026-12-03 17:31:28.844 CST [3359491] LOG:  listening on IPv4 address "127.0.0.1", port 58024
+< [pg] 2026-12-03 17:31:28.846 CST [3359491] LOG:  listening on Unix socket "/tmp/fh-pg-pux8Aj/.s.PGSQL.58024"
+< [pg] 2026-12-03 17:31:28.849 CST [3359496] LOG:  database system was shut down at 2026-12-03 17:31:28 CST
+< [pg] 2026-12-03 17:31:28.852 CST [3359491] LOG:  database system is ready to accept connections
+< [api] 服务已监听 http://127.0.0.1:33397；夹具：A/P/B/C/E 五个家庭，P 含 25 名患者；基线 {"families":5,"patients":27,"memberships":9,"idem":0}
+> [pg] 2026-12-03 17:08:20.054 CST [3351216] LOG:  starting PostgreSQL 19.0 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
+> [pg] 2026-12-03 17:08:20.054 CST [3351216] LOG:  listening on IPv6 address "::1", port 56632
+> 2026-12-03 17:08:20.055 CST [3351216] LOG:  listening on IPv4 address "127.0.0.1", port 56632
+> [pg] 2026-12-03 17:08:20.056 CST [3351216] LOG:  listening on Unix socket "/tmp/fh-pg-UCVSIw/.s.PGSQL.56632"
+> [pg] 2026-12-03 17:08:20.061 CST [3351221] LOG:  database system was shut down at 2026-12-03 17:08:19 CST
+> [pg] 2026-12-03 17:08:20.063 CST [3351216] LOG:  database system is ready to accept connections
+> [api] 服务已监听 http://127.0.0.1:43827；夹具：A/P/B/C/E 五个家庭，P 含 25 名患者；基线 {"families":5,"patients":27,"memberships":9,"idem":0}
+< > Task :core-api:compileKotlin FROM-CACHE
+> > Task :core-api:compileKotlin UP-TO-DATE
+< > Task :core-api:jar
+> > Task :core-api:jar UP-TO-DATE
+< > Task :test-api:jar
+< > Task :test-api:compileTestKotlin FROM-CACHE
+> > Task :test-api:jar UP-TO-DATE
+> > Task :test-api:compileTestKotlin UP-TO-DATE
+< > Task :app:generateDebugBuildConfig FROM-CACHE
+< > Task :app:checkDebugAarMetadata
+< > Task :app:processDebugNavigationResources FROM-CACHE
+< > Task :app:compileDebugNavigationResources FROM-CACHE
+
+$ 全行 diff 中非易变类残留检查（时间/目录/端口/PID/UP-TO-DATE/FROM-CACHE 之外）
+< creating subdirectories ... [pg] ok
+> creating subdirectories ... ok
+< 2026-12-03 17:31:28.844 CST [3359491] LOG:  listening on IPv4 address "127.0.0.1", port 58024
+> 2026-12-03 17:08:20.055 CST [3351216] LOG:  listening on IPv4 address "127.0.0.1", port 56632
+< > Task :core-api:jar
+< > Task :test-api:jar
+< > Task :app:checkDebugAarMetadata
+< > Task :app:mapDebugSourceSetPaths
+< > Task :app:createDebugCompatibleScreenManifests
+< > Task :app:bundleDebugClassesToRuntimeJar
+< > Task :app:bundleDebugClassesToCompileJar
+< > Task :app:mergeDebugShaders
+< > Task :app:mergeDebugAssets
+< > Task :app:packageDebugUnitTestForUnitTest
+< > Task :app:processDebugUnitTestManifest
+< > Task :app:generateDebugUnitTestConfig
+< > Task :app:processDebugJavaRes
+< > Task :app:processDebugUnitTestJavaRes
+< BUILD SUCCESSFUL in 20s
+> BUILD SUCCESSFUL in 17s
+（残留检查完）
+$ ===== 收尾清理 =====
+$ 删除一次性克隆
+已删除 /home/fhdev/fh-rev6
+$ ls /home/fhdev（确认只剩日志与既有目录）
+fh-android-work
+fh-drill-d1.log
+fh-drill-d2.log
+fh-drill-d3.log
+fh-drill-d4.log
+fh-drill-d5.log
+fh-drill-d6.log
+fh-rev6-integration.log
+fh-review-task002-2-apk.log
+fh-review-task002-2-drill1.log
+fh-review-task002-2-drill2.log
+fh-review-task002-2-drill3.log
+fh-review-task002-2-integration.log
+fh-review-task002-2-rehearse-large-font.log
+fh-review-task002-2-rehearse-normal.log
+fh-review-task002-2-rehearse-talkback.log
+fh-review-task002-3-build.log
+fh-review-task002-3-drill1.log
+fh-review-task002-3-drill2.log
+fh-review-task002-3-drill3.log
+fh-review-task002-3-drill4.log
+fh-review-task002-3-drill6.log
+fh-review-task002-3-drill7.log
+fh-review-task002-3-integration.log
+fh-review-task002-3-rehearse-normal.log
+fh-review-task002-4-integration.log
+fh-review-task002-4-rehearse-normal.log
+fh-review-task002-5-integration.log
+fh-review-task002.log
+fh-smoke.log
+fh-toolchain-android
+integration-chg006.log
+integration-chg006b.log
+integration-chg006c.log
+integration-chg006d.log
+integration-chg006e.log
+$ 保留日志: 230 行, 11754 字节 (fhdev@1.15.62.20:~/fh-rev6-integration.log)
+$ ~/fh-android-work 未被触碰: HEAD=0fa77df, status 行数=0
+$ 无遗留 gradle 进程: 0 个
+$ 磁盘: 3.3G 可用
+$ /opt/family-health 顶端未变: 0fa77df TASK-002 实现收尾�…
+$ ===== 收尾核查 =====
+$ evidence/task-002-device.json（应不存在——device 层未做）
+ls: cannot access 'evidence/task-002-device.json': No such file or directory
+$ run-integration.mjs --continue 位置（该文件 74fada0..HEAD 零改动）
+119:    // --continue：Gradle 遇到失败默认就此停下，后面的套件根本不跑；三个套件都要跑完，结果才完整
+121:      ':test-api:test', ':test-api:integrationTest', ':app:testDebugUnitTest', '--tests', 'app.familyhealth.android.*', '--console=plain', '--no-daemon', '--continue',
+$ run-device.mjs:144（IR2-19 的 bare catch，本轮未触碰）
+  try { talkbackApk = adb('shell', 'pm', 'path', talkbackPackage); } catch { talkbackApk = ''; }
+$ run-device.mjs EXIT_ORDER（:44）
+const EXIT_ORDER = [4, 2, 3, 5]; // 多档同时命中时取靠前者：有失败 > 结果缺失 > 有跳过 > 写入量不符
+$ evidence/task-002-review-5.log 在位（第五轮日志）
+408 evidence/task-002-review-5.log
+$ 本轮新文件确认（仅待写两文件，其他 status 条目应与开始时一致）
+（尚未写出）
+$ 本机任务摘要与工作区 evidence 再验（绑定链）
+json.spec_digest = f0a03e04a2a8076d9c808a7d0cb9baaa0355f3abd4ba1a351c31f0f5cdb9bc15
+json.code_digest = 2cab66ef7d6970f6bcadce7cc84e56dd69c5814f284f2b712678cf27984b7f5c
+json.exit_code   = 0
+复跑日志 git 行  = git: 0fa77dfa3e2cf6f28027a9e7242acba5a663a1ea（工作区干净）
+复跑日志时间戳   = 2026-12-03T09:31:27.818Z
+json.timestamp   = 2026-12-03T09:08:19.106Z
+
+$ ===== 附录 A：P1 演练完整输出（/tmp/fhr6/p1.log） =====
+repo: /workspace/t3dev/family-health
+run: 设备（真机或模拟器，来源见 [device] 行）  mode: normal（font_scale=1，TalkBack=关闭）  port: 3000  gradle: /tmp/fhr6/fake-gradle
+node: v24.22.3  时间: 2026-12-03T09:28:23.213Z
+git: 0fa77dfa3e2cf6f28027a9e7242acba5a663a1ea（含未提交改动）
+[adb] 设备: emulator-5554  sdk_gphone64_x86_64  Android 15（API 35）
+[adb] 屏幕 1080x2400  密度 420
+[adb] 现场原值：font_scale=未设置  accessibility_enabled=未设置  enabled_accessibility_services=未设置  stay_on_while_plugged_in=未设置
+[device] 来源: fingerprint=google/sdk_gphone64_x86_64/emu64xa/android-15/AD1X.240930.004/dev-keys sdk=35 hardware=ranchu characteristics=emulator qemu=1 avd=fh-api35 宿主机KVM=no
+[pg] The files belonging to this database system will be owned by user "t3dev".
+This user must also own the server process.
+
+[pg] The database cluster will be initialized with this locale configuration:
+  locale provider:   libc
+  LC_COLLATE:  en_US.UTF-8
+  LC_CTYPE:    en_US.UTF-8
+  LC_MESSAGES: en_US.utf8
+  LC_MONETARY: en_US.UTF-8
+  LC_NUMERIC:  en_US.UTF-8
+  LC_TIME:     en_US.UTF-8
+The default database encoding has accordingly been set to "UTF8".
+The default text search configuration will be set to "english".
+
+Data page checksums are enabled.
+
+fixing permissions on existing directory /tmp/fh-pg-bT4NYz ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... [pg] 100
+[pg] selecting default "shared_buffers" ... [pg] 128MB
+[pg] selecting default time zone ... [pg] Asia/Shanghai
+[pg] creating configuration files ... [pg] ok
+running bootstrap script ... [pg] ok
+[pg] performing post-bootstrap initialization ... [pg] ok
+syncing data to disk ... [pg] ok
+[pg] 
+Success. You can now start the database server using:
+
+    '/workspace/t3dev/family-health/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl' -D /tmp/fh-pg-bT4NYz -l logfile start
+
+[pg] 2026-12-03 17:28:27.811 CST [371750] LOG:  starting PostgreSQL 19.0 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
+[pg] 2026-12-03 17:28:27.815 CST [371750] LOG:  listening on IPv6 address "::1", port 55808
+2026-12-03 17:28:27.815 CST [371750] LOG:  listening on IPv4 address "127.0.0.1", port 55808
+[pg] 2026-12-03 17:28:27.817 CST [371750] LOG:  listening on Unix socket "/tmp/fh-pg-bT4NYz/.s.PGSQL.55808"
+[pg] 2026-12-03 17:28:27.829 CST [371755] LOG:  database system was shut down at 2026-12-03 17:28:27 CST
+[pg] 2026-12-03 17:28:27.836 CST [371750] LOG:  database system is ready to accept connections
+[api] 服务监听 http://127.0.0.1:3000；夹具 P=25 名患者（createdAt 稳定排序）、A、B；基线 {"families":3,"patients":27,"memberships":3,"idem":0}
+[adb] font_scale=1  accessibility_enabled=null  enabled_accessibility_services=null  reverse: tcp:3000 tcp:3000
+[gradle] :test-device:connectedDebugAndroidTest --console=plain --no-daemon -Pandroid.testInstrumentationRunnerArguments.apiUrl=http://127.0.0.1:3000 -Pandroid.testInstrumentationRunnerArguments.fontScale=1 -Pandroid.testInstrumentationRunnerArguments.talkback=false -Pandroid.testInstrumentationRunnerArguments.token.and-member=ok.and-member -Pandroid.testInstrumentationRunnerArguments.family.P=937e2fe0-2574-4c95-8132-e618f77adc6f -Pandroid.testInstrumentationRunnerArguments.family.A=0f5f33c9-bb70-4078-9233-6361ddc8172d -Pandroid.testInstrumentationRunnerArguments.family.B=e98d4235-cabf-4af9-848c-02339cd60fc5 -Pandroid.testInstrumentationRunnerArguments.patient.inB=56d61340-a28d-4765-8439-0a71bbea512e
+fake-gradle: 演练注入的立即失败，不产出任何结果文件: :test-device:connectedDebugAndroidTest --console=plain --no-daemon -Pandroid.testInstrumentationRunnerArguments.apiUrl=http://127.0.0.1:3000 -Pandroid.testInstrumentationRunnerArguments.fontScale=1 -Pandroid.testInstrumentationRunnerArguments.talkback=false -Pandroid.testInstrumentationRunnerArguments.token.and-member=ok.and-member -Pandroid.testInstrumentationRunnerArguments.family.P=937e2fe0-2574-4c95-8132-e618f77adc6f -Pandroid.testInstrumentationRunnerArguments.family.A=0f5f33c9-bb70-4078-9233-6361ddc8172d -Pandroid.testInstrumentationRunnerArguments.family.B=e98d4235-cabf-4af9-848c-02339cd60fc5 -Pandroid.testInstrumentationRunnerArguments.patient.inB=56d61340-a28d-4765-8439-0a71bbea512e
+[gradle] exit 1
+[junit] 设备（真机或模拟器，来源见 [device] 行）（normal）: 0 个用例，失败 0，跳过 0（0 个结果文件）
+[junit] ✗ 结果缺失
+[db] 写入增量 {"patients":0,"families":0,"memberships":0}，期望 {"patients":1,"families":0,"memberships":0}
+[db] ✗ 写入量不符：patients（404/401 路径不得产生写入）
+RESULT FAIL (2)
+[adb] 调试包保留在设备上（app.familyhealth.android.debug、app.familyhealth.devicetest），可手工复查读屏；不需要时：adb uninstall app.familyhealth.android.debug && adb uninstall app.familyhealth.devicetest
+[pg] 2026-12-03 17:28:30.004 CST [371750] LOG:  received fast shutdown request
+[pg] 2026-12-03 17:28:30.008 CST [371750] LOG:  aborting any active transactions
+[pg] 2026-12-03 17:28:30.023 CST [371750] LOG:  background worker "logical replication launcher" (PID 371758) exited with exit code 1
+2026-12-03 17:28:30.023 CST [371753] LOG:  shutting down
+[pg] 2026-12-03 17:28:30.025 CST [371753] LOG:  checkpoint starting: shutdown fast
+[pg] 2026-12-03 17:28:30.090 CST [371753] LOG:  checkpoint complete: shutdown fast: wrote 983 buffers (6.0%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.038 s, sync=0.025 s, total=0.068 s; sync files=326, longest=0.001 s, average=0.001 s; distance=4598 kB, estimate=4598 kB; lsn=0/01BDB120, redo lsn=0/01BDB120
+[pg] 2026-12-03 17:28:30.108 CST [371750] LOG:  database system is shut down
+SYNCHRONOUS TERMINATION NOTICE: When explicitly exiting the process via process.exit or via a parent process, asynchronous tasks in your exitHooks will not run. Either remove these tasks, use gracefulExit() instead of process.exit(), or ensure your parent process sends a SIGINT to the process running this code.
+
+$ ===== 附录 B：P3a（IR5A-01 正题）完整输出（/tmp/fhr6/p3a.log） =====
+repo: /workspace/t3dev/family-health
+run: 设备（真机或模拟器，来源见 [device] 行）  mode: normal（font_scale=1，TalkBack=关闭）  port: 3000  gradle: /tmp/fhr6/fake-gradle
+node: v24.22.3  时间: 2026-12-03T09:28:42.701Z
+git: 0fa77dfa3e2cf6f28027a9e7242acba5a663a1ea（含未提交改动）
+[adb] 设备: emulator-5554  sdk_gphone64_x86_64  Android 15（API 35）
+[adb] 屏幕 1080x2400  密度 420
+[adb] 现场原值：font_scale=未设置  accessibility_enabled=未设置  enabled_accessibility_services=未设置  stay_on_while_plugged_in=未设置
+✗ adb shell getprop ro.build.fingerprint 失败: injected failure for ro.build.fingerprint（设备是否中途离线或拒绝了该命令？现场原值见上方 [adb] 行）（读取设备来源时失败）
+SYNCHRONOUS TERMINATION NOTICE: When explicitly exiting the process via process.exit or via a parent process, asynchronous tasks in your exitHooks will not run. Either remove these tasks, use gracefulExit() instead of process.exit(), or ensure your parent process sends a SIGINT to the process running this code.
+
+$ ===== 附录 C：P3b（TypeError 注入）完整输出（/tmp/fhr6/p3b.log） =====
+repo: /workspace/t3dev/family-health
+run: 设备（真机或模拟器，来源见 [device] 行）  mode: normal（font_scale=1，TalkBack=关闭）  port: 3000  gradle: /tmp/fhr6/fake-gradle
+node: v24.22.3  时间: 2026-12-03T09:29:37.667Z
+git: 0fa77dfa3e2cf6f28027a9e7242acba5a663a1ea（含未提交改动）
+[adb] 设备: emulator-5554  sdk_gphone64_x86_64  Android 15（API 35）
+[adb] 屏幕 1080x2400  密度 420
+[adb] 现场原值：font_scale=未设置  accessibility_enabled=未设置  enabled_accessibility_services=未设置  stay_on_while_plugged_in=未设置
+TypeError: 模拟非环境类运行器缺陷（注入）
+    at cp.spawnSync (/tmp/fhr6/inject-typeerror.js:5:75)
+    at adb (file:///workspace/t3dev/family-health/tests/android/run-device.mjs:54:13)
+    at Object.describe (file:///workspace/t3dev/family-health/tests/android/run-device.mjs:199:20)
+    at main (file:///workspace/t3dev/family-health/tests/android/run-device.mjs:231:24)
+    at file:///workspace/t3dev/family-health/tests/android/run-device.mjs:323:1
+    at ModuleJob.run (node:internal/modules/esm/module_job:561:25)
+    at async node:internal/modules/esm/loader:647:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)
+SYNCHRONOUS TERMINATION NOTICE: When explicitly exiting the process via process.exit or via a parent process, asynchronous tasks in your exitHooks will not run. Either remove these tasks, use gracefulExit() instead of process.exit(), or ensure your parent process sends a SIGINT to the process running this code.
+
+$ ===== 附录 D：P4a（prepareDevice 回归）完整输出（/tmp/fhr6/p4.log） =====
+repo: /workspace/t3dev/family-health
+run: 设备（真机或模拟器，来源见 [device] 行）  mode: normal（font_scale=1，TalkBack=关闭）  port: 3000  gradle: /tmp/fhr6/fake-gradle
+node: v24.22.3  时间: 2026-12-03T09:29:14.456Z
+git: 0fa77dfa3e2cf6f28027a9e7242acba5a663a1ea（含未提交改动）
+✗ adb shell getprop ro.product.model 失败: injected failure for ro.product.model（设备是否中途离线或拒绝了该命令？现场原值见上方 [adb] 行）
+SYNCHRONOUS TERMINATION NOTICE: When explicitly exiting the process via process.exit or via a parent process, asynchronous tasks in your exitHooks will not run. Either remove these tasks, use gracefulExit() instead of process.exit(), or ensure your parent process sends a SIGINT to the process running this code.
+
+$ ===== 附录 E：P5（rehearse 分支）完整输出（/tmp/fhr6/p5.log） =====
+repo: /workspace/t3dev/family-health
+run: JVM 排练（Robolectric，不是设备证据）  mode: normal（font_scale=1，TalkBack=关闭）  port: 3000  gradle: /tmp/fhr6/fake-gradle
+node: v24.22.3  时间: 2026-12-03T09:30:13.697Z
+git: 0fa77dfa3e2cf6f28027a9e7242acba5a663a1ea（含未提交改动）
+[pg] The files belonging to this database system will be owned by user "t3dev".
+[pg] This user must also own the server process.
+
+The database cluster will be initialized with this locale configuration:
+  locale provider:   libc
+  LC_COLLATE:  en_US.UTF-8
+  LC_CTYPE:    en_US.UTF-8
+  LC_MESSAGES: en_US.utf8
+  LC_MONETARY: en_US.UTF-8
+  LC_NUMERIC:  en_US.UTF-8
+  LC_TIME:     en_US.UTF-8
+The default database encoding has accordingly been set to "UTF8".
+The default text search configuration will be set to "english".
+
+Data page checksums are enabled.
+
+fixing permissions on existing directory /tmp/fh-pg-J3xsva ... ok
+creating subdirectories ... [pg] ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... [pg] 100
+[pg] selecting default "shared_buffers" ... [pg] 128MB
+[pg] selecting default time zone ... [pg] Asia/Shanghai
+creating configuration files ... [pg] ok
+[pg] running bootstrap script ... [pg] ok
+[pg] performing post-bootstrap initialization ... [pg] ok
+syncing data to disk ... [pg] ok
+[pg] 
+Success. You can now start the database server using:
+
+    '/workspace/t3dev/family-health/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl' -D /tmp/fh-pg-J3xsva -l logfile start
+
+[pg] 2026-12-03 17:30:15.786 CST [372353] LOG:  starting PostgreSQL 19.0 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
+[pg] 2026-12-03 17:30:15.790 CST [372353] LOG:  listening on IPv6 address "::1", port 55106
+2026-12-03 17:30:15.790 CST [372353] LOG:  listening on IPv4 address "127.0.0.1", port 55106
+[pg] 2026-12-03 17:30:15.792 CST [372353] LOG:  listening on Unix socket "/tmp/fh-pg-J3xsva/.s.PGSQL.55106"
+[pg] 2026-12-03 17:30:15.802 CST [372358] LOG:  database system was shut down at 2026-12-03 17:30:15 CST
+[pg] 2026-12-03 17:30:15.807 CST [372353] LOG:  database system is ready to accept connections
+[api] 服务监听 http://127.0.0.1:44993；夹具 P=25 名患者（createdAt 稳定排序）、A、B；基线 {"families":3,"patients":27,"memberships":3,"idem":0}
+[gradle] :app:testDebugUnitTest --tests app.familyhealth.device.Slice001DeviceTest --console=plain --no-daemon -PfhArgs={"apiUrl":"http://127.0.0.1:44993","fontScale":"1","talkback":"false","token.and-member":"ok.and-member","family.P":"793fa95d-9739-40b5-b46b-4d0fc9207c8a","family.A":"32588011-2a0b-4080-b7bb-8622e3923fa0","family.B":"bad572af-5680-45de-9dac-8e14778054dc","patient.inB":"bd47b249-a331-4cce-8c83-c4a623293885"}
+fake-gradle: 演练注入的立即失败，不产出任何结果文件: :app:testDebugUnitTest --tests app.familyhealth.device.Slice001DeviceTest --console=plain --no-daemon -PfhArgs={"apiUrl":"http://127.0.0.1:44993","fontScale":"1","talkback":"false","token.and-member":"ok.and-member","family.P":"793fa95d-9739-40b5-b46b-4d0fc9207c8a","family.A":"32588011-2a0b-4080-b7bb-8622e3923fa0","family.B":"bad572af-5680-45de-9dac-8e14778054dc","patient.inB":"bd47b249-a331-4cce-8c83-c4a623293885"}
+[gradle] exit 1
+[junit] JVM 排练（Robolectric，不是设备证据）（normal）: 0 个用例，失败 0，跳过 0（0 个结果文件）
+[junit] ✗ 结果缺失
+[db] 写入增量 {"patients":0,"families":0,"memberships":0}，期望 {"patients":1,"families":0,"memberships":0}
+[db] ✗ 写入量不符：patients（404/401 路径不得产生写入）
+RESULT FAIL (2)
+[pg] 2026-12-03 17:30:16.368 CST [372353] LOG:  received fast shutdown request
+[pg] 2026-12-03 17:30:16.369 CST [372353] LOG:  aborting any active transactions
+[pg] 2026-12-03 17:30:16.374 CST [372353] LOG:  background worker "logical replication launcher" (PID 372361) exited with exit code 1
+[pg] 2026-12-03 17:30:16.377 CST [372356] LOG:  shutting down
+[pg] 2026-12-03 17:30:16.378 CST [372356] LOG:  checkpoint starting: shutdown fast
+[pg] 2026-12-03 17:30:16.454 CST [372356] LOG:  checkpoint complete: shutdown fast: wrote 983 buffers (6.0%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.042 s, sync=0.033 s, total=0.077 s; sync files=326, longest=0.001 s, average=0.001 s; distance=4598 kB, estimate=4598 kB; lsn=0/01BDB120, redo lsn=0/01BDB120
+[pg] 2026-12-03 17:30:16.471 CST [372353] LOG:  database system is shut down
+SYNCHRONOUS TERMINATION NOTICE: When explicitly exiting the process via process.exit or via a parent process, asynchronous tasks in your exitHooks will not run. Either remove these tasks, use gracefulExit() instead of process.exit(), or ensure your parent process sends a SIGINT to the process running this code.
+
+$ ===== 附录 F：服务器独立复跑日志全文（fhdev@1.15.62.20:~/fh-rev6-integration.log，scp 取回） =====
+repo: /home/fhdev/fh-rev6
+gradle: /home/fhdev/fh-rev6/apps/android/gradlew
+node: v24.22.3  时间: 2026-12-03T09:31:27.818Z
+git: 0fa77dfa3e2cf6f28027a9e7242acba5a663a1ea（工作区干净）
+[pg] The files belonging to this database system will be owned by user "fhdev".
+This user must also own the server process.
+
+[pg] The database cluster will be initialized with this locale configuration:
+  locale provider:   libc
+  LC_COLLATE:  C
+  LC_CTYPE:    C
+  LC_MESSAGES: en_US.utf8
+  LC_MONETARY: C
+  LC_NUMERIC:  C
+  LC_TIME:     C
+The default database encoding has accordingly been set to "SQL_ASCII".
+The default text search configuration will be set to "english".
+
+Data page checksums are enabled.
+
+fixing permissions on existing directory /tmp/fh-pg-pux8Aj ... ok
+creating subdirectories ... [pg] ok
+[pg] selecting dynamic shared memory implementation ... [pg] posix
+selecting default "max_connections" ... [pg] 100
+selecting default "shared_buffers" ... [pg] 128MB
+selecting default time zone ... [pg] PRC
+creating configuration files ... [pg] ok
+running bootstrap script ... [pg] ok
+[pg] performing post-bootstrap initialization ... [pg] ok
+syncing data to disk ... [pg] ok
+
+Success. You can now start the database server using:
+
+    '/home/fhdev/fh-rev6/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl' -D /tmp/fh-pg-pux8Aj -l logfile start
+
+[pg] 2026-12-03 17:31:28.844 CST [3359491] LOG:  starting PostgreSQL 19.0 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
+[pg] 2026-12-03 17:31:28.844 CST [3359491] LOG:  listening on IPv6 address "::1", port 58024
+2026-12-03 17:31:28.844 CST [3359491] LOG:  listening on IPv4 address "127.0.0.1", port 58024
+[pg] 2026-12-03 17:31:28.846 CST [3359491] LOG:  listening on Unix socket "/tmp/fh-pg-pux8Aj/.s.PGSQL.58024"
+[pg] 2026-12-03 17:31:28.849 CST [3359496] LOG:  database system was shut down at 2026-12-03 17:31:28 CST
+[pg] 2026-12-03 17:31:28.852 CST [3359491] LOG:  database system is ready to accept connections
+[api] 服务已监听 http://127.0.0.1:33397；夹具：A/P/B/C/E 五个家庭，P 含 25 名患者；基线 {"families":5,"patients":27,"memberships":9,"idem":0}
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+Warning: SDK processing. This version only understands SDK XML versions up to 3 but an SDK XML file of version 4 was encountered. This can happen if you use versions of Android Studio and the command-line tools that were released at different times.
+> Task :core-api:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core-api:compileKotlin FROM-CACHE
+> Task :core-api:compileJava NO-SOURCE
+> Task :core-api:processResources NO-SOURCE
+> Task :core-api:classes UP-TO-DATE
+> Task :core-api:jar
+> Task :test-api:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :test-api:compileKotlin NO-SOURCE
+> Task :test-api:compileJava NO-SOURCE
+> Task :test-api:processResources NO-SOURCE
+> Task :test-api:classes UP-TO-DATE
+> Task :test-api:jar
+> Task :test-api:compileTestKotlin FROM-CACHE
+> Task :test-api:compileTestJava NO-SOURCE
+> Task :test-api:processTestResources NO-SOURCE
+> Task :test-api:testClasses UP-TO-DATE
+
+> Task :test-api:test
+
+HttpFamilyApiTest > createPatient_sends_exactly_the_contract_fields_and_required_headers PASSED
+
+HttpFamilyApiTest > request_id_falls_back_to_header_when_error_body_is_not_json PASSED
+
+HttpFamilyApiTest > getPatient_builds_path_from_ids PASSED
+
+HttpFamilyApiTest > errors_are_classified_by_status_and_carry_request_id_and_violations PASSED
+
+HttpFamilyApiTest > createPatient_includes_birthDate_only_when_present PASSED
+
+HttpFamilyApiTest > createFamily_posts_to_families_with_idempotency_key PASSED
+
+HttpFamilyApiTest > unexpected_2xx_body_is_a_bad_response_not_a_silent_empty_result PASSED
+
+HttpFamilyApiTest > invalid_ids_are_rejected_before_any_request PASSED
+
+HttpFamilyApiTest > listPatients_uses_page_size_and_url_encoded_cursor PASSED
+
+HttpFamilyApiTest > network_failure_is_reported_as_network_and_outcome_unknown PASSED
+
+HttpFamilyApiTest > listPatients_without_cursor_omits_parameter_and_ignores_unknown_fields PASSED
+
+IdempotentCreateTest > after_rejection_a_new_logical_create_gets_a_fresh_key PASSED
+
+IdempotentCreateTest > request_is_fixed_at_construction_and_key_is_opaque_to_the_caller PASSED
+
+IdempotentCreateTest > submit_is_ignored_while_submitting_and_after_success PASSED
+
+IdempotentCreateTest > unknown_outcome_keeps_the_key_and_retry_resends_identical_request PASSED
+
+IdempotentCreateTest > service_unavailable_and_in_progress_are_retryable_but_rejections_are_not PASSED
+
+InputValidationTest > displayName_blank_is_required_not_silently_trimmed PASSED
+
+InputValidationTest > displayName_counts_unicode_code_points PASSED
+
+InputValidationTest > base_url_parsing_normalizes_path_and_rejects_unusable_forms PASSED
+
+InputValidationTest > idempotency_keys_follow_contract_pattern_and_are_unique_per_logical_create PASSED
+
+InputValidationTest > ids_must_look_like_uuids PASSED
+
+InputValidationTest > birthDate_optional_but_real_calendar_date_not_in_future PASSED
+
+InputValidationTest > patientCreate_collects_all_violations_in_field_order PASSED
+
+InputValidationTest > access_token_must_be_nonempty_b64token PASSED
+
+PatientListControllerTest > load_more_failure_keeps_loaded_items_and_retries_with_the_same_cursor PASSED
+
+PatientListControllerTest > initial_load_shows_loading_then_content PASSED
+
+PatientListControllerTest > network_failure_on_first_page_is_an_error_never_an_empty_list_and_retry_recovers PASSED
+
+PatientListControllerTest > next_page_repeating_an_already_loaded_id_is_a_load_more_error_that_keeps_the_loaded_items PASSED
+
+PatientListControllerTest > items_of_another_family_reject_the_whole_page PASSED
+
+PatientListControllerTest > page_size_outside_contract_is_rejected_up_front PASSED
+
+PatientListControllerTest > refresh_drops_in_flight_load_more_response PASSED
+
+PatientListControllerTest > load_more_is_ignored_while_there_is_no_cursor_or_a_request_is_in_flight PASSED
+
+PatientListControllerTest > stale_response_from_an_earlier_refresh_cannot_overwrite_the_newest_one PASSED
+
+PatientListControllerTest > empty_is_only_reported_after_a_successful_empty_page PASSED
+
+PatientListControllerTest > duplicate_ids_within_a_page_reject_the_whole_page PASSED
+
+PatientListControllerTest > controllers_are_isolated_per_family PASSED
+
+> Task :test-api:integrationTest
+
+Slice001IntegrationTest > ac004_other_families_patients_never_appear_in_this_familys_list PASSED
+
+Slice001IntegrationTest > ac003_optional_birth_date_round_trips_unchanged PASSED
+
+Slice001IntegrationTest > unauthenticated_is_reported_for_revoked_or_garbage_tokens_on_every_operation PASSED
+
+Slice001IntegrationTest > createFamily_returns_admin_membership_and_replays_same_id_for_same_key_and_payload PASSED
+
+Slice001IntegrationTest > ac005_missing_and_unauthorized_are_indistinguishable_to_the_client PASSED
+
+Slice001IntegrationTest > ac004_list_pages_through_the_family_with_the_same_page_size_and_no_duplicates PASSED
+
+Slice001IntegrationTest > ac004_invalid_cursor_is_a_validation_error_not_an_empty_list PASSED
+
+Slice001IntegrationTest > field_violations_are_surfaced_with_field_and_reason PASSED
+
+Slice001IntegrationTest > ac004_empty_family_yields_empty_items_and_null_cursor PASSED
+
+Slice001IntegrationTest > ac003_member_creates_patient_with_display_name_only_and_reads_identical_record PASSED
+
+Slice001IntegrationTest > concurrent_requests_with_the_same_key_create_exactly_one_patient PASSED
+
+Slice001IntegrationTest > ac005_non_member_gets_not_found_for_list_detail_and_create PASSED
+
+Slice001IntegrationTest > ac003_same_display_name_never_merges_into_one_record PASSED
+
+Slice001IntegrationTest > ac005_member_of_two_families_cannot_cross_read_a_patient_from_the_family_it_belongs_to_elsewhere PASSED
+
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:generateDebugBuildConfig FROM-CACHE
+> Task :app:checkDebugAarMetadata
+> Task :app:processDebugNavigationResources FROM-CACHE
+> Task :app:compileDebugNavigationResources FROM-CACHE
+> Task :app:generateDebugResValues FROM-CACHE
+> Task :app:mapDebugSourceSetPaths
+> Task :app:generateDebugResources FROM-CACHE
+> Task :app:mergeDebugResources FROM-CACHE
+> Task :app:packageDebugResources FROM-CACHE
+> Task :app:parseDebugLocalResources FROM-CACHE
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug FROM-CACHE
+> Task :app:processDebugMainManifest FROM-CACHE
+> Task :app:processDebugManifest FROM-CACHE
+> Task :app:processDebugManifestForPackage FROM-CACHE
+> Task :app:processDebugResources FROM-CACHE
+> Task :app:compileDebugKotlin FROM-CACHE
+> Task :app:javaPreCompileDebug FROM-CACHE
+> Task :app:compileDebugJavaWithJavac FROM-CACHE
+> Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:compileDebugUnitTestKotlin FROM-CACHE
+> Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:javaPreCompileDebugUnitTest FROM-CACHE
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:mergeDebugShaders
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets
+> Task :app:packageDebugUnitTestForUnitTest
+> Task :app:processDebugUnitTestManifest
+> Task :app:generateDebugUnitTestConfig
+> Task :app:processDebugJavaRes
+> Task :app:processDebugUnitTestJavaRes
+
+> Task :app:testDebugUnitTest
+
+CurrentCreateTest > submit_is_observable_immediately_as_submitting PASSED
+
+CurrentCreateTest > another_create_is_ignored_while_previous_is_not_abandoned PASSED
+
+CurrentCreateTest > abandon_restores_idle_and_allows_a_new_create PASSED
+
+CurrentCreateTest > retry_reuses_the_same_create_and_idempotency_key PASSED
+
+BUILD SUCCESSFUL in 20s
+37 actionable tasks: 17 executed, 20 from cache
+[gradle] exit 0
+[junit] 单元（MockWebServer / 状态机 / 输入校验）: 36 个用例，失败 0，跳过 0（4 个结果文件）
+[junit] 集成（真实 services/api）: 14 个用例，失败 0，跳过 0（1 个结果文件）
+[junit] 应用单元（界面层状态，不含设备用例）: 4 个用例，失败 0，跳过 0（1 个结果文件）
+[db] 写入增量 {"patients":7,"families":1,"memberships":1}，期望 {"patients":7,"families":1,"memberships":1}
+RESULT PASS
+[pg] 2026-12-03 17:31:49.524 CST [3359491] LOG:  received fast shutdown request
+[pg] 2026-12-03 17:31:49.527 CST [3359491] LOG:  aborting any active transactions
+[pg] 2026-12-03 17:31:49.528 CST [3359491] LOG:  background worker "logical replication launcher" (PID 3359499) exited with exit code 1
+[pg] 2026-12-03 17:31:49.529 CST [3359494] LOG:  shutting down
+[pg] 2026-12-03 17:31:49.530 CST [3359494] LOG:  checkpoint starting: shutdown fast
+[pg] 2026-12-03 17:31:49.578 CST [3359494] LOG:  checkpoint complete: shutdown fast: wrote 989 buffers (6.0%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.034 s, sync=0.012 s, total=0.050 s; sync files=326, longest=0.002 s, average=0.001 s; distance=4625 kB, estimate=4625 kB; lsn=0/01BE8490, redo lsn=0/01BE8490
+[pg] 2026-12-03 17:31:49.594 CST [3359491] LOG:  database system is shut down
+SYNCHRONOUS TERMINATION NOTICE: When explicitly exiting the process via process.exit or via a parent process, asynchronous tasks in your exitHooks will not run. Either remove these tasks, use gracefulExit() instead of process.exit(), or ensure your parent process sends a SIGINT to the process running this code.
+
+===== 审查员日志结束（2026-12-03；两棵树三项摘要、独立复跑、五次演练、结构化比对全部记录在案；正文第 73909 字节附近一处坏字节系服务器端 head -c 截断多字节字符所致，以替换字符呈现） =====
+
+$ ===== 补记：收尾 git status 对比与产物确认（见正文命令） =====
+ M changes/006-slc002-spec-and-device-scope.md
+ M evidence/README.md
+ M evidence/task-001-contract.json
+ M evidence/task-001-contract.log
+ M evidence/task-001-integration.json
+ M evidence/task-001-integration.log
+ M evidence/task-002-integration.json
+ M evidence/task-002-integration.log
+ M reviews/001-slice-readiness.json
+ M specs/tasks.json
+?? evidence/task-001-review-7.json
+?? evidence/task-001-review-7.log
+?? evidence/task-002-review-5.log
+?? evidence/task-002-review-6.log
+?? reviews/001-implementation-7.md
+?? reviews/002-implementation-5.md
+?? reviews/002-implementation-6.md
+?? reviews/002-slice-readiness.json
+?? reviews/002-slice-readiness.md
+
+（与开始快照 diff 仅新增两个本审查员允许写入的文件：evidence/task-002-review-6.log 与 reviews/002-implementation-6.md）

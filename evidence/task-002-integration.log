@@ -1,11 +1,11 @@
 repo: /home/fhdev/fh-android-work
 gradle: /home/fhdev/fh-android-work/apps/android/gradlew
-node: v24.22.3  时间: 2026-12-02T05:28:23.831Z
-git: 0156d87bc0f9d855bf5d353b7df8ff472b8b91a4（工作区干净）
+node: v24.22.3  时间: 2026-12-03T09:08:19.106Z
+git: 0fa77dfa3e2cf6f28027a9e7242acba5a663a1ea（工作区干净）
 [pg] The files belonging to this database system will be owned by user "fhdev".
 This user must also own the server process.
 
-The database cluster will be initialized with this locale configuration:
+[pg] The database cluster will be initialized with this locale configuration:
   locale provider:   libc
   LC_COLLATE:  C
   LC_CTYPE:    C
@@ -18,9 +18,9 @@ The default text search configuration will be set to "english".
 
 Data page checksums are enabled.
 
-[pg] fixing permissions on existing directory /tmp/fh-pg-bF2QYc ... ok
+fixing permissions on existing directory /tmp/fh-pg-UCVSIw ... ok
 creating subdirectories ... ok
-selecting dynamic shared memory implementation ... [pg] posix
+[pg] selecting dynamic shared memory implementation ... posix
 selecting default "max_connections" ... [pg] 100
 selecting default "shared_buffers" ... [pg] 128MB
 selecting default time zone ... [pg] PRC
@@ -31,15 +31,15 @@ syncing data to disk ... [pg] ok
 
 Success. You can now start the database server using:
 
-    '/home/fhdev/fh-android-work/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl' -D /tmp/fh-pg-bF2QYc -l logfile start
+    '/home/fhdev/fh-android-work/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl' -D /tmp/fh-pg-UCVSIw -l logfile start
 
-[pg] 2026-12-02 13:28:24.826 CST [2786068] LOG:  starting PostgreSQL 19.0 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
-[pg] 2026-12-02 13:28:24.827 CST [2786068] LOG:  listening on IPv6 address "::1", port 57657
-2026-12-02 13:28:24.827 CST [2786068] LOG:  listening on IPv4 address "127.0.0.1", port 57657
-[pg] 2026-12-02 13:28:24.828 CST [2786068] LOG:  listening on Unix socket "/tmp/fh-pg-bF2QYc/.s.PGSQL.57657"
-[pg] 2026-12-02 13:28:24.833 CST [2786073] LOG:  database system was shut down at 2026-12-02 13:28:24 CST
-[pg] 2026-12-02 13:28:24.836 CST [2786068] LOG:  database system is ready to accept connections
-[api] 服务已监听 http://127.0.0.1:43805；夹具：A/P/B/C/E 五个家庭，P 含 25 名患者；基线 {"families":5,"patients":27,"memberships":9,"idem":0}
+[pg] 2026-12-03 17:08:20.054 CST [3351216] LOG:  starting PostgreSQL 19.0 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
+[pg] 2026-12-03 17:08:20.054 CST [3351216] LOG:  listening on IPv6 address "::1", port 56632
+2026-12-03 17:08:20.055 CST [3351216] LOG:  listening on IPv4 address "127.0.0.1", port 56632
+[pg] 2026-12-03 17:08:20.056 CST [3351216] LOG:  listening on Unix socket "/tmp/fh-pg-UCVSIw/.s.PGSQL.56632"
+[pg] 2026-12-03 17:08:20.061 CST [3351221] LOG:  database system was shut down at 2026-12-03 17:08:19 CST
+[pg] 2026-12-03 17:08:20.063 CST [3351216] LOG:  database system is ready to accept connections
+[api] 服务已监听 http://127.0.0.1:43827；夹具：A/P/B/C/E 五个家庭，P 含 25 名患者；基线 {"families":5,"patients":27,"memberships":9,"idem":0}
 To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
 Daemon will be stopped at the end of the build 
 Warning: SDK processing. This version only understands SDK XML versions up to 3 but an SDK XML file of version 4 was encountered. This can happen if you use versions of Android Studio and the command-line tools that were released at different times.
@@ -212,7 +212,7 @@ CurrentCreateTest > abandon_restores_idle_and_allows_a_new_create PASSED
 
 CurrentCreateTest > retry_reuses_the_same_create_and_idempotency_key PASSED
 
-BUILD SUCCESSFUL in 18s
+BUILD SUCCESSFUL in 17s
 37 actionable tasks: 3 executed, 34 up-to-date
 [gradle] exit 0
 [junit] 单元（MockWebServer / 状态机 / 输入校验）: 36 个用例，失败 0，跳过 0（4 个结果文件）
@@ -220,11 +220,11 @@ BUILD SUCCESSFUL in 18s
 [junit] 应用单元（界面层状态，不含设备用例）: 4 个用例，失败 0，跳过 0（1 个结果文件）
 [db] 写入增量 {"patients":7,"families":1,"memberships":1}，期望 {"patients":7,"families":1,"memberships":1}
 RESULT PASS
-[pg] 2026-12-02 13:28:44.011 CST [2786068] LOG:  received fast shutdown request
-[pg] 2026-12-02 13:28:44.012 CST [2786068] LOG:  aborting any active transactions
-[pg] 2026-12-02 13:28:44.013 CST [2786068] LOG:  background worker "logical replication launcher" (PID 2786076) exited with exit code 1
-[pg] 2026-12-02 13:28:44.014 CST [2786071] LOG:  shutting down
-[pg] 2026-12-02 13:28:44.015 CST [2786071] LOG:  checkpoint starting: shutdown fast
-[pg] 2026-12-02 13:28:44.060 CST [2786071] LOG:  checkpoint complete: shutdown fast: wrote 989 buffers (6.0%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.030 s, sync=0.012 s, total=0.046 s; sync files=326, longest=0.002 s, average=0.001 s; distance=4625 kB, estimate=4625 kB; lsn=0/01BE8490, redo lsn=0/01BE8490
-[pg] 2026-12-02 13:28:44.074 CST [2786068] LOG:  database system is shut down
+[pg] 2026-12-03 17:08:38.520 CST [3351216] LOG:  received fast shutdown request
+[pg] 2026-12-03 17:08:38.526 CST [3351216] LOG:  aborting any active transactions
+[pg] 2026-12-03 17:08:38.527 CST [3351216] LOG:  background worker "logical replication launcher" (PID 3351224) exited with exit code 1
+[pg] 2026-12-03 17:08:38.528 CST [3351219] LOG:  shutting down
+[pg] 2026-12-03 17:08:38.529 CST [3351219] LOG:  checkpoint starting: shutdown fast
+[pg] 2026-12-03 17:08:38.577 CST [3351219] LOG:  checkpoint complete: shutdown fast: wrote 989 buffers (6.0%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.026 s, sync=0.013 s, total=0.049 s; sync files=326, longest=0.002 s, average=0.001 s; distance=4625 kB, estimate=4625 kB; lsn=0/01BE8490, redo lsn=0/01BE8490
+[pg] 2026-12-03 17:08:38.592 CST [3351216] LOG:  database system is shut down
 SYNCHRONOUS TERMINATION NOTICE: When explicitly exiting the process via process.exit or via a parent process, asynchronous tasks in your exitHooks will not run. Either remove these tasks, use gracefulExit() instead of process.exit(), or ensure your parent process sends a SIGINT to the process running this code.

@@ -1,6 +1,6 @@
 # 家庭病历管理规约工程
 
-本文件供人阅读项目概览、查找资料和运行检查。AI 的执行入口是 [AGENTS.md](AGENTS.md)，本文件不是 AI 的前置阅读要求。当前状态：SLC-001（家庭与患者）服务端已实现并有三层证据，Android 客户端实现已通过四轮独立审查、差设备层证据；SLC-002（收纳、识别与核对）规约已完成、等待就绪审查。
+本文件供人阅读项目概览、查找资料和运行检查。AI 的执行入口是 [AGENTS.md](AGENTS.md)，本文件不是 AI 的前置阅读要求。当前状态：SLC-001（家庭与患者）服务端已实现并有三层证据，Android 客户端实现已通过六轮独立审查、差设备层证据（AC-403 模拟器三模式）；SLC-002（收纳、识别与核对）规约已通过独立就绪审查（ready）。
 
 了解产品可查看 [产品边界](specs/product.md)、[执行流程](specs/workflow.md)、[首切片](specs/slices/001-family-access.md) 和 [第二切片](specs/slices/002-intake-recognition-review.md)。AI 的具体阅读与执行顺序只在 AGENTS.md 中规定。
 
@@ -31,6 +31,6 @@ python3 -m unittest discover -s tools/tests -v
 
 现有产品原型和旧开发规格保留在工作区 output，作为设计输入和历史证据。发生冲突时先按当前用户意图修订规约，不能把旧原型行为当作新实现的规范。
 
-下一步：SLC-002 独立就绪审查 → TASK-003/004（服务端收纳、识别核对、重复关联）→ TASK-005/006（Android 批量收纳、疑点核对）；TASK-002 等 AC-403 模拟器三模式证据。DEC-003 已定为腾讯云；DEC-005（登录方式）、DEC-007（有效期）仍 open，不阻断本地实现与集成测试，但阻断真实部署；不得用测试认证替身证明真实登录已经验收。其他功能先保持边界规约，轮到实现时再细化契约和用例。变更历史见 changes/。
+下一步：TASK-003/004（服务端收纳、识别核对、重复关联；SLC-002 已 ready）→ TASK-005/006（Android 批量收纳、疑点核对）；TASK-002 等 AC-403 模拟器三模式证据。DEC-003 已定为腾讯云；DEC-005（登录方式）、DEC-007（有效期）仍 open，不阻断本地实现与集成测试，但阻断真实部署；不得用测试认证替身证明真实登录已经验收。其他功能先保持边界规约，轮到实现时再细化契约和用例。变更历史见 changes/。
 
-最近一次规约检查记录：[实际检查输出](evidence/baseline-check.log)与[快照记录](evidence/baseline-check.json)；规约摘要与检查器测试数以该记录为准（CHG-006 重绑后更新）。工具链事实验证见 [toolchain-002](evidence/toolchain-002.json)。历史快照记录归档为 baseline-check-001~004。
+最近一次规约检查记录：[实际检查输出](evidence/baseline-check.log)与[快照记录](evidence/baseline-check.json)；规约摘要与检查器测试数以该记录为准（EV-SPEC-006，CHG-006 收口：PASS + 36 项检查器测试）。工具链事实验证见 [toolchain-002](evidence/toolchain-002.json)。历史快照记录归档为 baseline-check-001~005。

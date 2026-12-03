@@ -1,0 +1,142 @@
+{
+  "slice": "SLC-002",
+  "verdict": "ready",
+  "reviewer": "claude-sonnet-5-5 via T3 delegate（独立于实现代理 pi/glm-5.4）；CHG-006 就绪审查 verdict ready（reviews/002-slice-readiness.md，0 阻断，IR6-01~08）",
+  "spec_digest": "f0a03e04a2a8076d9c808a7d0cb9baaa0355f3abd4ba1a351c31f0f5cdb9bc15",
+  "task_definitions_digest": "762973e9db471aaf824cef17287613bf82a720cc4e10bba89beb52ee381bf8dd",
+  "scope": {
+    "operations": [
+      "createUploadSession",
+      "getUploadSession",
+      "completeUpload",
+      "cancelUploadSession",
+      "listDocuments",
+      "getDocument",
+      "getOriginalContent",
+      "updateDocument",
+      "deleteDocument",
+      "restoreDocument",
+      "requestRecognition",
+      "confirmObservations",
+      "dismissObservation",
+      "createObservation",
+      "listDuplicateSuggestions",
+      "confirmDuplicate",
+      "removeDuplicate"
+    ],
+    "invariants": [
+      "INV-001",
+      "INV-003",
+      "INV-004",
+      "INV-005",
+      "INV-007",
+      "INV-008",
+      "INV-009"
+    ]
+  },
+  "findings": [
+    {
+      "id": "IR6-01",
+      "severity": "high",
+      "blocking": false,
+      "status": "resolved",
+      "file": "changes/006-slc002-spec-and-device-scope.md",
+      "issue": "changes/006 称 SLC-001「全部原 schema 逐字节未变、只改 Error.code 枚举」不完整：共享 Error 还新增了可选属性 conflict（加性，SLC-001 响应集合不变）。",
+      "resolution": "changes/006 与 task-001 证据 note、reviews/001-slice-readiness.json 重绑 history 均改为精确增量（枚举 +3 值 + 新增可选 conflict）。",
+      "evidence": "reviews/002-slice-readiness.md §1 脚本比对；changes/006-slc002-spec-and-device-scope.md §数据迁移"
+    },
+    {
+      "id": "IR6-02",
+      "severity": "high",
+      "blocking": false,
+      "status": "resolved",
+      "file": "evidence/README.md",
+      "issue": "changes/006 声称 evidence/README.md 已同步但该文件未被触及，且第 7/9/11 行三处表述过期。",
+      "resolution": "收口提交同步 evidence/README.md（IR5-01/02/03 已关闭、IR2-06 以 DEC-021 关闭、.kotlin/local.properties 已入排除项）并补 TASK-002 第五轮与 SLC-002 就绪审查条目。",
+      "evidence": "reviews/002-slice-readiness.md §2"
+    },
+    {
+      "id": "IR6-03",
+      "severity": "medium",
+      "blocking": false,
+      "status": "resolved",
+      "file": "specs/contracts/openapi.json",
+      "issue": "updateDocument 四 action 的前置状态矩阵不完全（dismissed 能否直接 set、confirmed 能否 dismiss、clear 后候选是否保留）。",
+      "resolution": "updateDocument 描述与切片文件写明：set/clear 任意状态可用；accept/dismiss 只允许 pending 且有候选（否则 422）；set/accept/clear 都清空候选，候选只能由重新识别产生；同一请求同一字段只允许一个 action。由主代理修订（提交 b0619f7），未经审查员复核。",
+      "evidence": "openapi.json paths./families/{familyId}/documents/{documentId}.patch.description；specs/slices/002-intake-recognition-review.md"
+    },
+    {
+      "id": "IR6-04",
+      "severity": "low",
+      "blocking": false,
+      "status": "resolved",
+      "file": "specs/slices/002-intake-recognition-review.md",
+      "issue": "切片「DELETE 类操作用查询参数 expectedVersion」对 cancelUploadSession（无版本）过宽。",
+      "resolution": "收窄为「DELETE 类资源删除操作（deleteDocument、removeDuplicate）」；cancelUploadSession 契约与切片写明无版本、与 completeUpload 并发先到者胜。",
+      "evidence": "openapi.json cancelUploadSession.description；切片 §失败语义"
+    },
+    {
+      "id": "IR6-05",
+      "severity": "low",
+      "blocking": false,
+      "status": "resolved",
+      "file": "specs/contracts/openapi.json",
+      "issue": "completeUpload 重放时资料已删除/已清除的行为未定义。",
+      "resolution": "写明按 404 处理（与读取一致），客户端不得据此自动重传。由主代理修订，未经审查员复核。",
+      "evidence": "openapi.json completeUpload.description"
+    },
+    {
+      "id": "IR6-06",
+      "severity": "low",
+      "blocking": false,
+      "status": "resolved",
+      "file": "specs/tasks.json",
+      "issue": "TASK-005 note「依赖 TASK-002（done）」与 TASK-002 实际 in_progress 不符。",
+      "resolution": "改为「依赖 TASK-002 完成与 TASK-003」。",
+      "evidence": "specs/tasks.json TASK-005.note"
+    },
+    {
+      "id": "IR6-07",
+      "severity": "info",
+      "blocking": false,
+      "status": "resolved",
+      "file": "specs/tasks.json",
+      "issue": "TASK-002.note 前部仍载 CHG-005 时代「AC-401 由本任务提前执行」旧口径。",
+      "resolution": "旧句尾加注「已被 2026-12-03 DEC-011 取代」；reviews/001-slice-readiness.json IR3-02 冻结不改，重绑 history 说明。",
+      "evidence": "specs/tasks.json TASK-002.note；reviews/001-slice-readiness.json history"
+    },
+    {
+      "id": "IR6-08",
+      "severity": "info",
+      "blocking": false,
+      "status": "resolved",
+      "file": "specs/decisions.json",
+      "issue": "DEC-011 标 authority=engineering，但实质是用户 2026-12-03 选定提案 A。",
+      "resolution": "DEC-011 改 authority=user，决策文本注明「经用户 2026-12-03 选定提案 A」。",
+      "evidence": "specs/decisions.json DEC-011；changes/006 §用户指令"
+    }
+  ],
+  "resolution_owner": "主代理",
+  "history": [
+    {
+      "spec_digest": "e686b7783db4ab93dc4ff4431a3f5db2e929ea84fb6c286861596b734c8f0e09",
+      "task_definitions_digest": "762973e9db471aaf824cef17287613bf82a720cc4e10bba89beb52ee381bf8dd",
+      "reviewer": "claude-sonnet-5-5 (Claude Code)",
+      "change": "CHG-006",
+      "verdict": "ready",
+      "report": "reviews/002-slice-readiness.md",
+      "timestamp": "2026-12-03T14:40:42+08:00",
+      "summary": "17 操作语义与切片逐条一致；幂等/乐观并发/409 伞/识别写候选规则/批量原子/软删除墓碑/重复关联三方自洽；7 个不变量均有正反用例；DEC 权限无越权；TASK-003/004 边界清晰；AC-001~014 保持 specified 合理。同批给出 SLC-001 重绑 rebind_ready 与检查器变更 a–f 成立（变红实验 E1–E4）。"
+    },
+    {
+      "spec_digest": "f0a03e04a2a8076d9c808a7d0cb9baaa0355f3abd4ba1a351c31f0f5cdb9bc15",
+      "task_definitions_digest": "762973e9db471aaf824cef17287613bf82a720cc4e10bba89beb52ee381bf8dd",
+      "reviewer": "主代理（按审查建议修订）",
+      "change": "CHG-006",
+      "verdict": "rebind",
+      "timestamp": "2026-12-03T14:50:09+08:00",
+      "summary": "审查后修订并重绑：IR6-03/04/05（updateDocument 前置状态矩阵、cancelUploadSession 无版本、completeUpload 重放 404）改了 openapi 描述与切片文本，IR6-08 改 DEC-011 authority，SLC-002 status 翻 ready；均为审查建议的澄清，无契约形状变化（生成物仅描述变化，契约测试 4/4、SLC-001 集成 14/14 重跑通过）。TASKDEF 不变（762973e9…）。修订未经审查员复核，记录在 changes/006。"
+    }
+  ],
+  "limitations": "审查员只读、变红实验在 /tmp 副本，未运行 Gradle/Android、未在构建服务器复核 contract/integration；未重审 SLC-001 基线语义与完整 OpenAPI 合规；未审 SLC-003~006 细化质量；IR6-03/05 的澄清角度由主代理选定（clear 清空候选、重放遇删除 404），与审查员建议的另一种读法（clear 不清候选）不同，实现 TASK-003/004 时须按当前契约文本；IR6 修订未经审查员二次复核。"
+}

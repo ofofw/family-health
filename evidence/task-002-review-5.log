@@ -1,0 +1,408 @@
+# evidence/task-002-review-5.log — TASK-002 第五轮独立审查员日志（claude-sonnet-5-5，2026-12-03）
+# 本文件是审查员执行命令的原始输出汇编，不含任何凭证（已扫描：ok.<name>/revoked.<name>/eyJ/Authorization/Bearer 零命中）。
+# 被审提交 74fada0dec823ddbe45ab35f3c02b2d237b0e55e；工作区含主代理未提交的 evidence/、reviews/、changes/006 重绑改动（属审查对象）。
+# 服务器：ssh root@1.15.62.20（BatchMode），以 fhdev 用户运行；一次性克隆 /home/fhdev/fh-review-task002-5（审查结束已删除），日志保留于 fhdev@1.15.62.20:~/fh-review-task002-5-integration.log。
+# 全程未跑真 Gradle 于本机（演练用假 gradle）；服务器集成复跑一次 Gradle。
+
+========== [本机] git 状态与提交定位 ==========
+$ git rev-parse HEAD
+74fada0dec823ddbe45ab35f3c02b2d237b0e55e
+$ git status --porcelain
+ M changes/006-slc002-spec-and-device-scope.md
+ M evidence/README.md
+ M evidence/task-001-contract.json
+ M evidence/task-001-contract.log
+ M evidence/task-001-integration.json
+ M evidence/task-001-integration.log
+ M evidence/task-002-integration.json
+ M evidence/task-002-integration.log
+ M reviews/001-slice-readiness.json
+?? reviews/002-slice-readiness.json
+?? reviews/002-slice-readiness.md
+$ git log --oneline 0156d87..74fada0
+74fada0 TASK-002 实现收尾（未验收）: 设备运行器记录并打印设备来源（DEC-011…）
+b0619f7 CHG-006 收口修正（独立就绪审查 IR6-01/03/04/05/08）…
+74605d7 CHG-006 规约批次…
+3da7518 TASK-002（进行中）: 手册补注与检查器盲区记录…
+22609af TASK-002（进行中）: 设备层模拟器执行手册…
+f684f4f TASK-002（进行中）: 第 4 轮独立审查报告…
+6417645 TASK-002（进行中）: 第 3 轮独立审查报告…
+$ git diff --stat 0156d87..74fada0 -- tests/android/
+      README.md       |  1 +
+      run-device.mjs  | 18 ++++++++-
+$ git diff 0156d87..74fada0 --stat -- apps/android tests/android/run-integration.mjs
+（空输出 = 零改动）
+
+========== [本机] 三项摘要 ==========
+$ python3 tools/check_specs.py --digest
+f0a03e04a2a8076d9c808a7d0cb9baaa0355f3abd4ba1a351c31f0f5cdb9bc15
+$ python3 tools/check_specs.py --task-digest
+762973e9db471aaf824cef17287613bf82a720cc4e10bba89beb52ee381bf8dd
+$ python3 tools/check_specs.py --code-digest TASK-002
+4bad894f98d31e350c3d09b8f99986215c8058a87549efa58694463908b8f62a
+
+========== [本机] check_specs.py 全量现状（6 行 FAIL 归因） ==========
+$ python3 tools/check_specs.py
+FAIL: TASK-001 证据规约快照过期
+FAIL: TASK-001 缺当前代码证据
+FAIL: TASK-001 证据规约快照过期
+FAIL: TASK-001 缺当前代码证据
+FAIL: TASK-002 证据规约快照过期
+FAIL: TASK-002 缺当前代码证据
+EXIT=1
+# 归因：TASK-001×2 对来自 evidence/task-001-review-6.json（绑定旧 SPEC 65e2ef64/CODE 268fc33a；done 任务 evidence() 被调两次故成对出现两次）；
+# TASK-002×1 对来自 evidence/task-002-review.json（第四轮，绑定 65e2ef64/1d4d144c，待本轮替换）。
+# TASK-001 contract/integration 与 TASK-002 integration（工作区重绑版，f0a03e04/8f7c3ca3·4bad894f）均通过新鲜度校验。
+# reviews/001-slice-readiness.json（f0a03e04/762973e9）与 reviews/002-slice-readiness.json（SLC-002 ready）无 FAIL，重绑有效。
+
+========== [本机] 符号链接与凭证扫描 ==========
+$ find apps/android tests/android -type l | wc -l
+0
+$ grep -cE 'ok\.[a-z]+|revoked\.[a-z]+|eyJ|Authorization|Bearer' evidence/task-002-integration.log
+0
+
+========== [本机] c41b393 身份（证据 note 提及的被 amend 提交） ==========
+$ git log -1 --format='%H %s' c41b393
+c41b3937966fdc7f520a84d91b03bf54e7ec4052 TASK-002 实现收尾（未验收）: 设备运行器记录并打印设备来源（DEC-011…）【与 74fada0 同题】
+$ git diff --stat c41b393 74fada0
+ tests/android/README.md      | 2 +-
+ tests/android/run-device.mjs | 5 +++--
+（c41b393 为 74fada0 的 amend 前身；最终证据绑定 74fada0 的复跑，note 如实记录两次）
+
+========== [本机] 假 adb / 假 gradle 演练（脚本与状态全在 /tmp/fhr5，仓库零写入；/dev/kvm 本机不存在 → kvmOnHost 恒 no） ==========
+# 场景状态：p1-emulator（qemu=1 avd=fh-api35 characteristics=emulator hardware=ranchu）
+#           p2-realdev（无 qemu/avd 属性，characteristics=default hardware=gs101）
+#           p3-fail-fingerprint（仅 ro.build.fingerprint 注入失败）  p4-fail-model（仅 ro.product.model 注入失败）
+# gradle 一律 --gradle /tmp/fhr5/bin/fake-gradle（立即失败退出 1、不产结果文件），全程未触真 Gradle。
+
+$ FHFAK_STATE=…/p1-emulator.json  node tests/android/run-device.mjs --mode normal --gradle /tmp/fhr5/bin/fake-gradle
+exit=2
+[device] 来源: fingerprint=google/sdk_gphone64_x86_64/emu64xa:15/AP35.1109.128/14256333:userdebug/dev-keys sdk=35 hardware=ranchu characteristics=emulator qemu=1 avd=fh-api35 宿主机KVM=no
+[junit] 设备（真机或模拟器，来源见 [device] 行）（normal）: 0 个用例，失败 0，跳过 0（0 个结果文件）
+[db] 写入增量 {"patients":0,"families":0,"memberships":0}，期望 {"patients":1,"families":0,"memberships":0}
+RESULT FAIL (2)
+# 报告 device-normal.json → provenance: {"fingerprint":"google/…","sdk":"35","hardware":"ranchu","characteristics":"emulator","qemu":"1","avd":"fh-api35","kvmOnHost":"no"}；恢复现场序列末尾 settings delete ×2 + reverse --remove ✓
+
+$ FHFAK_STATE=…/p2-realdev.json  同上
+exit=2
+[device] 来源: fingerprint=google/oriole/oriole:15/AP4A.250105.002/12610006:user/release-keys sdk=35 hardware=gs101 characteristics=default qemu=0 avd=- 宿主机KVM=no
+RESULT FAIL (2)
+# 真机档（qemu/avd 属性缺失）→ 打印 qemu=0 avd=-，不抛错；报告 provenance 原样存空串 {"qemu":"","avd":""}——「ro.boot.qemu.avd_name 真机为空是否会抛」：不会。
+
+$ FHFAK_STATE=…/p3-fail-fingerprint.json  同上
+exit=1
+EnvironmentError: adb shell getprop ro.build.fingerprint 失败: error: device offline（设备是否中途离线或拒绝了该命令？现场原值见上方 [adb] 行）
+    at adb (…/run-device.mjs:58:29)
+    at Object.describe (…/run-device.mjs:199:20)
+    at main (…/run-device.mjs:229:22)          ← [device] 来源 行在准备阶段 try/catch 之外
+    at …:320:1
+# 实证 IR5A-01：新 [device] 来源 行的 describe() 若在此窗口遇 adb 失败 → 退出 1 带堆栈（头注释与 README 的枚举把「设备中途离线/adb 失败」归 6）。
+
+$ FHFAK_STATE=…/p4-fail-model.json  同上
+exit=6
+✗ adb shell getprop ro.product.model 失败: error: device offline（设备是否中途离线或拒绝了该命令？现场原值见上方 [adb] 行）
+# 回归：prepareDevice 内失败仍退出 6、无堆栈（第 4 轮 S7 结论不受本轮改动影响）。
+
+========== [服务器] 勘察 ==========
+$ ssh root@1.15.62.20 'df -h /home | tail -1'
+/dev/vda1        40G   37G  3.3G  92% /
+$ git -C /opt/family-health rev-parse HEAD
+74fada0dec823ddbe45ab35f3c02b2d237b0e55e
+$ git -C /home/fhdev/fh-android-work rev-parse HEAD;  git status --porcelain | wc -l
+74fada0dec823ddbe45ab35f3c02b2d237b0e55e
+0
+$ python3 --version
+Python 3.11.6
+$ ps aux | grep -ci "[g]radle"   （开跑前）
+0
+
+========== [服务器] 一次性克隆与安装 ==========
+$ sudo -u fhdev git clone -q /opt/family-health /home/fhdev/fh-review-task002-5 && git rev-parse HEAD && git status --porcelain | wc -l
+74fada0dec823ddbe45ab35f3c02b2d237b0e55e
+0
+$ cd services/api && npm ci && npm run build; cd ../../tests/integration && npm ci
+> node scripts/gen-contract.mjs && tsc -p tsconfig.json
+contract.generated.json: 21 operations, source 66f43b22b652…
+SETUP_DONE
+
+========== [服务器] 两个树的代码摘要（干净克隆 vs 编译过的工作克隆） ==========
+$ cd /home/fhdev/fh-review-task002-5 && sudo -u fhdev python3 tools/check_specs.py --code-digest TASK-002
+4bad894f98d31e350c3d09b8f99986215c8058a87549efa58694463908b8f62a
+$ cd /home/fhdev/fh-review-task002-5 && … --digest
+f0a03e04a2a8076d9c808a7d0cb9baaa0355f3abd4ba1a351c31f0f5cdb9bc15
+$ … --task-digest
+762973e9db471aaf824cef17287613bf82a720cc4e10bba89beb52ee381bf8dd
+$ cd /home/fhdev/fh-android-work && sudo -u fhdev python3 tools/check_specs.py --code-digest TASK-002
+4bad894f98d31e350c3d09b8f99986215c8058a87549efa58694463908b8f62a
+$ ls -d /home/fhdev/fh-android-work/apps/android/.kotlin /home/fhdev/fh-android-work/apps/android/app/build
+/home/fhdev/fh-android-work/apps/android/.kotlin        ← 存在（编译产物）
+/home/fhdev/fh-android-work/apps/android/app/build      ← 存在
+# CHG-006 排除项实证：编译过的树与干净树摘要一致（第 4 轮记录的 e7fab4f2 漂移已消除）。
+
+========== [服务器] 独立复跑 run-integration.mjs（唯一一次 Gradle 调用） ==========
+$ cd /home/fhdev/fh-review-task002-5 && sudo -u fhdev env PATH=/opt/node-v24.22.3-linux-x64/bin:/opt/jdk-17/bin:/usr/bin:/bin JAVA_HOME=/opt/jdk-17 ANDROID_HOME=/opt/android-sdk ANDROID_SDK_ROOT=/opt/android-sdk node tests/android/run-integration.mjs
+EXIT=0
+（全文 230 行附后；关键行：）
+repo: /home/fhdev/fh-review-task002-5
+node: v24.22.3  时间: 2026-12-03T08:58:32.560Z
+git: 74fada0dec823ddbe45ab35f3c02b2d237b0e55e（工作区干净）
+BUILD SUCCESSFUL in 20s
+[gradle] exit 0
+[junit] 单元（MockWebServer / 状态机 / 输入校验）: 36 个用例，失败 0，跳过 0（4 个结果文件）
+[junit] 集成（真实 services/api）: 14 个用例，失败 0，跳过 0（1 个结果文件）
+[junit] 应用单元（界面层状态，不含设备用例）: 4 个用例，失败 0，跳过 0（1 个结果文件）
+[db] 写入增量 {"patients":7,"families":1,"memberships":1}，期望 {"patients":7,"families":1,"memberships":1}
+RESULT PASS
+
+========== [服务器复跑] 与被审证据 log 的结构化比对 ==========
+$ diff <(grep -E "PASSED$|FAILED$|SKIPPED$|^\[junit\]|^\[db\]|^RESULT" evidence/task-002-integration.log) <(同滤 /tmp/fhr5/logs/review5-integration.log)
+IDENTICAL
+$ grep -c "PASSED$" 两侧
+54 / 54
+$ 行数
+230 / 230
+$ 规整化 diff（剔除时间戳/端口/PID/pg 噪声/Gradle 任务状态）剩余差异全部属于易变类：
+  UP-TO-DATE↔FROM-CACHE↔executed（克隆冷热差）、任务列举顺序、/tmp/fh-pg-* 随机目录名、pg 日志时间与套接字路径。
+  无任何测试名、计数、增量、RESULT 差异。
+
+========== [服务器] 收尾 ==========
+$ rm -rf /home/fhdev/fh-review-task002-5; ls -d …（已不存在）
+$ ls -la ~/fh-review-task002-5-integration.log → 11780 字节（保留）
+$ df -h / → 3.3G 可用（与开跑前持平）
+$ git -C /home/fhdev/fh-android-work status --porcelain | wc -l → 0（工作克隆未被触碰）
+$ ps aux | grep -ci "[g]radle" → 0
+
+========== [本机] 演练后工作区核对 ==========
+$ git status --porcelain   → 与审查开始时逐行相同（9 改动 + 2 未跟踪，均为主代理重绑文件；演练产物全在 gitignore 的 build 目录与 /tmp/fhr5）
+
+========== 附录：独立复跑全文（230 行，scp 自 root@1.15.62.20:/home/fhdev/fh-review-task002-5-integration.log）==========
+repo: /home/fhdev/fh-review-task002-5
+gradle: /home/fhdev/fh-review-task002-5/apps/android/gradlew
+node: v24.22.3  时间: 2026-12-03T08:58:32.560Z
+git: 74fada0dec823ddbe45ab35f3c02b2d237b0e55e（工作区干净）
+[pg] The files belonging to this database system will be owned by user "fhdev".
+This user must also own the server process.
+
+[pg] The database cluster will be initialized with this locale configuration:
+  locale provider:   libc
+  LC_COLLATE:  C
+  LC_CTYPE:    C
+  LC_MESSAGES: en_US.utf8
+  LC_MONETARY: C
+  LC_NUMERIC:  C
+  LC_TIME:     C
+The default database encoding has accordingly been set to "SQL_ASCII".
+The default text search configuration will be set to "english".
+
+Data page checksums are enabled.
+
+fixing permissions on existing directory /tmp/fh-pg-ESK59I ... ok
+creating subdirectories ... [pg] ok
+[pg] selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... [pg] 100
+selecting default "shared_buffers" ... [pg] 128MB
+selecting default time zone ... [pg] PRC
+creating configuration files ... ok
+running bootstrap script ... [pg] ok
+[pg] performing post-bootstrap initialization ... [pg] ok
+syncing data to disk ... [pg] ok
+
+Success. You can now start the database server using:
+
+    '/home/fhdev/fh-review-task002-5/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl' -D /tmp/fh-pg-ESK59I -l logfile start
+
+[pg] 2026-12-03 16:58:33.548 CST [3347560] LOG:  starting PostgreSQL 19.0 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
+[pg] 2026-12-03 16:58:33.549 CST [3347560] LOG:  listening on IPv6 address "::1", port 57675
+2026-12-03 16:58:33.549 CST [3347560] LOG:  listening on IPv4 address "127.0.0.1", port 57675
+[pg] 2026-12-03 16:58:33.550 CST [3347560] LOG:  listening on Unix socket "/tmp/fh-pg-ESK59I/.s.PGSQL.57675"
+[pg] 2026-12-03 16:58:33.554 CST [3347565] LOG:  database system was shut down at 2026-12-03 16:58:33 CST
+[pg] 2026-12-03 16:58:33.557 CST [3347560] LOG:  database system is ready to accept connections
+[api] 服务已监听 http://127.0.0.1:39587；夹具：A/P/B/C/E 五个家庭，P 含 25 名患者；基线 {"families":5,"patients":27,"memberships":9,"idem":0}
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+Warning: SDK processing. This version only understands SDK XML versions up to 3 but an SDK XML file of version 4 was encountered. This can happen if you use versions of Android Studio and the command-line tools that were released at different times.
+> Task :core-api:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core-api:compileKotlin FROM-CACHE
+> Task :core-api:compileJava NO-SOURCE
+> Task :core-api:processResources NO-SOURCE
+> Task :core-api:classes UP-TO-DATE
+> Task :core-api:jar
+> Task :test-api:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :test-api:compileKotlin NO-SOURCE
+> Task :test-api:compileJava NO-SOURCE
+> Task :test-api:processResources NO-SOURCE
+> Task :test-api:classes UP-TO-DATE
+> Task :test-api:jar
+> Task :test-api:compileTestKotlin FROM-CACHE
+> Task :test-api:compileTestJava NO-SOURCE
+> Task :test-api:processTestResources NO-SOURCE
+> Task :test-api:testClasses UP-TO-DATE
+
+> Task :test-api:test
+
+HttpFamilyApiTest > createPatient_sends_exactly_the_contract_fields_and_required_headers PASSED
+
+HttpFamilyApiTest > request_id_falls_back_to_header_when_error_body_is_not_json PASSED
+
+HttpFamilyApiTest > getPatient_builds_path_from_ids PASSED
+
+HttpFamilyApiTest > errors_are_classified_by_status_and_carry_request_id_and_violations PASSED
+
+HttpFamilyApiTest > createPatient_includes_birthDate_only_when_present PASSED
+
+HttpFamilyApiTest > createFamily_posts_to_families_with_idempotency_key PASSED
+
+HttpFamilyApiTest > unexpected_2xx_body_is_a_bad_response_not_a_silent_empty_result PASSED
+
+HttpFamilyApiTest > invalid_ids_are_rejected_before_any_request PASSED
+
+HttpFamilyApiTest > listPatients_uses_page_size_and_url_encoded_cursor PASSED
+
+HttpFamilyApiTest > network_failure_is_reported_as_network_and_outcome_unknown PASSED
+
+HttpFamilyApiTest > listPatients_without_cursor_omits_parameter_and_ignores_unknown_fields PASSED
+
+IdempotentCreateTest > after_rejection_a_new_logical_create_gets_a_fresh_key PASSED
+
+IdempotentCreateTest > request_is_fixed_at_construction_and_key_is_opaque_to_the_caller PASSED
+
+IdempotentCreateTest > submit_is_ignored_while_submitting_and_after_success PASSED
+
+IdempotentCreateTest > unknown_outcome_keeps_the_key_and_retry_resends_identical_request PASSED
+
+IdempotentCreateTest > service_unavailable_and_in_progress_are_retryable_but_rejections_are_not PASSED
+
+InputValidationTest > displayName_blank_is_required_not_silently_trimmed PASSED
+
+InputValidationTest > displayName_counts_unicode_code_points PASSED
+
+InputValidationTest > base_url_parsing_normalizes_path_and_rejects_unusable_forms PASSED
+
+InputValidationTest > idempotency_keys_follow_contract_pattern_and_are_unique_per_logical_create PASSED
+
+InputValidationTest > ids_must_look_like_uuids PASSED
+
+InputValidationTest > birthDate_optional_but_real_calendar_date_not_in_future PASSED
+
+InputValidationTest > patientCreate_collects_all_violations_in_field_order PASSED
+
+InputValidationTest > access_token_must_be_nonempty_b64token PASSED
+
+PatientListControllerTest > load_more_failure_keeps_loaded_items_and_retries_with_the_same_cursor PASSED
+
+PatientListControllerTest > initial_load_shows_loading_then_content PASSED
+
+PatientListControllerTest > network_failure_on_first_page_is_an_error_never_an_empty_list_and_retry_recovers PASSED
+
+PatientListControllerTest > next_page_repeating_an_already_loaded_id_is_a_load_more_error_that_keeps_the_loaded_items PASSED
+
+PatientListControllerTest > items_of_another_family_reject_the_whole_page PASSED
+
+PatientListControllerTest > page_size_outside_contract_is_rejected_up_front PASSED
+
+PatientListControllerTest > refresh_drops_in_flight_load_more_response PASSED
+
+PatientListControllerTest > load_more_is_ignored_while_there_is_no_cursor_or_a_request_is_in_flight PASSED
+
+PatientListControllerTest > stale_response_from_an_earlier_refresh_cannot_overwrite_the_newest_one PASSED
+
+PatientListControllerTest > empty_is_only_reported_after_a_successful_empty_page PASSED
+
+PatientListControllerTest > duplicate_ids_within_a_page_reject_the_whole_page PASSED
+
+PatientListControllerTest > controllers_are_isolated_per_family PASSED
+
+> Task :test-api:integrationTest
+
+Slice001IntegrationTest > ac004_other_families_patients_never_appear_in_this_familys_list PASSED
+
+Slice001IntegrationTest > ac003_optional_birth_date_round_trips_unchanged PASSED
+
+Slice001IntegrationTest > unauthenticated_is_reported_for_revoked_or_garbage_tokens_on_every_operation PASSED
+
+Slice001IntegrationTest > createFamily_returns_admin_membership_and_replays_same_id_for_same_key_and_payload PASSED
+
+Slice001IntegrationTest > ac005_missing_and_unauthorized_are_indistinguishable_to_the_client PASSED
+
+Slice001IntegrationTest > ac004_list_pages_through_the_family_with_the_same_page_size_and_no_duplicates PASSED
+
+Slice001IntegrationTest > ac004_invalid_cursor_is_a_validation_error_not_an_empty_list PASSED
+
+Slice001IntegrationTest > field_violations_are_surfaced_with_field_and_reason PASSED
+
+Slice001IntegrationTest > ac004_empty_family_yields_empty_items_and_null_cursor PASSED
+
+Slice001IntegrationTest > ac003_member_creates_patient_with_display_name_only_and_reads_identical_record PASSED
+
+Slice001IntegrationTest > concurrent_requests_with_the_same_key_create_exactly_one_patient PASSED
+
+Slice001IntegrationTest > ac005_non_member_gets_not_found_for_list_detail_and_create PASSED
+
+Slice001IntegrationTest > ac003_same_display_name_never_merges_into_one_record PASSED
+
+Slice001IntegrationTest > ac005_member_of_two_families_cannot_cross_read_a_patient_from_the_family_it_belongs_to_elsewhere PASSED
+
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:generateDebugBuildConfig FROM-CACHE
+> Task :app:checkDebugAarMetadata
+> Task :app:processDebugNavigationResources FROM-CACHE
+> Task :app:compileDebugNavigationResources FROM-CACHE
+> Task :app:generateDebugResValues FROM-CACHE
+> Task :app:mapDebugSourceSetPaths
+> Task :app:generateDebugResources FROM-CACHE
+> Task :app:mergeDebugResources FROM-CACHE
+> Task :app:packageDebugResources FROM-CACHE
+> Task :app:parseDebugLocalResources FROM-CACHE
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug FROM-CACHE
+> Task :app:processDebugMainManifest FROM-CACHE
+> Task :app:processDebugManifest FROM-CACHE
+> Task :app:processDebugManifestForPackage FROM-CACHE
+> Task :app:processDebugResources FROM-CACHE
+> Task :app:compileDebugKotlin FROM-CACHE
+> Task :app:javaPreCompileDebug FROM-CACHE
+> Task :app:compileDebugJavaWithJavac FROM-CACHE
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:compileDebugUnitTestKotlin FROM-CACHE
+> Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:javaPreCompileDebugUnitTest FROM-CACHE
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:mergeDebugShaders
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets
+> Task :app:packageDebugUnitTestForUnitTest
+> Task :app:processDebugUnitTestManifest
+> Task :app:generateDebugUnitTestConfig
+> Task :app:processDebugJavaRes
+> Task :app:processDebugUnitTestJavaRes
+
+> Task :app:testDebugUnitTest
+
+CurrentCreateTest > submit_is_observable_immediately_as_submitting PASSED
+
+CurrentCreateTest > another_create_is_ignored_while_previous_is_not_abandoned PASSED
+
+CurrentCreateTest > abandon_restores_idle_and_allows_a_new_create PASSED
+
+CurrentCreateTest > retry_reuses_the_same_create_and_idempotency_key PASSED
+
+BUILD SUCCESSFUL in 20s
+37 actionable tasks: 17 executed, 20 from cache
+[gradle] exit 0
+[junit] 单元（MockWebServer / 状态机 / 输入校验）: 36 个用例，失败 0，跳过 0（4 个结果文件）
+[junit] 集成（真实 services/api）: 14 个用例，失败 0，跳过 0（1 个结果文件）
+[junit] 应用单元（界面层状态，不含设备用例）: 4 个用例，失败 0，跳过 0（1 个结果文件）
+[db] 写入增量 {"patients":7,"families":1,"memberships":1}，期望 {"patients":7,"families":1,"memberships":1}
+RESULT PASS
+[pg] 2026-12-03 16:58:54.462 CST [3347560] LOG:  received fast shutdown request
+[pg] 2026-12-03 16:58:54.465 CST [3347560] LOG:  aborting any active transactions
+[pg] 2026-12-03 16:58:54.466 CST [3347560] LOG:  background worker "logical replication launcher" (PID 3347568) exited with exit code 1
+[pg] 2026-12-03 16:58:54.466 CST [3347563] LOG:  shutting down
+[pg] 2026-12-03 16:58:54.467 CST [3347563] LOG:  checkpoint starting: shutdown fast
+[pg] 2026-12-03 16:58:54.508 CST [3347563] LOG:  checkpoint complete: shutdown fast: wrote 989 buffers (6.0%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.027 s, sync=0.011 s, total=0.042 s; sync files=326, longest=0.002 s, average=0.001 s; distance=4625 kB, estimate=4625 kB; lsn=0/01BE8490, redo lsn=0/01BE8490
+[pg] 2026-12-03 16:58:54.523 CST [3347560] LOG:  database system is shut down
+SYNCHRONOUS TERMINATION NOTICE: When explicitly exiting the process via process.exit or via a parent process, asynchronous tasks in your exitHooks will not run. Either remove these tasks, use gracefulExit() instead of process.exit(), or ensure your parent process sends a SIGINT to the process running this code.

@@ -2,8 +2,8 @@
   "id": "EV-TASK-001-CONTRACT",
   "layer": "contract",
   "task": "TASK-001",
-  "spec_digest": "65e2ef64517d58d2731586a19174dbee2fb96d5aea8c66710f4c3e9af36506f5",
-  "code_digest": "268fc33a97699643ee4be4cf7c223fe722f56a188cfddcb74a0bcf25f54413c0",
+  "spec_digest": "f0a03e04a2a8076d9c808a7d0cb9baaa0355f3abd4ba1a351c31f0f5cdb9bc15",
+  "code_digest": "8f7c3ca37fb8f8d927bb80bd7eb8a0967418bca3f72b545954f5fa9914012062",
   "cases": [
     "AC-009",
     "AC-010"
@@ -11,7 +11,7 @@
   "command": "cd services/api && npm run build && npm run test:contract",
   "exit_code": 0,
   "output_path": "evidence/task-001-contract.log",
-  "timestamp": "2026-12-01T13:26:27+00:00",
-  "environment": "Linux x86_64; Node v24.22.3; PostgreSQL 19.0 (embedded-postgres 19.0.0-beta.20, 仅测试); 依赖由 services/api/package-lock.json 与 tests/integration/package-lock.json 锁定; 无真实认证供应商、无真机",
-  "note": "4 项：生成物新鲜度（重新生成逐字节一致、sourceSha256=sha256(openapi.json)）；生成物覆盖 openapi 全部操作/参数/状态码/响应头；服务端实际 Ajv 配置接受契约全部示例并拒绝被破坏示例；Idempotency-Key 与 pageSize/cursor 参数校验边界。cases 标注的是其参数/请求体校验语义直接支撑的用例；全部 14 条用例的响应形状由集成测试逐响应做契约校验。"
+  "timestamp": "2026-12-03T14:48:18+08:00",
+  "environment": "Linux x86_64; Node v24.22.3; PostgreSQL 19.0 (embedded-postgres 19.0.0-beta.20, 仅测试); 依赖由 services/api/package-lock.json 与 tests/integration/package-lock.json 锁定; 无真实认证供应商、无真机; CHG-006 规约批次后重生成（SLC-002 契约落地并经独立就绪审查翻 ready；SLC-001 四个操作与所引用的 16 个组件逐字节未变，共享 Error 仅 code 枚举 +3 值与新增可选 conflict 属性）",
+  "note": "4 项：生成物新鲜度（重新生成逐字节一致、sourceSha256=sha256(openapi.json)）；生成物覆盖 openapi 全部 21 个操作/参数/状态码/响应头（CHG-006 起 17 个 SLC-002 操作也在覆盖面内，但 SLC-002 尚无实现，这里只证明生成物与契约一致）；服务端实际 Ajv 配置接受契约全部示例并拒绝被破坏示例；Idempotency-Key 与 pageSize/cursor 参数校验边界。cases 标注的是其参数/请求体校验语义直接支撑的用例；全部 14 条 SLC-001 用例的响应形状由集成测试逐响应做契约校验。"
 }

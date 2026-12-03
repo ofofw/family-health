@@ -1,15 +1,15 @@
 {
-  "id": "EV-SPEC-005",
+  "id": "EV-SPEC-006",
   "layer": "spec_check",
   "task": null,
-  "spec_digest": "65e2ef64517d58d2731586a19174dbee2fb96d5aea8c66710f4c3e9af36506f5",
-  "task_definitions_digest": "1f825e0a2358f79e9e82ca3b2121b813f267d795039dada1f3979c42e988b21d",
+  "spec_digest": "f0a03e04a2a8076d9c808a7d0cb9baaa0355f3abd4ba1a351c31f0f5cdb9bc15",
+  "task_definitions_digest": "762973e9db471aaf824cef17287613bf82a720cc4e10bba89beb52ee381bf8dd",
   "code_digest": null,
   "cases": [],
   "command": "python3 tools/check_specs.py && python3 -m unittest discover -s tools/tests -v",
   "exit_code": 0,
   "output_path": "evidence/baseline-check.log",
-  "timestamp": "2026-12-01T21:51:30+08:00",
+  "timestamp": "2026-12-03T17:40:45+08:00",
   "environment": "Python 3.12.3 on Linux; no product service or device",
-  "note": "CHG-005 重绑后的规约检查与 32 项检查器测试（新增符号链接拒绝三项、tasks.json 结构固定一项）；就绪记录经第五轮独立审查（rebind_ready）绑定到本记录的两个摘要，TASK-001 证据经第六轮复核（ready）重绑。不是 AC 产品验收通过。上一版 EV-SPEC-004（digest 1725eccf…）已归档为 baseline-check-004.*。"
+  "note": "CHG-006 收口后的规约检查与 36 项检查器测试（新增 in_progress 证据新鲜度、CLI 摘要路径畸形输入、排除名目录内链接、本地产物不改摘要）。就绪记录：SLC-001 重绑（rebind_ready）与 SLC-002（ready）经独立就绪审查绑定到本记录的两个摘要；TASK-001 证据经第七轮复核（ready，CODE 8f7c3ca3…）、TASK-002 证据经第六轮复核（ready，CODE 2cab66ef…）重绑。不是 AC 产品验收通过：TASK-002 仍缺 device 层证据（AC-403），AC 状态保持 specified。上一版 EV-SPEC-005（digest 65e2ef64…）已归档为 baseline-check-005.*。"
 }

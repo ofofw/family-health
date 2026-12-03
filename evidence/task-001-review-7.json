@@ -1,0 +1,64 @@
+{
+  "id": "EV-TASK-001-REVIEW-7",
+  "layer": "independent_review",
+  "task": "TASK-001",
+  "spec_digest": "f0a03e04a2a8076d9c808a7d0cb9baaa0355f3abd4ba1a351c31f0f5cdb9bc15",
+  "code_digest": "8f7c3ca37fb8f8d927bb80bd7eb8a0967418bca3f72b545954f5fa9914012062",
+  "cases": [
+    "AC-001",
+    "AC-002",
+    "AC-003",
+    "AC-004",
+    "AC-005",
+    "AC-006",
+    "AC-007",
+    "AC-008",
+    "AC-009",
+    "AC-010",
+    "AC-011",
+    "AC-012",
+    "AC-013",
+    "AC-014"
+  ],
+  "command": "审查员在仓库内只读执行（services/api 的 dist/ 为被 .gitignore 忽略的构建产物）：三项摘要复算（--digest / --task-digest / --code-digest TASK-001）；git diff --stat a88ce63 HEAD -- services/api/src services/api/scripts tests/integration services/api/package.json（仅 contract.generated.json）；node scripts/gen-contract.mjs 后 git diff --exit-code src/http/contract.generated.json（逐字节可复现，21 operations, source 66f43b22b652…）；npm run build && npm test（契约 4/4 + 集成 14/14，与证据 log 一致）；从 git show a88ce63:specs/contracts/openapi.json 提取旧契约脚本比对（四操作与 16 个引用组件逐字节相同，Error 增量仅 code 枚举 +3 与可选 conflict，状态码集合不变）；运行时校验器按 operationId 惰性编译、SLC-001 路由只引用四个 operationId；完整报告 reviews/001-implementation-7.md",
+  "exit_code": 0,
+  "output_path": "evidence/task-001-review-7.log",
+  "timestamp": "2026-12-03T17:16:01+08:00",
+  "environment": "Linux x86_64（本机，1 CPU）；Node v24.22.3 (/opt/node-v24.22.3-linux-x64)；PostgreSQL 19.0（embedded-postgres 19.0.0-beta.20，仅测试夹具）；除报告与日志两份文件外仓库零改动；CHG-006 规约批次（含收口修正 b0619f7）后第七轮重绑复核，所审 HEAD 0fa77df（74fada0、0fa77df 只改 tests/android，不在 TASK-001 范围）",
+  "reviewer": "claude-sonnet-5-5 via T3 delegate，独立于实现代理（主代理 pi/glm-5.4）",
+  "verdict": "ready",
+  "previous_review": "evidence/task-001-review-6.json",
+  "note": "CHG-006 后第七轮：TASK-001 范围自 a88ce63（第六轮所审）唯一变化是重新生成的 contract.generated.json（74605d7 与 b0619f7 各生成一次；SLC-002 契约并入）。审查员独立复现：生成物逐字节可复现；SLC-001 四操作与 16 个引用组件逐字节未变，共享 Error 仅加性放宽（code 枚举 +3、可选属性 conflict），四操作状态码集合不变；运行时校验器按 operationId 惰性编译，17 个新操作零代码引用，Error 加性放宽不可能使既有响应失效；本机重跑 build + 契约 4/4 + 集成 14/14 与证据 log 一致（假证据检查通过）。IR7I-01/02 为收口文字同步项，随本批完成；IR7I-03（生成器 deref 丢弃 $ref 同级键，Error.conflict 的 description 被取代）接受为生成器既有语义，无校验影响。AC-001~014 状态仍为 specified。",
+  "findings": [
+    {
+      "id": "IR7I-01",
+      "severity": "info",
+      "blocking": false,
+      "status": "resolved",
+      "title": "specs/tasks.json 的 TASK-001 仍绑第六轮（evidence 列表指向 task-001-review-6.json，note 载旧摘要），门禁全量对 TASK-001 FAIL ×2",
+      "detail": "等待第七轮报告的预期中间态，非实现/契约/测试问题。",
+      "recommendation": "收口提交新建 task-001-review-7.json 并更新 tasks.json。",
+      "evidence": "reviews/001-implementation-7.md；本批已更新 specs/tasks.json（TASK-001 evidence 与 note）与本文件"
+    },
+    {
+      "id": "IR7I-02",
+      "severity": "info",
+      "blocking": false,
+      "status": "resolved",
+      "title": "evidence/README.md 仍写「当前有效、被 TASK-001 引用的是 task-001-review-6」",
+      "detail": "review-7 出具并替换引用后该句过时。",
+      "recommendation": "收口同批改写。",
+      "evidence": "reviews/001-implementation-7.md；本批已更新 evidence/README.md"
+    },
+    {
+      "id": "IR7I-03",
+      "severity": "info",
+      "blocking": false,
+      "status": "open",
+      "title": "生成器 deref 整节点替换会丢弃 $ref 的同级键：openapi.json Error.conflict 的同级 description（「仅 VERSION_CONFLICT 时返回」）在生成物中被 VersionConflictDetail 的 description 取代",
+      "detail": "纯文档字段，无校验影响；生成物与规约 JSON 语义一致。",
+      "recommendation": "接受为生成器既有语义，无需改动；若将来依赖同级 description 做校验再议。",
+      "evidence": "reviews/001-implementation-7.md"
+    }
+  ]
+}

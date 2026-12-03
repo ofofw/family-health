@@ -1,8 +1,8 @@
 {
   "slice": "SLC-001",
   "verdict": "ready",
-  "reviewer": "重绑审查 claude-sonnet-5-5 (Claude Code)，CHG-005 第五轮 verdict rebind_ready（IR4-03/IR3-05 加固成立；同批 TASK-001 第六轮复核 ready）；重绑审查 claude-sonnet-5-5 (Claude Code)，CHG-004 第四轮 verdict rebind_ready（阻断项 IR4-01 修复后经 TASK-001 第五轮实现复核 ready）；CHG-003 第二轮 rebind_ready / 第一轮 blocked（IR3-01，修复后重审）；CHG-002 rebind_ready；基线审查 独立AI审查 sdd_baseline_review",
-  "spec_digest": "65e2ef64517d58d2731586a19174dbee2fb96d5aea8c66710f4c3e9af36506f5",
+  "reviewer": "CHG-006 重绑复核 claude-sonnet-5-5 (Claude Code)，verdict rebind_ready（reviews/002-slice-readiness.md §3；同批 SLC-002 就绪审查 ready、检查器变更 a–f 成立）；重绑审查 claude-sonnet-5-5 (Claude Code)，CHG-005 第五轮 verdict rebind_ready（IR4-03/IR3-05 加固成立；同批 TASK-001 第六轮复核 ready）；重绑审查 claude-sonnet-5-5 (Claude Code)，CHG-004 第四轮 verdict rebind_ready（阻断项 IR4-01 修复后经 TASK-001 第五轮实现复核 ready）；CHG-003 第二轮 rebind_ready / 第一轮 blocked（IR3-01，修复后重审）；CHG-002 rebind_ready；基线审查 独立AI审查 sdd_baseline_review",
+  "spec_digest": "f0a03e04a2a8076d9c808a7d0cb9baaa0355f3abd4ba1a351c31f0f5cdb9bc15",
   "scope": {
     "operations": [
       "createFamily",
@@ -183,23 +183,26 @@
     {
       "id": "IR5-01",
       "blocking": false,
-      "status": "open",
-      "evidence": "reviews/001-slice-readiness-5.md §(4) 残留",
-      "summary": "（low）--digest 等参数路径不在 main() 的 try: validate() 守卫内：损坏 snapshot-inputs.json 时 exit 1 但输出 Traceback 而非 FAIL: 格式（门禁路径不受影响，无静默放行）。排入下一次 tools/ 变更。"
+      "status": "resolved",
+      "evidence": "reviews/001-slice-readiness-5.md §(4) 残留；reviews/002-slice-readiness.md §3/§4",
+      "summary": "（low）--digest 等参数路径不在 main() 的 try: validate() 守卫内：损坏 snapshot-inputs.json 时 exit 1 但输出 Traceback 而非 FAIL: 格式（门禁路径不受影响，无静默放行）。排入下一次 tools/ 变更。",
+      "resolution": "（CHG-006 关闭）--digest/--task-digest/--code-digest 全部摘要路径纳入 FAIL 守卫：畸形输入输出 FAIL: + exit 1，无 Traceback（自测 test_cli_digest_paths_fail_loudly_on_broken_inputs 覆盖 6 种畸形输入 ×2 参数）；独立审查变红实验 E3b 实证。"
     },
     {
       "id": "IR5-02",
       "blocking": false,
-      "status": "open",
-      "evidence": "reviews/001-slice-readiness-5.md §(4)",
-      "summary": "（info）畸形 tasks.json 下 --task-digest exit 0 输出空/过滤后定义摘要；门禁在同文件上必 FAIL，无绕过。排入下一次 tools/ 变更（结构非法时非零退出或文档注明）。"
+      "status": "resolved",
+      "evidence": "reviews/001-slice-readiness-5.md §(4)；reviews/002-slice-readiness.md §3/§4",
+      "summary": "（info）畸形 tasks.json 下 --task-digest exit 0 输出空/过滤后定义摘要；门禁在同文件上必 FAIL，无绕过。排入下一次 tools/ 变更（结构非法时非零退出或文档注明）。",
+      "resolution": "（CHG-006 关闭）新增 tasks_shape_errors：tasks.json 结构非法（非 JSON、缺定义字段、未知键等）时 --task-digest/--code-digest FAIL + exit 1，不再输出过滤后的摘要（E3c：未知键响亮失败）。"
     },
     {
       "id": "IR5-03",
       "blocking": false,
-      "status": "open",
-      "evidence": "reviews/001-slice-readiness-5.md §(2) e10",
-      "summary": "（info）检测面与清单面不对称：被排除名/后缀命名的目录（如 notes.md/）内的符号链接不被 code_symlinks 告警，但文件在清单且内容入摘要（改目标 → 摘要变化），无逃逸。排入下一次 tools/ 变更。"
+      "status": "resolved",
+      "evidence": "reviews/001-slice-readiness-5.md §(2) e10；reviews/002-slice-readiness.md §3/§4",
+      "summary": "（info）检测面与清单面不对称：被排除名/后缀命名的目录（如 notes.md/）内的符号链接不被 code_symlinks 告警，但文件在清单且内容入摘要（改目标 → 摘要变化），无逃逸。排入下一次 tools/ 变更。",
+      "resolution": "（CHG-006 关闭）code_symlinks 不再按排除名/后缀跳过目录，检测面与代码清单一致（E2：notes.md/ 目录内链接旧漏报、新报出）。"
     },
     {
       "id": "IR5-04",
@@ -264,9 +267,19 @@
       "summary": "IR4-03 闭合：符号链接在全清单上响亮拒绝（f1/f2/f3、目录链接、悬空、根级文件、范围外、互链、FIFO、自指），重绑后改目标内容摘要恒为 None；17 项新逃逸探测无静默放行；词法范围在无链接树上与旧实现逐字节相同。IR3-05 闭合：两级未知键、缺定义字段、5 种畸形输入全部响亮失败且无堆栈。7 组变红演练新测试全部承重；副本模拟重绑后 PASS + 32/32。同批 TASK-001 第六轮复核 ready。IR5-01（low）/IR5-02/03/04（info）open 非阻断。",
       "evidence": "evidence/baseline-check.json",
       "timestamp": "2026-12-01T21:51:05+08:00"
+    },
+    {
+      "spec_digest": "f0a03e04a2a8076d9c808a7d0cb9baaa0355f3abd4ba1a351c31f0f5cdb9bc15",
+      "task_definitions_digest": "762973e9db471aaf824cef17287613bf82a720cc4e10bba89beb52ee381bf8dd",
+      "reviewer": "claude-sonnet-5-5 (Claude Code)",
+      "change": "CHG-006",
+      "verdict": "rebind_ready",
+      "summary": "SLC-002 契约落地后的重绑。审查员脚本比对 74605d7 vs 3da7518：SLC-001 四个操作对象与其引用的 16 个组件逐字节相同；真实增量为共享 Error 的 code 枚举 +3（PAYLOAD_TOO_LARGE/VERSION_CONFLICT/STATE_CONFLICT）与新增可选属性 conflict（$ref VersionConflictDetail，仅 VERSION_CONFLICT 时返回）——均为加性，SLC-001 无任何端点能产生 VERSION_CONFLICT，响应集合不变；根键 x-slice→x-slices（值扩为两元素）；x-idempotency 仅追加 deletion，scope/replay/retention 逐字未变。TASKDEF 变化源于 TASK-002 cases（AC-401→AC-403，DEC-011 用户选定）与 TASK-003~006 新定义，SLC-001 相关任务定义语义未弱化。IR3-02 的旧口径（AC-401 由 TASK-002 提前执行）已被 DEC-011 取代，记录冻结不改。IR5-01/02/03 关闭。重绑后 SLC-001 契约测试 4/4、集成 14/14 由主代理实际重跑证实（evidence/task-001-*.log）。",
+      "evidence": "reviews/002-slice-readiness.md §3；evidence/baseline-check.json",
+      "timestamp": "2026-12-03T14:50:09+08:00"
     }
   ],
   "resolution_owner": "主代理",
-  "limitations": "基线：独立静态审查后由主代理修复并运行检查器测试。CHG-002：无 git 历史无法 diff。CHG-003 两轮：审查者只读未执行重绑，“重绑后 PASS + 26/26”系第二轮在 /tmp 副本上的模拟，由主代理实际重跑证实（evidence/baseline-check.log）；审查者未实际重跑 verify-toolchain.mjs（避免覆盖证据），靠 log/json/lockfile 三方一致性核实；自我认证旁路（IR3-07）无法被本地门禁阻止；畸形 tasks.json 使检查器崩溃而非输出 FAIL（响亮失败）；未重新评审基线语义质量与完整 OpenAPI 合规；无产品、集成、真机证据。 CHG-004：就绪审查与实现第四轮审查并行进行，审查期间主代理重生成过 contract/integration 证据并修 harness（mtime 序见 evidence/task-001-review-5.log），第五轮在最终树上复核；“重绑后 PASS + 28/28”系第四轮在 /tmp 副本上的模拟，由主代理实际重跑证实（evidence/baseline-check.json）；符号链接逃逸（IR4-03）仅在摘要层实证、未构造端到端利用链，排入 CHG-005；主代理曾出现“记录先行声称、改动未落盘”的事故（IR4-01），教训为改动后必须用 git diff 核实再写记录；三套集成测试并发于 1 CPU 时观察到一过性文件级单元失败（未复现），证据生成与审查均改为串行。 CHG-005：审查员只读、未执行重绑；“重绑后 PASS + 32/32”系在 /tmp/fh-rev6 副本上的模拟，由主代理实际重跑证实（evidence/baseline-check.log）；code_symlinks 扫描与摘要读取之间存在理论 TOCTOU 窗口（文件级攻击模型内不可消除，未做并发利用实验）；符号链接/排除面边界仅在摘要与门禁层面实证，未构造端到端“逃逸 + 重过集成测试”利用链；自我认证旁路（IR3-07）仍在。主代理在委托审查前于 /tmp 副本自做 7 组变红演练（M1–M7，其中 M7“进入链接目录”不变红——os.walk(followlinks=False) 本就不进入，属冗余条件，已删除）。",
-  "task_definitions_digest": "1f825e0a2358f79e9e82ca3b2121b813f267d795039dada1f3979c42e988b21d"
+  "limitations": "基线：独立静态审查后由主代理修复并运行检查器测试。CHG-002：无 git 历史无法 diff。CHG-003 两轮：审查者只读未执行重绑，“重绑后 PASS + 26/26”系第二轮在 /tmp 副本上的模拟，由主代理实际重跑证实（evidence/baseline-check.log）；审查者未实际重跑 verify-toolchain.mjs（避免覆盖证据），靠 log/json/lockfile 三方一致性核实；自我认证旁路（IR3-07）无法被本地门禁阻止；畸形 tasks.json 使检查器崩溃而非输出 FAIL（响亮失败）；未重新评审基线语义质量与完整 OpenAPI 合规；无产品、集成、真机证据。 CHG-004：就绪审查与实现第四轮审查并行进行，审查期间主代理重生成过 contract/integration 证据并修 harness（mtime 序见 evidence/task-001-review-5.log），第五轮在最终树上复核；“重绑后 PASS + 28/28”系第四轮在 /tmp 副本上的模拟，由主代理实际重跑证实（evidence/baseline-check.json）；符号链接逃逸（IR4-03）仅在摘要层实证、未构造端到端利用链，排入 CHG-005；主代理曾出现“记录先行声称、改动未落盘”的事故（IR4-01），教训为改动后必须用 git diff 核实再写记录；三套集成测试并发于 1 CPU 时观察到一过性文件级单元失败（未复现），证据生成与审查均改为串行。 CHG-005：审查员只读、未执行重绑；“重绑后 PASS + 32/32”系在 /tmp/fh-rev6 副本上的模拟，由主代理实际重跑证实（evidence/baseline-check.log）；code_symlinks 扫描与摘要读取之间存在理论 TOCTOU 窗口（文件级攻击模型内不可消除，未做并发利用实验）；符号链接/排除面边界仅在摘要与门禁层面实证，未构造端到端“逃逸 + 重过集成测试”利用链；自我认证旁路（IR3-07）仍在。主代理在委托审查前于 /tmp 副本自做 7 组变红演练（M1–M7，其中 M7“进入链接目录”不变红——os.walk(followlinks=False) 本就不进入，属冗余条件，已删除）。 CHG-006：审查员只读、变红实验在 /tmp 副本；审查所审摘要为 74605d7（SPEC e686b778…），审查后主代理按其 IR6-03/04/05/08 建议做了规约澄清（updateDocument 前置状态矩阵、cancelUploadSession 无版本、completeUpload 重放 404、DEC-011 authority）并翻 SLC-002 ready，最终摘要 f0a03e04a2a8076d9c808a7d0cb9baaa0355f3abd4ba1a351c31f0f5cdb9bc15——这些澄清由主代理完成、未经审查员复核（changes/006 有记）。",
+  "task_definitions_digest": "762973e9db471aaf824cef17287613bf82a720cc4e10bba89beb52ee381bf8dd"
 }
