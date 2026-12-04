@@ -1,6 +1,6 @@
 # SLC 002 收纳、识别与核对
 
-状态 ready，表示范围、行为、失败语义、契约与验收已写全并通过独立就绪审查（审查记录路径见 specs/slices.json）；本文不声称任何验收已通过。权威操作见 contracts/openapi.json（tag SLC-002，17 个操作），期望结果见 acceptance.json 的 AC-101~103、105、107~121。运行证据以 tasks.json 与 evidence/ 为准。设备口径见 DEC-011：AC-401（真机）留给 SLC-005 发布前验收；本切片的 Android 验收用例 AC-119/120 按 DEC-011 的设备层口径执行。
+状态 ready，表示范围、行为、失败语义、契约与验收已写全并通过独立就绪审查（审查记录路径见 specs/slices.json）；本文不声称任何验收已通过。权威操作见 contracts/openapi.json（tag SLC-002，17 个操作），期望结果见 acceptance.json 的 AC-101~103、105、107~121。运行证据以 tasks.json 与 evidence/ 为准。设备口径见 DEC-011：AC-401（真机）留给 SLC-005 发布前验收；本切片 Android 验收用例 AC-119/120 的模拟器三模式设备验收独立为 AC-404，由设备验收任务 TASK-008 执行（DEC-022），不作 TASK-005/006 的完成门槛。
 
 用户结果：家人把纸质/电子诊疗记录拍照、截图或 PDF 上传，每份成为一条资料；系统把识别出的归属、日期、类型、医疗机构与各项数值作为候选，用户只处理疑点（确认、更正或驳回），确认过的数值才进入后续查档、趋势与摘要；同报告重复上传只计一次；任何有效成员都能整理、删除与恢复。
 
@@ -22,7 +22,7 @@ updateDocument 为 PATCH + expectedVersion，每个字段用 action，前置状�
 
 Observation 保留原项目名、原文数值（字符串）、单位、参考范围、异常标记、带精度的日期、页码、状态、置信度与独立 version。只有 confirmed 进入趋势与摘要（SLC-006）。confirmObservations 批量 1–200 项、整批原子：任一项不可见→整批 404；任一 expectedVersion 不符→整批 409 VERSION_CONFLICT（conflict 指出第一项）；任一项已驳回→整批 409 STATE_CONFLICT。dismissObservation 后该条不再出现在任何结果集。createObservation 人工补录即 confirmed。
 
-所有人工写入（修改、删除、恢复、确认、驳回、补录、关联、撤销关联）都使相应对象 version+1；版本不符 409 VERSION_CONFLICT 且不写入；幂等重放返回原响应、不受版本前进影响。资料 version 只因人工写入变化；识别写候选不改 version。
+所有人工写入（修改、删除、恢复、确认、驳回、补录、关联、撤销关联）都使相应对象 version+1；版本不符 409 VERSION_CONFLICT 且不写入；幂等重放返回原响应、不受版本前进影响。资料 version 只因人工写入变化；识别写候选不改 version。带幂等键的写入（含 requestRecognition、confirmObservations、dismissObservation、createObservation、confirmDuplicate）的同键重放一律按本规则：只先验证资格与幂等记录仍在，记录未被清除即回放原响应，不因资料之后进入回收站而改判；对象被清除时其键记录一并清除，之后同键 404。明文例外只有 completeUpload（资料已删除或已清除按 404）。
 
 ## 删除与回收站（INV-007）
 
@@ -38,4 +38,4 @@ deleteDocument 为软删除：status→deleted，deletedAt，purgeAt=deletedAt+3
 
 最重要反例：字节不符不落库、跨家庭访问会话/原件/观察值、撤销资格后旧会话、旧识别任务晚到不覆盖人工值、旧版本保存与批量确认部分冲突整批不写、删除后不可读且旧任务不复活、未确认的重复不合并。实际用例覆盖情况以脚本测试绑定记录为准，目前全部为 specified。
 
-可逆技术决定由 AI 记录于 decisions.json（DEC-012~016、DEC-020/021）；用户级决定 DEC-003（云供应商）、DEC-017（回收站 30 天）、DEC-018（删除/改归属权限）、DEC-019（切片拆分）已采纳。任务：TASK-003 服务端收纳与资料管理、TASK-004 服务端识别核对与重复关联、TASK-005 Android 批量收纳、TASK-006 Android 疑点核对；真实命令见 tasks.json。识别质量试验（真实 OCR 供应商、需密钥与打码照片）在任务之外并行，不替代任何验收。
+可逆技术决定由 AI 记录于 decisions.json（DEC-012~016、DEC-020/021）；用户级决定 DEC-003（云供应商）、DEC-017（回收站 30 天）、DEC-018（删除/改归属权限）、DEC-019（切片拆分）已采纳。任务：TASK-003 服务端收纳与资料管理、TASK-004 服务端识别核对与重复关联、TASK-005 Android 批量收纳、TASK-006 Android 疑点核对、TASK-008 Android 模拟器三模式验收（AC-404，需要外部环境时 blocked，DEC-022）；真实命令见 tasks.json。识别质量试验（真实 OCR 供应商、需密钥与打码照片）在任务之外并行，不替代任何验收。
