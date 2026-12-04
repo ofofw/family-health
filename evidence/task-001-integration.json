@@ -3,7 +3,7 @@
   "layer": "integration",
   "task": "TASK-001",
   "spec_digest": "f0a03e04a2a8076d9c808a7d0cb9baaa0355f3abd4ba1a351c31f0f5cdb9bc15",
-  "code_digest": "8f7c3ca37fb8f8d927bb80bd7eb8a0967418bca3f72b545954f5fa9914012062",
+  "code_digest": "825b790652e4aff45333bf0ef36c808876fe876e32054b2039c72fb0f700255f",
   "cases": [
     "AC-001",
     "AC-002",
@@ -20,10 +20,10 @@
     "AC-013",
     "AC-014"
   ],
-  "command": "cd services/api && npm run test:integration   # tests/integration/slc001.test.mjs",
+  "command": "cd services/api && npm run test:integration   # node --test --test-concurrency=1 tests/integration/slc001.test.mjs tests/integration/slc002.test.mjs",
   "exit_code": 0,
   "output_path": "evidence/task-001-integration.log",
-  "timestamp": "2026-12-03T14:48:18+08:00",
-  "environment": "Linux x86_64; Node v24.22.3; PostgreSQL 19.0 (embedded-postgres 19.0.0-beta.20, 仅测试); 依赖由 services/api/package-lock.json 与 tests/integration/package-lock.json 锁定; 无真实认证供应商、无真机; CHG-006 规约批次后重生成（SLC-002 契约落地并经独立就绪审查翻 ready；SLC-001 四个操作与所引用的 16 个组件逐字节未变，共享 Error 仅 code 枚举 +3 值与新增可选 conflict 属性）",
-  "note": "14 项逐条对应 AC-001~014，每个响应都经契约校验（必备响应头由契约 header.required 驱动）。CHG-006 后重生成：SLC-001 四个操作与原 schema 逐字节未变（脚本比对 HEAD~1），共享 Error schema 的增量仅为 code 枚举追加三个值（PAYLOAD_TOO_LARGE/VERSION_CONFLICT/STATE_CONFLICT）与新增可选属性 conflict（VersionConflictDetail，仅 VERSION_CONFLICT 时返回），SLC-001 响应集合不变；本机 embedded-postgres 真实运行。不代表真实登录（DEC-005 未决）或真机验收。"
+  "timestamp": "2026-12-04T11:18:45+08:00",
+  "environment": "Linux x86_64（本机，1 CPU）；Node v24.22.3 (/opt/node-v24.22.3-linux-x64)；PostgreSQL 19.0（embedded-postgres 19.0.0-beta.20，仅测试）；干净检出 git clone → /tmp/fh-clean @ 2e0d704（运行前 git status 干净）；依赖由 services/api/package-lock.json 与 tests/integration/package-lock.json 锁定（npm ci）；无真实认证供应商、无真机；TASK-003 实现提交 2e0d704 后重绑（TASK-001 与 TASK-003 同范围 services/api/ + tests/integration/，范围内改动作废旧证据）",
+  "note": "slc001 14 项 + slc002 11 项全部通过（集成 25/25），日志为同一次运行（两文件串行）。SLC-001 14 项逐条对应 AC-001~014，每个响应都经契约校验（必备响应头由契约 header.required 驱动）；2e0d704 对 SLC-001 路由的改动仅为把公共校验助手移入 http/validate.ts（行为等价）与 listPatients 只接受 v1 游标。本机 embedded-postgres 真实运行。不代表真实登录（DEC-005 未决）或真机验收。"
 }
