@@ -1,0 +1,124 @@
+TASK-004 第二轮（增量）+ TASK-003 第三轮（增量）+ TASK-001 第十轮（增量）实现独立审查 —— 命令与输出汇总
+审查员：claude-sonnet-5-5 via T3 Code（独立于实现代理；只读审查，仅新建本日志与三份报告）
+日期：2026-12-04
+所审 HEAD：852056a（852056afdccade1b289bf4b3b8e2a154d5774bab），受跟踪文件无改动（git status --porcelain 输出为空）
+实现提交链：4573c46（运行态）→ d7a2111（TASK-004 实现，第一轮所审）→ 52be7f4（证据中间态）→ b9d57e4（第一轮非阻断项修复）→ 852056a（第一轮审查记录 + 证据重绑）
+
+== 第 1 步 三项摘要复算 ==
+命令：python3 tools/check_specs.py --digest
+输出：6f0bffd4bd45d118c1b7da2808f1abaeb2dc5d902c21ece281ed0c59444f8fa7
+命令：python3 tools/check_specs.py --task-digest
+输出：762973e9db471aaf824cef17287613bf82a720cc4e10bba89beb52ee381bf8dd
+命令：python3 tools/check_specs.py --code-digest TASK-001 / TASK-003 / TASK-004
+输出（三者相同）：1b8ab15ce5e363459aecf99c859d1761e70a03d0bb9144616c7b2702c0847576
+结论：SPEC/TASKDEF 未变（与提示词一致）；TASK-001 = TASK-003 = TASK-004 CODE = 1b8ab15c…（TASK-004 第一轮时 50357b6a…，CHG-007 时 fc390c6a…，均与提示词一致）。
+
+== 第 2 步 A 项：范围核对 ==
+命令：git diff 4573c46 b9d57e4 --stat
+输出（31 文件，+3538/-238）：
+  evidence/（README.md + task-001/003/004 × contract/integration 的 json/log，共 13 个文件）
+  services/api/（README.md、package.json、src/db/documents.ts、src/db/migrations.ts、src/db/observations.ts、src/db/recognition.ts、src/http/app.ts、src/http/documents.ts、src/http/review.ts、src/http/shared.ts、src/http/validate.ts、src/recognition/executor.ts、src/recognition/port.ts、src/recognition/standin.ts，共 14 个）
+  specs/tasks.json
+  tests/integration/（harness.mjs、package.json、slc002-review.test.mjs，共 3 个）
+结论：代码文件 16 个全部位于 allowed_paths（services/api/ + tests/integration/）；非代码文件仅 evidence/ 与 specs/tasks.json 簿记（与披露的提交链一致，52be7f4/b9d57e4 的证据与修复提交）。
+命令：git diff d20c0db b9d57e4 -- services/api/src/http/contract.generated.json
+输出：（空，exit 0）→ 生成物自 d20c0db 起逐字节未变。
+命令：git diff b9d57e4 852056a --stat
+输出（17 文件，+1616/-705）：evidence/README.md、evidence/task-00{1,3,4}-contract.{json,log}、task-00{1,3,4}-integration.{json,log}、evidence/task-004-review.json（新）、evidence/task-004-review.log（新）、reviews/004-implementation.md（新）、specs/tasks.json（diff 仅 TASK-004 note 一行）。
+结论：852056a 相对 b9d57e4 只含 evidence/、reviews/004-implementation.md、specs/tasks.json；specs/tasks.json 的 TASK-004 定义字段未变（allowed_paths、depends_on 均未动），TASKDEF 摘要未变（第 1 步）。
+命令：git diff d7a2111 b9d57e4 --stat（TASK-004 本轮增量）
+输出（17 文件）：代码侧仅 services/api/README.md（+10/-3）、services/api/src/http/review.ts（+2）、tests/integration/slc002-review.test.mjs（+45）；其余为 52be7f4 的证据重绑文件。
+
+== 第 3 步 独立复跑副本搭建（硬边界步骤）==
+命令：git clone -q /workspace/t3dev/family-health /tmp/fh-rev-r2 && cd /tmp/fh-rev-r2 && git checkout -q --detach b9d57e4 && git status --porcelain
+输出：CLONE_OK at b9d57e46e894ce7f3984400a3a60a3046d476ba5（status 为空）
+命令：cd /tmp/fh-rev-r2/tests/integration && npm ci --silent
+退出码：0
+命令：cd /tmp/fh-rev-r2/services/api && npm ci --silent
+退出码：0
+
+== 第 4 步 E 项：独立复跑 ==
+命令：cd /tmp/fh-rev-r2/services/api && npm run build
+退出码：0；关键行：contract.generated.json: 21 operations, source 4053883bcf0c…
+命令：npm run test:contract
+退出码：0；关键行：ℹ tests 4 / ℹ pass 4 / ℹ fail 0（duration 2662ms）
+命令：npm run test:integration
+退出码：0；关键行：ℹ tests 40 / ℹ pass 40 / ℹ fail 0（duration 59290ms）
+命令：cd /tmp/fh-rev-r2 && git status --porcelain
+输出：（空）→ 构建 + 全部测试后副本受跟踪文件零改动（生成物逐字节未变的独立复现）
+用例标题比对：python3 提取 ✔ 行标题（去掉耗时）——rerun 40 条 vs evidence/task-004-integration.log 40 条，unified diff 行数 = 0（逐条一致）。
+用例数分布：slc001.test.mjs 14 个 test()、slc002.test.mjs 11 个、slc002-review.test.mjs 15 个（grep -c "^test("），合计 40 = 14 + 11 + 15。
+
+== 第 5 步 D 项：证据重绑核对 ==
+九份 JSON（六份重绑 + 第一轮 task-004-review.json + 上轮 task-003-review-2.json / task-001-review-9.json）：
+- 六份重绑（task-001/003/004 × contract/integration）：id/layer/task/spec_digest/code_digest/cases/command/exit_code/output_path/timestamp/environment/note 十一字段齐全；spec_digest=6f0bffd4…、code_digest=1b8ab15c…（与复算一致）；exit_code=0；timestamp=2026-12-04T21:09:57+08:00（六份相同，带时区）；output_path 均指向仓库内实际存在的文件；cases：TASK-001 contract=[AC-009,AC-010]、integration=AC-001~014；TASK-003 contract=[]、integration=AC-101/107/108/113/114/117/118；TASK-004 contract=[]、integration=AC-102/103/105/109/110/111/112/115/116/121。
+- 日志与 note 一致：task-004-contract.log ℹ tests 4 / pass 4 / fail 0；task-004-integration.log ℹ tests 40 / pass 40 / fail 0，40 个用例标题与三文件 14+11+15 对应；四个 TASK-001/003 JSON 的 note 尾段均写明「TASK-004 实现提交 d7a2111 + 第一轮审查非阻断项修复 b9d57e4 后重绑（与 TASK-004 同一次运行：契约 4/4、集成 40/40；SLC-001/SLC-002 操作 1–10 的行为断言全部未变，新增的 15 项是操作 11–17 与 INV-007）；独立审查记录另行换绑」。
+- 「操作 1–10 行为断言未变」属实性核对：git diff d20c0db b9d57e4 -- tests/integration/slc001.test.mjs tests/integration/slc002.test.mjs 输出为空（两文件逐字节未改，25 个既有用例的断言未动）；复跑中 25/25 通过。
+- environment 文案核对：六份 JSON environment 均为「Linux x86_64（本机，1 CPU）；Node v24.22.3 (/opt/node-v24.22.3-linux-x64)；PostgreSQL 19.0（embedded-postgres 19.0.0-beta.20，仅测试）；干净检出 git clone → /tmp/fh-clean @ b9d57e4（运行前 git status 干净，构建后生成物逐字节未变；d7a2111 实现提交 + 第一轮审查非阻断项修复）；依赖由两份 package-lock.json 锁定（npm ci）；无真实认证供应商、无真机」。日志内证：task-004-integration.log 中 pg_ctl 路径为 /tmp/fh-clean/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl（共 8 处 fh-clean 引用）；task-004-contract.log 第 5 行「contract.generated.json: 21 operations, source 4053883bcf0c…」，实算 sha256(specs/contracts/openapi.json)=4053883bcf0c2d0d23384fb4276f9aea2ab745657d06c42cc250ad29b9695fa5 一致；「构建后生成物逐字节未变」由本审查员在第 4 步副本中独立复现（构建+测试后 git status 干净）。
+- /tmp/fh-clean 只读核验：git rev-parse HEAD = b9d57e46e894ce7f3984400a3a60a3046d476ba5；git status --porcelain 为空；最后提交时间 2026-12-04 21:08:02 +0800（= b9d57e4 提交时刻），先于证据 timestamp 21:09:57。
+- 时间线连贯：d7a2111 20:35:35 → 52be7f4 20:41:09 → b9d57e4 21:08:02 → 证据运行 21:09:57 → 852056a 21:11:25。
+- 第一轮记录 task-004-review.json：code_digest=50357b6a122948161f6efb7c04303d397c4e72e072f4d6ca057d9380169fd9fb（绑实现提交 d7a2111）、verdict=ready、findings 四条状态（IR4-01/IR4-03/IR4T-01 resolved_in_b9d57e4、IR4-02 open），note 写明「本记录自 b9d57e4 起仅作追溯；当前有效记录以 tasks.json 引用为准」——「仅作追溯」如实。
+- evidence/README.md 三段（TASK-001/003/004）：均写明重绑到 1b8ab15c…、同一次干净检出运行（契约 4/4、集成 40/40）、操作 1–10 行为断言未变、「独立审查记录待下一轮增量审查换绑」（task-001-review-9 / task-003-review-2 绑 fc390c6a… 暂仅作追溯）；TASK-004 段写明第一轮 IR4-01/03、IR4T-01 已在 b9d57e4 处理、IR4-02 保持 open info、39/39（d7a2111 时点）重绑见 git 历史——与第一轮报告与 b9d57e4 实际改动一致，无过度声明。
+- specs/tasks.json TASK-004 note：写明 15 项逐条对应 cases 与 INV-007、契约 4/4、集成 40/40、绑定 SPEC 6f0bffd4… / CODE 1b8ab15c…、「independent_review 层待第二轮增量审查换绑后转 done」——与事实一致。
+
+== 第 6 步 B.1 IR4T-01：新用例「INV-007 删除解除重复关联」核实 ==
+位置：tests/integration/slc002-review.test.mjs:777-820（AC-115 用例之后、AC-116 之前）。
+被钉代码：services/api/src/http/documents.ts:426-433（deleteDocument 事务内 transitionDocument 之后调用 obs.dissolveDuplicateLink(client, doc.id)，并对 link.primaryDocumentId === doc.id ? duplicate : primary 执行 version+1）；services/api/src/db/observations.ts:235-243（删关联行；主资料删除时清 duplicate_of_document_id 镜像）。
+用例断言：删除重复资料后 duplicate_links 直查为空（linksOf deepEqual []）、主资料 version+1、duplicates/duplicateLink 清空、列表只剩主资料、unlink 404；恢复后关联不复活、两份重新互为候选（suggestions）；删除主资料路径同样断言（对方 version+1、恢复独立、不复活）。
+
+变异验证（均在 /tmp/fh-rev-r2 副本 @ b9d57e4，逐次 npm run build 后运行
+  node --test --test-name-pattern INV-007 --test-concurrency=1 ../../tests/integration/slc002-review.test.mjs）：
+- 控制组（未改动，restore 后构建）：exit 0，ℹ tests 1 / pass 1 / fail 0。
+- MUT-A（注释/删除 deleteDocument 里的 dissolveDuplicateLink 调用）：
+  第 1 次写法 `const link = null;`：tsc error TS2339（Property 'primaryDocumentId' does not exist on type 'never'）→ 构建失败 exit 2，未运行测试（无效尝试，如实记录）。
+  第 2 次写法 `null as ReturnType<typeof obs.dissolveDuplicateLink>`：tsc error TS2352（Promise 类型不重叠）→ 构建失败 exit 2，测试日志来自旧 dist，结果作废（无效尝试，如实记录）。
+  第 3 次写法 `const link = null as Awaited<ReturnType<typeof obs.dissolveDuplicateLink>>; // MUT-A: dissolveDuplicateLink call removed`：build exit 0 → 测试 exit 1，ℹ tests 1 / pass 0 / fail 1，失败断言 AssertionError: 关联行已删除（slc002-review.test.mjs:790，actual=[{p,d}] 关联行仍在）→ 红，且红在钉住 dissolve 调用的断言上。
+- MUT-B（保留 dissolve 调用、仅去掉对方 version+1，if (link) 块体清空）：build exit 0 → 测试 exit 1，ℹ tests 1 / pass 0 / fail 1，失败断言 AssertionError: 主资料因关联解除 version+1（slc002-review.test.mjs:792，actual 2 / expected 3）→ 红，且红在钉住对方 version+1 的断言上。
+- 控制组复绿：还原（git checkout -- src/http/documents.ts）→ build exit 0 → 测试 exit 0，pass 1 / fail 0；git status --porcelain 为空。
+结论：INV-007 用例真实钉住 dissolveDuplicateLink 调用与对方 version+1 两个规约点。
+
+== 第 7 步 B.2 IR4-03：review.ts 头注释位序核实 ==
+b9d57e4 新增头注释（review.ts:4-5）：「代码里幂等占键（claimIdempotency）位于对象锁定之前：新键遇不可见对象时整笔回滚、不占键，可观察顺序与契约一致（同键重放只回放该账号自己的原响应，之后仍核验对象存在：记录已清除 → 404；回收站资料按通用重放规则返回原响应）。」
+代码位序核对：requestRecognition claimIdempotency(review.ts:64) < lockActiveDocument(:70)；confirmObservations :94 < :100；createObservation :136 < :142；dismissObservation :173 < :182；confirmDuplicate :247 < :256——注释与代码位序一致；重放分支先 getVisibleDocument（已清除 → 404）再回放缓存，与新注释一致。
+规约一致性：切片 002 第 25 行通用规则「幂等重放返回原响应、不受版本前进影响」、第 29 行「restoreDocument 的同键重放遵循上文的通用规则：返回原响应，不因资料之后的状态变化而改判（仍先验证资格与记录未被清除）」、第 37 行 completeUpload 明文例外「重放时若资料已删除或已清除按 404 处理」——新注释描述的读法（回收站回放原响应、清除后 404）与切片通用规则逐字一致，且未把 completeUpload 的例外扩大到操作 11–17，无矛盾。
+IR4-02 记录如实性：task-004-review.json 中 IR4-02 status=open（info），evidence/README.md TASK-004 段写明「保持 open info，留作下批规约改动的澄清候选」，tasks.json note 同义——实现读法与记录状态一致，无「以注释冒充已决」的过度声明。
+
+== 第 8 步 B.3 IR4-01：services/api/README.md 核实 ==
+- npm test 描述：「slc001 + slc002 + slc002-review，串行」与 package.json（test = build && test:contract && test:integration；test:integration = node --test --test-concurrency=1 三个文件）一致。
+- 模块清单：http/（app/routes/documents/review/shared/validate）与实际文件一一对应；db/（migrations v3 三张表及约束：recognition_tasks 同资料同版本进行中任务唯一索引、observations pending/confirmed/dismissed 的 check 约束、duplicate_links 主/重复双侧唯一——与 migrations.ts v3 SQL 逐项一致）；observations.ts/recognition.ts 描述与代码一致（completeTask 四字段 case when 只写仍 pending（recognition.ts:144-147）、先删早期任务 pending 观察值（:153）、insertManualObservation 创建即 confirmed/confidence=null/version=1（observations.ts:180-189）、listObservations 排除 dismissed（:84））；recognition/（port/standin/executor）与 DEC-012 一致，**单进程假设**一句与 executor.ts 注释同义。
+- 集成测试段落：slc002-review 覆盖 10 条 AC + INV-007 + 四个支撑用例（与 15 个 test() 标题逐条对应）、startHarness({recognition, duplicateDetector}) 注入、闸门式假端口、「不代表真实 OCR 识别质量」边界——与测试文件头注释与实现一致。
+- 识别核对段：观察值/资料各自独立计版本（observationConflict resource=observation、versionConflict resource=document，shared.ts:20-25）、批量确认整批原子、驳回后不出现在任何结果集、撤销/删除任一侧解除关联并给对方 version+1（removeDuplicate bump 两份 + deleteDocument bump 对方，review.ts:302-304 / documents.ts:427-433）——均与代码一致。
+结论：README 更新完整、无过度声明，IR4-01 关闭成立。
+
+== 第 9 步 C 项：TASK-003 / TASK-001 增量（操作 1–10 行为是否未变）==
+逐文件 diff（git diff d20c0db b9d57e4，均在主仓库只读执行）：
+1. http/app.ts（+30/-8）：新增 reviewRoutes 注册、AppDeps 可选 recognition/duplicateDetector（缺省 DeterministicStandIn）、executor + onReady(recover)/onClose(drain)、removeAllContentTypeParsers() + '*' 解析器空体→undefined、errorBody 对 VERSION_CONFLICT+conflict.resource==='observation' 用观察值专属文案。鉴权/错误映射/bodyLimit/frameworkErrors/setErrorHandler 结构未动；document 版本冲突 resource='document'（shared.ts:21）→ 操作 1–10 的 VERSION_CONFLICT 文案不变。executor 空表行为：recover() 的 requeueStuckTasks 返回空数组 → 不调度（executor.ts:85-89）；drain() inflight 为空 → Promise.all([]) 立即解决（:92-94）——无识别任务时为空操作，25 个既有用例（每个 close 都过 drain）全绿佐证。
+2. db/documents.ts：NEEDS_REVIEW_SQL 仅加 or exists(...observations pending)（ observations 空表时恒 false → 结果不变）；FOLDED_SQL `false` → `d.duplicate_of_document_id is not null`（操作 1–10 期间镜像恒 null → 等价）；DOCUMENT_COLUMNS 加 duplicates jsonb 聚合子查询（coalesce '[]' → toSummary duplicates=[] 与旧输出相同，不改排序与游标绑定）；toDetail 加第三参 extra（无观察值/任务/关联时 observations=[]、task=null、link=null，与旧形状相同）；transitionDocument 仅注释改动；lockVisibleDocument/applyDocumentPatch 未动。
+3. http/documents.ts：partialDateViolations/isPartialDate/requireMembership/sendCreated/versionConflict 原样迁至 shared.ts（逐行同一实现）；getDocument/patchDocument 改调 documentDetail(client, d)（shared.ts:42-54，listSourceRefs + listObservations + latestTask + getDuplicateLink 组装，空态输出与旧 toDetail 相同）；deleteDocument 末尾新增关联解绑（无关联时 dissolveDuplicateLink 返回 null → 空操作）；其余操作（上传会话 ×4、listDocuments、restoreDocument 等）零改动。
+4. db/migrations.ts：仅追加 version 3（recognition_tasks/observations/duplicate_links 三表 + 索引 + check 约束），v1/v2 未动；on delete cascade/set null 与唯一索引为纯增量，应用顺序按 MIGRATIONS 数组版本号推进。
+5. http/validate.ts：仅新增 validateIdempotentAction（requestRecognition 用）；validateIdempotentWrite/validateJsonBody/single 零改动 → 操作 1–10 的校验结果不受影响。
+6. services/api/package.json：test:integration 加入第三个文件 slc002-review.test.mjs（--test-concurrency=1 不变）；tests/integration/package.json test 脚本同步；services/api/README.md 的 npm test 描述一致。
+7. tests/integration：harness.mjs 仅 startHarness 增加可选注入参数（恒等扩展）；slc001.test.mjs / slc002.test.mjs 逐字节未改（git diff 为空）。
+
+C.1 请求形状双版本探针（行为等价性的实证）：在 /tmp/fh-rev-r2 分别于 b9d57e4 与 d20c0db 构建（build exit 0），用同一脚本（h.app.inject 直发，带有效鉴权）对 POST /families（createFamily，操作 1）与 DELETE 文档（deleteDocument，操作 9）施加 16 种请求形状。结果：13 种形状完全一致（有效 JSON × application/json / charset=utf-8 / 无 Content-Type → 201；空体 POST ×有/无 Content-Type → 400 BAD_REQUEST「请求格式无效。」；纯空白体 → 400；非法 JSON → 400 不回显；DELETE 无体/无 Content-Type 空体 → 404；GET 带 text/plain → 正常；全部响应 Cache-Control: no-store + X-Request-Id 在位）；3 种形状存在可观察差异，全部源于「removeAllContentTypeParsers + 空体按无请求体」的解析器统一：
+  差异 1：text/plain + 有效 JSON 体（无幂等键）——d20c0db：422 且 violations 含 {"field":"body","reason":"invalid"}；b9d57e4：422 仅 Idempotency-Key required（体已被当作 JSON 解析）。
+  差异 2：text/plain + 有效 JSON 体 + 有效幂等键——d20c0db：422 body invalid；b9d57e4：201 创建成功。
+  差异 3：DELETE + Content-Type: application/json + 空体——d20c0db：400 BAD_REQUEST（内置解析器拒绝空 JSON 体）；b9d57e4：404（按无请求体继续走到对象可见性）。
+  定性：三处均为契约外输入（openapi 请求体声明为 application/json 或无请求体），改动与 app.ts 内注释声明的意图一致（「统一移除内置解析器：所有类型只走自定义解析器」「空请求体按无请求体处理……无请求体的操作（requestRecognition、DELETE 类）无论是 Content-Length: 0 还是不带 Content-Type 都一样受理」——该意图在 d20c0db 的旧注释（缺失 Content-Type 或非 JSON 类型的请求体也按 JSON 解析）中已存在，TASK-004 使实现真正与之一致）；契约合规客户端的可观察行为零变化（13 种合规/半合规形状逐字节一致），40/40 复跑（含 25 个操作 1–10 用例）全绿。流式 completeUpload 不受影响：removeAllContentTypeParsers 在注册路由前执行，documents 插件的流式 parser 在其后注册，AC-101/107/108（含 Content-Type 不符用例）在复跑中全过；413 兜底（bodyLimit 64KB + FST_ERR_CTP_BODY_TOO_LARGE 分支）代码未动、既有用例全绿。
+  → 记为 info 非阻断 finding：TASK-004 报告 IR4-04、TASK-003 报告 IR3-07、TASK-001 报告 IR10I-01（同源一件事）。
+
+== 第 10 步 规约门禁（当前中间态存档）==
+命令：python3 tools/check_specs.py
+退出码：1；输出 4 行 FAIL：
+  FAIL: TASK-001 缺当前代码证据（×2）
+  FAIL: TASK-003 缺当前代码证据（×2）
+定性：两任务 done 状态引用的审查记录（task-001-review-9.json / task-003-review-2.json）仍绑旧 code_digest fc390c6a…——即等待本轮三份审查记录出具并换绑的诚实中间态；TASK-004（in_progress）无 FAIL（contract/integration 层已绑当前摘要，independent_review 层允许对 in_progress 任务缺层）。本报告出具并由主代理挂接 task-001-review-10.json / task-003-review-3.json / task-004-review-2.json 后，上述 FAIL 应清零。
+
+== 第 11 步 累计 findings 本轮状态 ==
+TASK-004（4 条）：IR4-01 resolved（第 8 步）、IR4-02 open info 维持（第 7 步）、IR4-03 resolved（第 7 步）、IR4T-01 resolved（第 6 步，两组变异）；本轮新增 IR4-04（info，解析器统一的契约外角落行为差异，第 9 步）。
+TASK-003（JSON 内 10 条）：IR3-01 resolved（frameworkErrors 仍在位，app.ts:61-74/82）、IR3-02 resolved（规约澄清后实现一致）、IR3-03 open info 备查维持（maintenance/purge.ts 本轮零改动）、IR3-04 resolved（澄清文本在位、documents.ts 重放分支未变）、IR3T-01 resolved（slc002.test.mjs 逐字节未改、25/25 复跑）、IR3T-02 open info 备查维持、IR3T-03 resolved（注释未回退）、IR3-05 open info 维持（onFrameworkError req.log.warn({ err }) 仍在 app.ts:72）、IR3-06 resolved（四份重绑 JSON environment 已为单句、无重复残留——本轮逐字核对）、IR3T-04 open info 备查维持（slc001.test.mjs 未触碰）；本轮新增 IR3-07（info）。
+TASK-001（JSON 内 2 条 + 历史 carried-forward）：IR8I-01 resolved 维持（frameworkErrors 修复未回退）；IR9I-01 open 维持（IR3-05/IR3T-04 仍在，IR3-06 部分已清理——与本报告 IR3-06 状态一致）；IR2-02 open 维持（contract.ts 缓存键无回归断言，本轮 contract.ts 零改动）；IR4-04 / IR5-04 open 维持（就绪审查范围外/排除面事项，本轮无相关改动）；IR7I-03 open 维持（生成器 deref 语义，gen-contract.mjs 零改动）。关于任务简报所列 IR2-05/07/11/18/19/20：该六项为 TASK-002（apps/android 范围）台账的 carried-forward 项（reviews/002-implementation-7.md），不在本轮三任务 allowed_paths 与审查范围内，且 d20c0db..b9d57e4 无 apps/ 改动、不受本轮影响——不计入 TASK-001 台账。本轮新增 IR10I-01（info）。
+
+== 第 12 步 环境与清理 ==
+环境：Linux x86_64（本机，1 CPU / 961MB，未运行 Gradle）；Node v24.22.3 (/opt/node-v24.22.3-linux-x64)；PostgreSQL 19.0（embedded-postgres 19.0.0-beta.20，仅测试夹具）。
+受跟踪文件全程零改动（仅新建本日志与三份报告）；独立复跑、变异验证与双版本探针在 /tmp/fh-rev-r2 干净副本 @ b9d57e4 / d20c0db 中进行；/tmp/fh-clean 仅只读核验（HEAD/status）。报告写毕后执行 rm -rf /tmp/fh-rev-r2（连同探针脚本与临时日志）——清理完成状态见报告末尾。

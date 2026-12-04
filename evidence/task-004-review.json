@@ -30,14 +30,15 @@
       "id": "IR4-01",
       "severity": "low",
       "blocking": false,
-      "status": "resolved_in_b9d57e4",
+      "status": "open",
       "review_rounds": [
         1
       ],
       "title": "services/api/README.md 未随实现提交更新（npm test 描述、模块清单、迁移 v3、集成测试段落、执行器单进程假设）",
       "detail": "文件在 allowed_paths 内、纯文档不影响代码摘要；审查提示下次触碰 services/api/ 时同步。",
       "recommendation": "同步 README。",
-      "evidence": "reviews/004-implementation.md Findings；b9d57e4 services/api/README.md"
+      "evidence": "reviews/004-implementation.md Findings；b9d57e4 services/api/README.md",
+      "disposition": "第一轮审查时 open；主代理已在 b9d57e4 处理，第二轮增量审查核实 resolved（evidence/task-004-review-2.json）。"
     },
     {
       "id": "IR4-02",
@@ -56,27 +57,29 @@
       "id": "IR4-03",
       "severity": "info",
       "blocking": false,
-      "status": "resolved_in_b9d57e4",
+      "status": "open",
       "review_rounds": [
         1
       ],
       "title": "review.ts 头注释声称「对象可见性 404 → 幂等占用/重放」，代码里 claimIdempotency 在 lockActiveDocument 之前",
       "detail": "新键 + 404 时占用行随事务回滚，可观察行为一致；唯一可观察差异是并发 in-progress 409 与 404 的极窄竞态，规约未定。",
       "recommendation": "对齐注释。",
-      "evidence": "reviews/004-implementation.md Findings；b9d57e4 services/api/src/http/review.ts"
+      "evidence": "reviews/004-implementation.md Findings；b9d57e4 services/api/src/http/review.ts",
+      "disposition": "第一轮审查时 open；主代理已在 b9d57e4 处理，第二轮增量审查核实 resolved（evidence/task-004-review-2.json）。"
     },
     {
       "id": "IR4T-01",
       "severity": "low",
       "blocking": false,
-      "status": "resolved_in_b9d57e4",
+      "status": "open",
       "review_rounds": [
         1
       ],
       "title": "「deleteDocument 解除已确认重复关联并给对方 version+1」（INV-007）无任何集成用例钉住",
       "detail": "DB 约束与代码就位（http/documents.ts deleteDocument、db/observations.ts dissolveDuplicateLink）；slc002/slc002-review 均无删除已关联资料的用例。",
       "recommendation": "补一条：删除主资料或重复资料后关联行消失、对方 version+1、恢复独立。",
-      "evidence": "reviews/004-implementation.md Findings；b9d57e4 tests/integration/slc002-review.test.mjs「INV-007 删除解除重复关联」用例"
+      "evidence": "reviews/004-implementation.md Findings；b9d57e4 tests/integration/slc002-review.test.mjs「INV-007 删除解除重复关联」用例",
+      "disposition": "第一轮审查时 open；主代理已在 b9d57e4 处理，第二轮增量审查核实 resolved（evidence/task-004-review-2.json）。"
     }
   ]
 }

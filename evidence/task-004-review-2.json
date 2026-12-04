@@ -1,0 +1,105 @@
+{
+  "id": "EV-TASK-004-REVIEW-2",
+  "layer": "independent_review",
+  "task": "TASK-004",
+  "spec_digest": "6f0bffd4bd45d118c1b7da2808f1abaeb2dc5d902c21ece281ed0c59444f8fa7",
+  "code_digest": "1b8ab15ce5e363459aecf99c859d1761e70a03d0bb9144616c7b2702c0847576",
+  "cases": [
+    "AC-102",
+    "AC-103",
+    "AC-105",
+    "AC-109",
+    "AC-110",
+    "AC-111",
+    "AC-112",
+    "AC-115",
+    "AC-116",
+    "AC-121"
+  ],
+  "command": "审查员在仓库内只读执行（一次审查出三份报告，共用日志）：三项摘要复算（--digest / --task-digest / --code-digest TASK-001/003/004）；范围核对（git diff 4573c46 b9d57e4 --stat 无越界；生成物自 d20c0db 逐字节未变；852056a 只含 evidence/、第一轮报告与 tasks.json）；/tmp/fh-rev-r2 @ b9d57e4 副本上 npm ci ×2、npm run build && npm run test:contract && npm run test:integration（契约 4/4 + 集成 40/40，40 个用例标题与证据日志逐条 diff 为空，副本构建+测试后 git status 干净）；九份证据 JSON 字段/摘要/时间戳/内证核对与 /tmp/fh-clean 只读核验；三项修复核实：IR4T-01 新用例经双变异钉住（MUT-A 删 deleteDocument 的 dissolveDuplicateLink 调用 → 红；MUT-B 仅去对方 version+1 → 红；控制组前后均绿），IR4-03 注释位序逐处理器核对，IR4-01 README 逐句与代码核对；TASK-003/TASK-001 增量：git diff d20c0db b9d57e4 共享层逐文件读码 + 双版本探针（d20c0db vs b9d57e4，createFamily/deleteDocument × 16 种请求形状：13 种一致、3 种契约外角落差异记 IR4-04/IR3-07/IR10I-01）；累计 findings 逐条本轮状态；规约门禁（中间态）存档；完整输出见共用日志（124 行，12 步）",
+  "exit_code": 0,
+  "output_path": "evidence/task-004-review-2.log",
+  "timestamp": "2026-12-04T21:33:30+08:00",
+  "environment": "Linux x86_64（本机，1 CPU）；Node v24.22.3 (/opt/node-v24.22.3-linux-x64)；PostgreSQL 19.0（embedded-postgres 19.0.0-beta.20，仅测试夹具）；受跟踪文件全程零改动（仅新建三份报告与一份共用日志）；复跑、双版本探针与变异验证在 /tmp/fh-rev-r2 干净副本（@ b9d57e4）中进行并已删除；所审 HEAD 852056a（实现提交 d7a2111、非阻断项修复 b9d57e4、证据重绑 852056a；上轮基线：TASK-004 d7a2111，TASK-003/TASK-001 d20c0db）",
+  "reviewer": "claude-sonnet-5-5 via T3 delegate，独立于实现代理（主代理 pi/glm-5.4）",
+  "verdict": "ready",
+  "previous_review": "reviews/004-implementation.md",
+  "previous_record": "evidence/task-004-review.json",
+  "note": "TASK-004 第二轮（增量）独立审查（reviews/004-implementation-2.md）：第一轮非阻断项修复 b9d57e4 与证据重绑 852056a 后的复核，verdict ready，无阻断项。IR4-01（README）、IR4-03（注释位序）、IR4T-01（INV-007 用例，经 MUT-A/MUT-B 双变异证明钉住）核实 resolved；IR4-02（回收站资料上的幂等重放读法，规约对操作 11–17 未明文）维持 open info；新增 IR4-04（info，解析器统一带来的 3 处契约外角落行为差异，接受备查）。审查员独立复跑 4/4 + 40/40 与重绑证据一致；三项摘要与生成物逐字节未变均独立复现。第一轮记录 evidence/task-004-review.json 绑 d7a2111 的 code_digest 50357b6a…，仅作追溯（其 findings 状态按审查员报告原状为 open，处置见本记录）。AC-102/103/105/109/110/111/112/115/116/121 状态仍为 specified（夹具身份、临时目录存储、替身/假端口识别，不代表真实登录或真实 OCR 识别质量）。",
+  "findings": [
+    {
+      "id": "IR4-01",
+      "severity": "low",
+      "blocking": false,
+      "status": "resolved",
+      "review_rounds": [
+        1,
+        2
+      ],
+      "title": "services/api/README.md 未随实现提交更新（npm test 描述、模块清单、迁移 v3、集成测试段落、执行器单进程假设）",
+      "detail": "文件在 allowed_paths 内、纯文档不影响代码摘要；审查提示下次触碰 services/api/ 时同步。",
+      "recommendation": "同步 README。",
+      "evidence": "reviews/004-implementation.md Findings；b9d57e4 services/api/README.md；reviews/004-implementation-2.md §F",
+      "disposition": "b9d57e4 已同步（npm test、模块清单、迁移 v3、集成测试段落、单进程假设）；第二轮逐句与代码核对一致，无过度声明。"
+    },
+    {
+      "id": "IR4-02",
+      "severity": "info",
+      "blocking": false,
+      "status": "open",
+      "review_rounds": [
+        1,
+        2
+      ],
+      "title": "操作 11–14 的幂等重放在回收站（已删除未清除）资料上回放原响应，仅记录被清除后 404；规约对操作 11–17 未明文",
+      "detail": "规约对 completeUpload 明确「已删除或已清除→404」、对 restoreDocument 明确「记录未被清除即可」，对操作 11–17 未定；实现选 restoreDocument 同款读法（切片通用规则：重放返回原响应，不因资料之后的状态变化而改判）并写入注释。无 AC 钉住、无泄露面（回放的是该账号自己的原响应）。",
+      "recommendation": "下批规约改动时在切片/契约里明文操作 11–17 的重放读法；届时若改读法需补测试。",
+      "evidence": "reviews/004-implementation.md Findings",
+      "disposition": "头注释如实记载该读法、与切片通用规则一致、completeUpload 例外未被扩大；记录/README/tasks.json 三处状态一致，留作下批规约改动的澄清候选。"
+    },
+    {
+      "id": "IR4-03",
+      "severity": "info",
+      "blocking": false,
+      "status": "resolved",
+      "review_rounds": [
+        1,
+        2
+      ],
+      "title": "review.ts 头注释声称「对象可见性 404 → 幂等占用/重放」，代码里 claimIdempotency 在 lockActiveDocument 之前",
+      "detail": "新键 + 404 时占用行随事务回滚，可观察行为一致；唯一可观察差异是并发 in-progress 409 与 404 的极窄竞态，规约未定。",
+      "recommendation": "对齐注释。",
+      "evidence": "reviews/004-implementation.md Findings；b9d57e4 services/api/src/http/review.ts；reviews/004-implementation-2.md §F",
+      "disposition": "b9d57e4 注释已对齐（占键先于锁定、回滚说明、回收站重放读法）；第二轮逐处理器核对位序一致，与切片无矛盾。"
+    },
+    {
+      "id": "IR4T-01",
+      "severity": "low",
+      "blocking": false,
+      "status": "resolved",
+      "review_rounds": [
+        1,
+        2
+      ],
+      "title": "「deleteDocument 解除已确认重复关联并给对方 version+1」（INV-007）无任何集成用例钉住",
+      "detail": "DB 约束与代码就位（http/documents.ts deleteDocument、db/observations.ts dissolveDuplicateLink）；slc002/slc002-review 均无删除已关联资料的用例。",
+      "recommendation": "补一条：删除主资料或重复资料后关联行消失、对方 version+1、恢复独立。",
+      "evidence": "reviews/004-implementation.md Findings；b9d57e4 tests/integration/slc002-review.test.mjs「INV-007 删除解除重复关联」用例；reviews/004-implementation-2.md §F",
+      "disposition": "b9d57e4 补 INV-007 用例；第二轮 MUT-A/MUT-B 双变异变红、控制组复绿，两个规约点均被真实钉住。"
+    },
+    {
+      "id": "IR4-04",
+      "severity": "info",
+      "blocking": false,
+      "status": "open",
+      "review_rounds": [
+        2
+      ],
+      "title": "解析器统一改变操作 1–10 对契约外输入的角落行为",
+      "detail": "removeAllContentTypeParsers() + 空体→undefined 使（a）text/plain 等非 JSON Content-Type 携带有效 JSON 体时按 JSON 解析（此前 body 为字符串 → 422 body invalid，带键时甚至 201）；（b）DELETE + Content-Type: application/json + 空体按无请求体继续（此前 400）。双版本探针实证（d20c0db vs b9d57e4 各 16 种请求形状，13 种一致、3 种差异）。改动与 app.ts 注释声明的意图一致（旧注释已有该意图，本提交使实现真正一致）；契约合规客户端行为零变化（40/40，含 25 个操作 1–10 用例）；流式 completeUpload 与 413 兜底不受影响。",
+      "recommendation": "下次触碰 tests/integration 时为这两处新语义各补一条断言，把有意行为钉住。",
+      "evidence": "reviews/004-implementation-2.md §F、§C；evidence/task-004-review-2.log 第 9 步",
+      "disposition": "接受备查（与 TASK-003 IR3-07、TASK-001 IR10I-01 同源）。"
+    }
+  ]
+}
