@@ -1,0 +1,393 @@
+{
+  "id": "EV-TASK-002-REVIEW-7",
+  "layer": "independent_review",
+  "task": "TASK-002",
+  "spec_digest": "6f0bffd4bd45d118c1b7da2808f1abaeb2dc5d902c21ece281ed0c59444f8fa7",
+  "code_digest": "2cab66ef7d6970f6bcadce7cc84e56dd69c5814f284f2b712678cf27984b7f5c",
+  "cases": [
+    "AC-003",
+    "AC-004",
+    "AC-005"
+  ],
+  "command": "第七轮（增量，所审 284f1dc，上轮基线 0fa77df）：git diff 0fa77df HEAD --stat -- apps/android tests/android（空）；python3 tools/check_specs.py --digest/--task-digest/--code-digest TASK-002 本机与服务器一次性克隆各复算一次；evidence/task-002-integration.{json,log} 逐字段与日志核对；docs/device-emulator-runbook.md、evidence/README.md、specs/tasks.json 的指令①处理与 git 全历史核对；CHG-007 规约变化对 TASK-002 cases/切片 001/DEC-011 的影响面核对；服务器一次性克隆 fh-rev7（自 /opt/family-health，detach 41dcd39）npm ci && npm run build、tests/integration npm ci、node tests/android/run-integration.mjs（ANDROID_HOME/JAVA_HOME 显式给定）：RUNNER_EXIT=0、230 行、36+14+4、RESULT PASS，与绑定日志结构化比对一致（PASSED 54/54）；工作克隆 fh-android-work 只读核对未触碰；克隆已删。完整输出见日志",
+  "exit_code": 0,
+  "output_path": "evidence/task-002-review-7.log",
+  "timestamp": "2026-12-04T17:57:47+08:00",
+  "environment": "本机 Linux x86_64（1 CPU，无 Java/Android SDK/adb，仅摘要复算与只读核对）；构建服务器 Linux x86_64（4 vCPU，fhdev 用户）：JDK 17、Gradle 8.14.3 / AGP 8.13.2 / Kotlin 2.2.21、Android SDK（仅 JVM 测试，无真机/模拟器）、Node v24.22.3、PostgreSQL（embedded-postgres，仅测试）；一次性克隆，用完即删；所审 HEAD 284f1dc（上轮基线 0fa77df 之后 10 笔提交）",
+  "reviewer": "claude-sonnet-5-5 via T3 delegate，独立于实现代理（主代理 pi/glm-5.4）",
+  "verdict": "ready",
+  "previous_reviews": [
+    "reviews/002-implementation.md",
+    "reviews/002-implementation-2.md",
+    "reviews/002-implementation-3.md",
+    "reviews/002-implementation-4.md",
+    "reviews/002-implementation-5.md",
+    "reviews/002-implementation-6.md"
+  ],
+  "previous_record": "evidence/task-002-review-6.json",
+  "note": "TASK-002 实现链（0de702c + 收尾提交至 0fa77df，Android 代码自 2d0a88c 起零改动）的第七轮独立审查记录，累计七轮：第 1 轮 blocked（IR2-01/02/03 阻断）→ 第 2/3/4 轮 ready → 第 5 轮（CHG-006 增量）ready → 第 6 轮（增量，审 0fa77df）ready → 第 7 轮（增量，审 284f1dc，CHG-007 规约批次后）ready：TASK-002 范围零改动、CODE 2cab66ef… 不变；integration 证据（服务器工作克隆干净检出 41dcd39）经审查员在服务器一次性克隆独立复跑一致（36+14+4，RESULT PASS，PASSED 54/54）；用户指令①（彻底取消 VM-0-3 模拟器派工安排）文档处理属实，IR5A-02 确认关闭；CHG-007 规约变化未触及 TASK-002 的 cases、切片 001、DEC-011/021，TASKDEF 不变。新增 IR7A-01（low，门禁中间态，换绑即消除）、IR7A-02/03（info，README 与 runbook 速查滞后，主代理收口时处理）。只代表实现代码与证据的独立审查：device 层证据（AC-403 Android 模拟器三模式）仍缺，等用户指定环境；AC-003/004/005/403 状态保持 specified，TASK-002 保持 in_progress。第六轮记录 task-002-review-6.json 绑旧规约摘要，仅作追溯。",
+  "findings": [
+    {
+      "id": "IR2-01",
+      "severity": "major",
+      "blocking": true,
+      "status": "resolved",
+      "title": "设备用例 openFamily 向错误的输入框（textFields()[0]=家庭名称）输入 familyId",
+      "disposition": "已修复，第 2 轮排练实证索引正确；第七轮核实维持（范围零改动）",
+      "review_rounds": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "IR2-02",
+      "severity": "major",
+      "blocking": true,
+      "status": "resolved",
+      "title": "新建档案返回后列表只刷新出第 1 页，新建患者不在其中，滚动到底断言必失败",
+      "disposition": "已修复：列表末尾状态行 + 分页状态机 + 逐页滚动到位；第七轮核实维持（范围零改动）",
+      "review_rounds": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "IR2-03",
+      "severity": "major",
+      "blocking": true,
+      "status": "resolved",
+      "title": "ac401 断言 Heading 语义，但 Material3 1.4.0 的 TopAppBar 不自带 Heading",
+      "disposition": "已修复：AppBarTitle 带 heading 语义；第七轮核实维持（范围零改动）",
+      "review_rounds": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "IR2-04",
+      "severity": "minor",
+      "blocking": false,
+      "status": "resolved",
+      "title": "talkback 模式写入服务设置后不校验是否生效，缺包时静默降级",
+      "disposition": "已修复：用例 + 运行器双侧校验触摸浏览，缺 TalkBack 退出 6；第七轮核实维持（范围零改动）",
+      "review_rounds": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "IR2-05",
+      "severity": "info",
+      "blocking": false,
+      "status": "open",
+      "title": "未来出生日期本地 reason=out_of_range、服务端 invalid 的差异",
+      "disposition": "接受为边界，无需改动；第七轮核实：birthDate 用例本轮 PASS，代码零改动",
+      "review_rounds": [
+        1,
+        2,
+        3,
+        5,
+        6
+      ]
+    },
+    {
+      "id": "IR2-06",
+      "severity": "minor",
+      "blocking": false,
+      "status": "resolved",
+      "title": "幂等键只存活于进程内：结果未定时进程被杀，重提交即新逻辑创建",
+      "disposition": "已关闭（CHG-006）：记为 DEC-021「客户端幂等键只在进程内存活」并补入 specs/slices/001-family-access.md；第五、六轮核实；第七轮核实维持（范围零改动）",
+      "review_rounds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "id": "IR2-07",
+      "severity": "info",
+      "blocking": false,
+      "status": "open",
+      "title": "客户端对非法 ID 本地抛 Invalid、服务端同输入 404",
+      "disposition": "有意的快速失败，接受，无需改动；第七轮核实：代码零改动",
+      "review_rounds": [
+        1,
+        2,
+        3,
+        5,
+        6
+      ]
+    },
+    {
+      "id": "IR2-08",
+      "severity": "minor",
+      "blocking": false,
+      "status": "resolved",
+      "title": "翻页失败面板（含 401）只有「重试」，没有「重新连接」",
+      "disposition": "已修复：翻页 401 面板提供「重新连接」；第七轮核实维持（范围零改动）",
+      "review_rounds": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "IR2-09",
+      "severity": "info",
+      "blocking": false,
+      "status": "resolved",
+      "title": "未使用字符串、版本目录条目与 README 过时说明",
+      "disposition": "已清理（残留 ui-test-manifest 见 IR2-14）；第七轮核实维持（范围零改动）",
+      "review_rounds": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "IR2-10",
+      "severity": "info",
+      "blocking": false,
+      "status": "resolved",
+      "title": "create==null 时每次重组新建 Idle flow",
+      "disposition": "已修复：共享空闲 flow；第七轮核实维持（范围零改动）",
+      "review_rounds": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "IR2-11",
+      "severity": "info",
+      "blocking": false,
+      "status": "open",
+      "title": "集成验证的编译为 UP-TO-DATE/FROM-CACHE",
+      "disposition": "测试任务每轮实跑、结果不进缓存（outputs.upToDateWhen false），接受，无需改动；第七轮核实：本轮日志 3 executed/34 up-to-date，三个测试任务实跑",
+      "review_rounds": [
+        1,
+        2,
+        5,
+        6
+      ]
+    },
+    {
+      "id": "IR2-12",
+      "severity": "info",
+      "blocking": false,
+      "status": "resolved",
+      "title": "BadResponse 把内部 detail 拼给终端用户",
+      "disposition": "已修复：通用文案 + 请求标识；第七轮核实维持（范围零改动）",
+      "review_rounds": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "IR2-13",
+      "severity": "minor",
+      "blocking": false,
+      "status": "resolved",
+      "title": "设备运行器聚合结果目录下所有 XML，重复运行混入上次结果",
+      "disposition": "已修复：运行前清空 + 按 mtime 过滤（两运行器一致）；第七轮核实维持（范围零改动）",
+      "review_rounds": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "IR2-14",
+      "severity": "info",
+      "blocking": false,
+      "status": "resolved",
+      "title": "libs.versions.toml 未用条目 androidx-compose-ui-test-manifest",
+      "disposition": "已删除（02296f7）；第七轮核实维持（范围零改动）",
+      "review_rounds": [
+        2,
+        3
+      ]
+    },
+    {
+      "id": "IR2-15",
+      "severity": "minor",
+      "blocking": false,
+      "status": "resolved",
+      "title": "测试失败时运行器外传 Gradle 原始退出码 1 而非 4",
+      "disposition": "已修复：按结果分类，EXIT_ORDER=[4,2,3,5]，原始码只留日志；集成运行器加 --continue（02296f7）；第七轮核实维持（范围零改动）",
+      "review_rounds": [
+        2,
+        3
+      ]
+    },
+    {
+      "id": "IR2-16",
+      "severity": "minor",
+      "blocking": false,
+      "status": "resolved",
+      "title": "运行器头注释退出码口径与 README 不同步",
+      "disposition": "已修复（0156d87）；第七轮核实维持（范围零改动）",
+      "review_rounds": [
+        3,
+        4
+      ]
+    },
+    {
+      "id": "IR2-17",
+      "severity": "info",
+      "blocking": false,
+      "status": "resolved",
+      "title": "确认设备在线后 adb 裸调用失败以退出码 1 带堆栈退出，而非 6",
+      "disposition": "已修复（0156d87）：deviceOnline 之后 adb 失败一律 EnvironmentError → 6；恢复现场改为逐项尽力；第七轮核实维持（范围零改动）",
+      "review_rounds": [
+        3,
+        4
+      ]
+    },
+    {
+      "id": "IR2-18",
+      "severity": "info",
+      "blocking": false,
+      "status": "open",
+      "title": "真机亮屏/锁屏前置只经读码推演，未经真机",
+      "disposition": "待 device 层证据确认：设备层口径自 CHG-006 起为 AC-403 模拟器三模式；亮屏/锁屏前置只在假 adb 上演练，未经任何真实 Android 系统；第七轮核实：task-002-device.json 仍不存在，派工环境改由用户指定",
+      "review_rounds": [
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "id": "IR2-19",
+      "severity": "info",
+      "blocking": false,
+      "status": "open",
+      "title": "pm path 的 bare catch 把「设备中途离线」与「未装 TalkBack」合并为空串，talkback 模式下日志归因可能误导（退出码仍 6）",
+      "disposition": "无需改动；74fada0/0fa77df 两次触碰 run-device.mjs 时改动范围限于审查修复、未顺带处理，继续挂起到下次触碰；第七轮核实：run-device.mjs 本轮范围零改动",
+      "review_rounds": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "id": "IR2-20",
+      "severity": "info",
+      "blocking": false,
+      "status": "open",
+      "title": "退出码 6/1 的路径只打 ✗ 行，不打印 RESULT FAIL (6)",
+      "disposition": "无需改动（README「每一档一行」指 4/2/3/5）；同 IR2-19，继续挂起到下次触碰运行器；第七轮核实：同 IR2-19，运行器本轮零触碰",
+      "review_rounds": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "id": "IR5A-01",
+      "severity": "low",
+      "blocking": false,
+      "status": "resolved",
+      "title": "新增 [device] 来源 行的 describe() 在准备阶段 try/catch 之外，设备此刻离线时以退出码 1 带堆栈退出（契约应为 6）",
+      "disposition": "已修复（0fa77df）：就地捕获 EnvironmentError → fail(…, 6)；第六轮假 adb 演练 P3′/P3″/P4′/P5 实证；第七轮核实维持（范围零改动）",
+      "review_rounds": [
+        5,
+        6
+      ]
+    },
+    {
+      "id": "IR5A-02",
+      "severity": "medium",
+      "blocking": false,
+      "status": "closed",
+      "title": "未入库的 VM-0-3 执行提示词（output/family-health-emulator-prompt.md）停留在 CHG-006 前：称预演不算证据、钉死旧 code_digest 1d4d144c… 与旧顶端 3da7518",
+      "disposition": "用户指令①取消派工：提示词与过期副本已移除、不再生成、不再派工。第七轮审查确认关闭（reviews/002-implementation-7.md：runbook 头注、tasks.json note、evidence/README 三处一致去化，未入库文件 git 全历史从未入库，AC-401 原文、AC-403/DEC-011 口径、切片 001 文件、decisions.json 零改动）",
+      "review_rounds": [
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "id": "IR5A-03",
+      "severity": "info",
+      "blocking": false,
+      "status": "resolved",
+      "title": "changes/006 称 TASK-002 证据「在服务器干净克隆重跑」，日志首行实为既有工作克隆（工作区干净）",
+      "disposition": "已改词（工作克隆干净检出）；绑定完整性不受影响，第五轮另在一次性克隆独立复跑一致；第七轮核实维持（范围零改动）",
+      "review_rounds": [
+        5,
+        6
+      ]
+    },
+    {
+      "id": "IR5A-04",
+      "severity": "info",
+      "blocking": false,
+      "status": "resolved",
+      "title": "tests/android/README.md 三处 CHG-006 前措辞（字体 2.0 注 AC-401、「AC-401 及任何设备层结论仍以真机运行为准」、用例覆盖条目列 401）",
+      "disposition": "已改写为 DEC-011 口径（0fa77df，README 不在代码清单内）；残留两处 → IR6A-02；第七轮核实维持（范围零改动）",
+      "review_rounds": [
+        5,
+        6
+      ]
+    },
+    {
+      "id": "IR6A-01",
+      "severity": "info",
+      "blocking": false,
+      "status": "resolved",
+      "title": "docs/device-emulator-runbook.md §5 示例日志仍写 [junit] 真机…，:310 的解释滞后于 74fada0 的标签改名",
+      "disposition": "主代理在第六轮审查后改写（纯文档，不在任何摘要内）；未经审查员复核；第七轮审查员复核确认修复",
+      "review_rounds": [
+        6,
+        7
+      ]
+    },
+    {
+      "id": "IR6A-02",
+      "severity": "info",
+      "blocking": false,
+      "status": "resolved",
+      "title": "tests/android/README.md 残留「手机：…」前置条与「真机包中不存在」措辞",
+      "disposition": "主代理在第六轮审查后改写（设备测试包/真机：…；README.md 被代码清单排除，CODE 摘要 2cab66ef… 不变）；未经审查员复核；第七轮审查员复核确认修复",
+      "review_rounds": [
+        6,
+        7
+      ]
+    },
+    {
+      "id": "IR7A-01",
+      "severity": "low",
+      "blocking": false,
+      "status": "resolved",
+      "title": "HEAD 全量 check_specs.py 报「TASK-002 证据规约快照过期」：task-002-review-6.json 绑旧规约 f0a03e04… 仍挂 tasks.json（CHG-007 声明的重绑中间态）",
+      "disposition": "主代理以 task-002-review-7.json 换绑后消除（门禁转绿），并随之重跑 baseline-check（EV-SPEC-007）、补写 changes/007 收口两节",
+      "review_rounds": [
+        7
+      ]
+    },
+    {
+      "id": "IR7A-02",
+      "severity": "info",
+      "blocking": false,
+      "status": "resolved",
+      "title": "evidence/README.md 三个任务段落后于 CHG-007 后事实（TASK-002 段旧绑定、TASK-001 段仍指 review-8 且 IR8I-01 列为 open、TASK-003 段旧摘要与挂起清单）",
+      "disposition": "主代理在收口提交同步三段（纯文档，不在任何摘要内）",
+      "review_rounds": [
+        7
+      ]
+    },
+    {
+      "id": "IR7A-03",
+      "severity": "info",
+      "blocking": false,
+      "status": "resolved",
+      "title": "runbook §2 现状速查与 §4.3 仍钉 2026-12-02 快照（顶端 0156d87、CODE 1d4d144c…、四轮 review、用例行 AC-401）：照抄旧摘要会在当前值上误报「拿到的不是预期代码」",
+      "disposition": "主代理在收口提交刷新 §2（顶端 0fa77df、CODE 2cab66ef…、七轮、用例按 AC-403 口径）与 §4.3 的摘要值（纯文档）",
+      "review_rounds": [
+        7
+      ]
+    }
+  ]
+}

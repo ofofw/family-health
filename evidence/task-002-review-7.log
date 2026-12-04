@@ -1,0 +1,162 @@
+==================================================================
+T3 审查员日志 —— TASK-002 第七轮增量复核 (reviews/002-implementation-7.md)
+本日志为独立审查员执行命令的原始输出拼接，不含任何凭证。全程 UTF-8 直写，无字节截断。
+生成日期: 2026-12-04  本地工作区: /workspace/t3dev/family-health  HEAD=284f1dc
+==================================================================
+$ git rev-parse HEAD
+284f1dc6fc34d9f2c9c66fe013626aa374dd115c
+$ git status --porcelain（审查开始时）
+(空 — 受跟踪文件无改动)
+$ git log --oneline 0fa77df..HEAD
+284f1dc TASK-003 第二轮（ready）与 TASK-001 第九轮（ready）独立审查收口…
+74df781 CHG-007 就绪重绑独立审查 rebind_ready…
+69f4722 CHG-007 证据重绑（中间态，审查记录待独立审查后替换）…
+41dcd39 TASK-003/TASK-001 修复 IR3-01（IR8I-01）…IR3T-01…IR3T-03…
+bf63966 CHG-007 规约批次：检查器自测夹具修正…SLC-002 两处读法澄清…契约 0.2.1…
+2ee9c22 TASK-003 第一轮独立审查 ready…取消 VM-0-3 模拟器派工安排…
+aca7ca3 TASK-003 契约/集成证据…
+2e0d704 TASK-003 服务端收纳与资料管理…
+41487c5 docs: 模拟器手册 §6 带回清单补 [device] 来源行与 AVD 配置…
+2d0a88c CHG-006 收口证据…
+（共 10 笔，与任务书清单一致）
+
+== A. 范围核对 ==
+$ git diff 2d0a88c HEAD --stat -- apps/android tests/android
+(空 — 2d0a88c→HEAD 零改动，EXIT=0)
+$ git diff 0fa77df HEAD --stat -- apps/android tests/android
+ tests/android/README.md | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+（说明：该 4 行来自 4d9b2e4「第六轮 IR6A-01/02 纯文档同步」，位于 0fa77df→2d0a88c 区间；
+ 2d0a88c 之后 TASK-002 范围零改动。任务书 A 项「0fa77df→HEAD 应为空」的预期不含此笔，
+ 属任务书表述不精确，非仓库缺陷。）
+$ git diff 0fa77df 2d0a88c -- tests/android/README.md（节选，IR6A-02 修复内容）
+-| 手机：Android 10（API 29）及以上，…
+-| 真机：Android 10（API 29）及以上，USB 调试已开启并已授权本机（模拟器的前置与启动命令见 docs/device-emulator-runbook.md）；…
+-| …（只在 `app` 的测试源码里，真机包中不存在）…
++| …（只在 `app` 的测试源码里，设备测试包中不存在）…
+$ python3 tools/check_specs.py --code-digest TASK-002
+2cab66ef7d6970f6bcadce7cc84e56dd69c5814f284f2b712678cf27984b7f5c   (EXIT=0，与任务书/证据 JSON 一致)
+
+== 摘要复算 ==
+$ python3 tools/check_specs.py --digest
+6f0bffd4bd45d118c1b7da2808f1abaeb2dc5d902c21ece281ed0c59444f8fa7
+$ python3 tools/check_specs.py --task-digest
+762973e9db471aaf824cef17287613bf82a720cc4e10bba89beb52ee381bf8dd（未变）
+
+== B. 证据重绑核对 ==
+$ python3 -I 逐字段读取 evidence/task-002-integration.json
+spec_digest  = 6f0bffd4…（= 本机复算值，一致）
+code_digest  = 2cab66ef…（= 本机复算值，一致）
+timestamp    = 2026-12-04T08:40:31.360Z（= 绑定日志第 3 行「时间:」同毫秒）
+exit_code    = 0
+cases        = ["AC-003","AC-004","AC-005"]（AC-403 未越权声称）
+environment  = 含「被测提交 41dcd39…服务器工作克隆干净检出…ANDROID_HOME=/opt/android-sdk、JAVA_HOME=/opt/jdk-17 由调用方显式给定」；措辞为「工作克隆干净检出」而非「一次性干净克隆」；末句如实披露此前一次因未给 ANDROID_HOME 的 exit 2 运行已弃
+note         = 追加「2026-12-04 CHG-007 规约批次后重绑…36+14+4…RESULT PASS…Android 代码零改动，本记录仍只声明 AC-003/004/005」
+$ wc -l evidence/task-002-integration.log
+230 evidence/task-002-integration.log
+绑定日志关键行（evidence/task-002-integration.log）:
+  第 1 行  repo: /home/fhdev/fh-android-work
+  第 3 行  node: v24.22.3  时间: 2026-12-04T08:40:31.360Z
+  第 4 行  git: 41dcd39ef32a3d8bd82741b07b02ae0651ca729a（工作区干净）
+  第 43 行 Gradle 8.14.3（daemon 提示语中，与 environment 声明一致）
+  第 63/137/205 行  > Task :test-api:test / :test-api:integrationTest / :app:testDebugUnitTest（均无 UP-TO-DATE 标记，为实跑；
+            第 216 行「37 actionable tasks: 3 executed, 34 up-to-date」，编译任务 UP-TO-DATE 属已知 IR2-11 接受口径）
+  第 218 行 [junit] 单元（MockWebServer / 状态机 / 输入校验）: 36 个用例，失败 0，跳过 0（4 个结果文件）
+  第 219 行 [junit] 集成（真实 services/api）: 14 个用例，失败 0，跳过 0（1 个结果文件）
+  第 220 行 [junit] 应用单元（界面层状态，不含设备用例）: 4 个用例，失败 0，跳过 0（1 个结果文件）
+  第 221 行 [db] 写入增量 {"patients":7,"families":1,"memberships":1}，期望 {"patients":7,"families":1,"memberships":1}
+  第 222 行 RESULT PASS
+$ python3 tools/check_specs.py（全量）
+FAIL: TASK-002 证据规约快照过期
+(EXIT=1；唯一一条 FAIL。定位：tools/check_specs.py:376→:295——TASK-002 仍挂载的 evidence/task-002-review-6.json
+ 绑旧规约摘要 f0a03e04…（CHG-006 时代），属 CHG-007 声明的重绑中间态（69f4722「审查记录待独立审查后替换」、
+ changes/007 记录第 24 行预留「task-002-review-6.json → 第七轮」）。→ IR7A-01（low，非阻断），随本轮 review-7.json 换绑消除)
+$ python3 -I 读取 evidence/baseline-check.json
+id=EV-SPEC-006 | spec_digest=f0a03e04…（旧值；EV-SPEC-007 属同批收口件，待 review-7.json 换绑后全量检查转绿方可出具 → 归入 IR7A-01 收口清单）
+$ python3 -I 读取各审查记录绑定（对照）
+task-002-review-6.json  | spec=f0a03e04…（旧，仅作追溯） | code=2cab66ef…（未变） | verdict=ready
+task-001-review-9.json  | spec=6f0bffd4…（当前） | code=fc390c6a…
+task-003-review-2.json  | spec=6f0bffd4…（当前） | code=fc390c6a…
+
+== C. 指令①文档处理 ==
+$ ls /workspace/t3dev/output/
+（family-health-emulator-prompt.md 与 family-health-emulator-runbook.md 不在列；其余为原型/规约/审计等既有文件）
+$ git log --all --oneline -- 'output/**' '*family-health-emulator-prompt*' '*family-health-emulator-runbook*'
+(空 — 两文件从未入库)
+$ git ls-files | grep -i -E 'emulator-(prompt|runbook)'
+docs/device-emulator-runbook.md（仅仓内手册命中，output/ 两文件无受跟踪路径）
+$ grep -rn "VM-0-3"（排除 .git）分布与定性
+  changes/006-slc002-spec-and-device-scope.md:1 处 —— 历史审查结论段记录当时 IR5A-02 尚 open（追加式历史记录，保留正确）
+  docs/device-emulator-runbook.md:1 处 —— 第 3 行头部注记：「本手册最初为 VM-0-3-opencloudos 而写；该派工安排已于
+    2026-12-04 按用户指示整体取消，手册保留为通用步骤说明——在哪台机器上跑由用户指定。」（历史说明，非派工安排）
+  evidence/README.md:1 处 —— IR5A-02 关闭说明与「不再有预生成提示词或派工计划」
+  其余 5 处 —— 审查记录/日志/tasks.json note 的历史叙述
+docs/device-emulator-runbook.md 逐点核对:
+  - 无任何 VM-0-3 派工安排残留；机器由用户指定 ✓；§3 Go/No-Go 保留 KVM 判定与无 KVM 如实记录「环境能力不足」的既有规则
+  - AC-401 原文引用完整（given 雾紫视觉…/when 真机完成查档和返回/then 未安装应用不能声称真机通过），
+    §0「模拟器三模式全过 ≠ AC-401 通过…那会是假证据」、§7「模拟器 ≠ 真机（模拟器证据只支撑 AC-403，不冒充 AC-401）」✓
+  - §5 示例日志 [junit] 标签已为「设备（真机或模拟器，来源见 [device] 行）」，:311 附 74fada0 起标签说明 —— IR6A-01 修复复核属实
+  - §2/§4.3 现状速查仍钉 2026-12-02 快照（顶端 0156d87、CODE 1d4d144c…、四轮 review、用例行 AC-401）→ IR7A-03（info）
+
+== D. CHG-007 规约变化对 TASK-002 的影响 ==
+$ git diff 0fa77df HEAD --stat -- specs/
+ specs/contracts/README.md            | 2 +-
+ specs/contracts/openapi.json         | 10 +++++-----
+ specs/domain.md                      | 2 +-
+ specs/slices/002-intake-recognition-review.md | 6 +++---
+ specs/tasks.json                     | 18 ++++++++++------
+ 5 files changed, …
+$ git diff 0fa77df HEAD -- specs/acceptance.json specs/decisions.json specs/slices/001-family-access.md
+(空 — AC-401/AC-403/AC-003/004/005 原文、DEC-011/DEC-021、切片 001 文件全部零改动)
+$ python3 -I 打印 AC-401/AC-403（specs/acceptance.json）
+AC-401 | slice=SLC-005 | status=specified | evidence=[]
+  given=雾紫视觉、系统放大字体和TalkBack  when=真机完成查档和返回
+  then=核心内容可读可达，Android行为正确；未安装应用不能声称真机通过
+AC-403 | slice=SLC-005 | status=specified | evidence=[]
+  given=雾紫视觉、系统放大字体和 TalkBack，在 Android 模拟器（emulator 37.3.10 + android-35 google_apis x86_64，AVD fh-api35）上
+  when=以 normal、large-font、talkback 三模式完成查档和返回
+  then=三模式用例全部通过且无跳过；证据标明模拟器来源（AVD 配置、系统指纹、有无 KVM）；模拟器证据只支撑本条，不冒充 AC-401 真机
+$ specs/tasks.json TASK-002 定义字段
+id/slice/cases=["AC-003","AC-004","AC-005","AC-403"]/allowed_paths=["apps/android/","tests/android/"]/
+required_evidence=["integration","device","independent_review"]/depends_on=["TASK-001"] 全部未动；
+变更仅 evidence 列表与 note（均不在 TASKDEF 摘要内）；TASKDEF 762973e9… 未变 ✓
+CHG-007 内容（changes/007…）: 检查器自测夹具、SLC-002 verifying 保留态与 restoreDocument 重放读法澄清、
+过期状态措辞去状态化（契约 0.2.1 仅描述变化）、IR3-01 修复——均不触及 TASK-002 cases/切片/决策/代码范围。
+$ python3 -m pytest tools/tests/test_check_specs.py -q
+/usr/bin/python3: No module named pytest（本机无 pytest，未复跑检查器自测；该面由 CHG-007 就绪重绑审查与
+TASK-003 第二轮审查覆盖）
+
+== B 补充: 服务器独立复跑（一次性克隆 /home/fhdev/fh-rev7，自 /opt/family-health，checkout 41dcd39）==
+$ sudo -u fhdev -H git clone -q /opt/family-health /home/fhdev/fh-rev7 → CLONE_OK
+$ sudo -u fhdev -H git -C /home/fhdev/fh-rev7 checkout -q --detach 41dcd39 → CHECKOUT_OK；rev-parse HEAD=
+  41dcd39ef32a3d8bd82741b07b02ae0651ca729a；status --porcelain 行数 = 0
+$ 干净树（预构建）python3 tools/check_specs.py --code-digest TASK-002 =
+  2cab66ef7d6970f6bcadce7cc84e56dd69c5814f284f2b712678cf27984b7f5c（与本机复算值、绑定证据 JSON 逐字一致）
+$ services/api: npm ci EXIT=0（added 66 packages）；npm run build EXIT=0（contract.generated.json: 21 operations, source 4053883bcf0c…）
+$ tests/integration: npm ci EXIT=0
+$ env PATH=/opt/node-v24.22.3-linux-x64/bin:/opt/jdk-17/bin:/usr/bin:/bin ANDROID_HOME=/opt/android-sdk JAVA_HOME=/opt/jdk-17 \
+    node tests/android/run-integration.mjs
+RUNNER_EXIT=0；run_log_lines=230
+关键行（/tmp/fh-rev7-run.log）:
+  repo: /home/fhdev/fh-rev7
+  node: v24.22.3  时间: 2026-12-04T09:55:20.174Z
+  git: 41dcd39ef32a3d8bd82741b07b02ae0651ca729a（工作区干净）
+  BUILD SUCCESSFUL in 21s
+  [gradle] exit 0
+  [junit] 单元…36 个用例，失败 0，跳过 0（4 个结果文件）
+  [junit] 集成…14 个用例，失败 0，跳过 0（1 个结果文件）
+  [junit] 应用单元…4 个用例，失败 0，跳过 0（1 个结果文件）
+  [db] 写入增量 {"patients":7,"families":1,"memberships":1}，期望 {"patients":7,"families":1,"memberships":1}
+  RESULT PASS
+$ 结构化比对（本地绑定日志 vs 复跑日志，grep -E 'PASSED$|FAILED$|SKIPPED$|^\[junit\]|^\[db\]|^RESULT' 后 diff）
+diff 为空（FILTERED_DIFF_EMPTY）；PASSED 行 54/54；差异仅易变类（repo 路径 fh-rev7↔fh-android-work、时间戳、BUILD 21s↔19s、
+UP-TO-DATE/FROM-CACHE 分布）——无任何测试名、计数、增量、结果行差异
+$ 收尾
+rm -rf /home/fhdev/fh-rev7 /tmp/fh-rev7-run.log /tmp/fh-rev7-setup.log /tmp/npm1.log /tmp/npm2.log /tmp/build.log → CLEANUP_DONE；
+磁盘回到 3.0G；工作克隆只读核对：HEAD=41dcd39、status --porcelain 行数=0（全程未触碰）；gradle 进程 0
+
+== E. 累计 findings 与新发现 ==
+26 条逐条状态见 reviews/002-implementation-7.md §E 表；新发现 IR7A-01（low）/IR7A-02（info）/IR7A-03（info），0 阻断。
+本审查员全程只新建 reviews/002-implementation-7.md 与 evidence/task-002-review-7.log 两个文件，未改动任何受跟踪文件，
+未执行 git commit/push/checkout/stash。
+==================================================================

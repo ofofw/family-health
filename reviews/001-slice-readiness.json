@@ -228,9 +228,9 @@
     {
       "id": "IR7R-03",
       "blocking": false,
-      "status": "open",
+      "status": "resolved",
       "evidence": "reviews/007-readiness-rebind.md Findings",
-      "summary": "（info）baseline-check 尚未按 EV-SPEC-007 重跑——CHG-007 收口时重跑并改为 resolved。"
+      "summary": "（info）baseline-check 尚未按 EV-SPEC-007 重跑——CHG-007 收口时重跑并改为 resolved。 已在 CHG-007 收口提交重跑（EV-SPEC-007）。"
     },
     {
       "id": "IR7R-04",
