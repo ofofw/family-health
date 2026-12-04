@@ -1,6 +1,8 @@
 // SLC-002 操作 11–17 的处理器：识别任务、批量确认、补录、驳回、重复候选、确认/撤销关联。
 // 每步的顺序就是契约：鉴权 401（app.ts onRequest）→ JSON 语法 400 → 家庭资格 404 → 对象可见性 404
 // → 字段/查询校验 422 → 幂等占用/重放 409 或 201/200 → 版本/状态冲突 409 → 写入。
+// 代码里幂等占键（claimIdempotency）位于对象锁定之前：新键遇不可见对象时整笔回滚、不占键，可观察顺序与契约一致
+// （同键重放只回放该账号自己的原响应，之后仍核验对象存在：记录已清除 → 404；回收站资料按通用重放规则返回原响应）。
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { Pool, PoolClient } from 'pg';
 import { ApiError, type Violation } from '../errors.js';

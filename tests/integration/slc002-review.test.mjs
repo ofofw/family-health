@@ -774,6 +774,51 @@ test('AC-115 重复折叠：字节相同的两份 → identical_sha256；确认�
   ok(await unlink(h, 'me', familyId, a.id, b.id, va + 2), 404);
 });
 
+test('INV-007 删除解除重复关联：删除重复资料或主资料后关联行消失、对方恢复独立且 version+1；恢复后不复活关联（IR4T-01）', async () => {
+  const { familyId } = await seedFamily(h, { members: ['me'] });
+  const linksOf = async (...ids) =>
+    (await h.pool.query('select primary_document_id as p, duplicate_document_id as d from duplicate_links')).rows.filter(r => ids.includes(r.p) || ids.includes(r.d));
+  // ① 删除重复资料：主资料恢复独立且 version+1；重复资料进回收站（其 version 因删除本身 +1）
+  const f = uniquePdf('INV007');
+  const a = await mkDoc(h, 'me', familyId, f);
+  const b = await mkDoc(h, 'me', familyId, f);
+  ok(await link(h, 'me', familyId, a.id, b.id, a.version, b.version), 201);
+  assert.equal((await linksOf(a.id, b.id)).length, 1);
+  const delDup = await h.api('DELETE', documentPath(familyId, b.id) + `?expectedVersion=${b.version + 1}`, { as: 'me' });
+  ok(delDup, 200);
+  assert.equal(delDup.body.version, b.version + 2);
+  assert.deepEqual(await linksOf(a.id, b.id), [], '关联行已删除');
+  const aAfter = (await detail(h, 'me', familyId, a.id)).body;
+  assert.equal(aAfter.version, a.version + 2, '主资料因关联解除 version+1');
+  assert.equal(aAfter.duplicates.length, 0);
+  assert.equal(aAfter.duplicateLink, null);
+  assert.deepEqual(idsIn(await listDocs(h, 'me', familyId)), [a.id]);
+  ok(await unlink(h, 'me', familyId, a.id, b.id, a.version + 2), 404);
+  // 恢复重复资料：恢复为独立资料，关联不复活，两份都重新出现在列表
+  ok(await h.api('POST', restorationPath(familyId, b.id), { as: 'me', headers: { 'idempotency-key': key() }, body: { expectedVersion: b.version + 2 } }), 200);
+  assert.deepEqual(await linksOf(a.id, b.id), []);
+  const bBack = (await detail(h, 'me', familyId, b.id)).body;
+  assert.equal(bBack.duplicateOf, null);
+  assert.equal(bBack.version, b.version + 3);
+  assert.deepEqual(idsIn(await listDocs(h, 'me', familyId)).sort(), [a.id, b.id].sort());
+  // 字节相同的两份重新成为彼此的候选（都已不参与关联）
+  ok(await suggestions(h, 'me', familyId, a.id), 200);
+  assert.deepEqual((await suggestions(h, 'me', familyId, a.id)).body.items.map(s => s.documentId), [b.id]);
+  // ② 删除主资料：重复资料恢复独立且 version+1、重新出现在列表；恢复主资料后关联同样不复活
+  ok(await link(h, 'me', familyId, a.id, b.id, a.version + 2, b.version + 3), 201);
+  const delPrimary = await h.api('DELETE', documentPath(familyId, a.id) + `?expectedVersion=${a.version + 3}`, { as: 'me' });
+  ok(delPrimary, 200);
+  assert.deepEqual(await linksOf(a.id, b.id), []);
+  const bFree = (await detail(h, 'me', familyId, b.id)).body;
+  assert.equal(bFree.duplicateOf, null);
+  assert.equal(bFree.version, b.version + 5, '关联时 +1、主资料删除解除关联时再 +1');
+  assert.deepEqual(idsIn(await listDocs(h, 'me', familyId)), [b.id]);
+  ok(await h.api('POST', restorationPath(familyId, a.id), { as: 'me', headers: { 'idempotency-key': key() }, body: { expectedVersion: a.version + 4 } }), 200);
+  assert.deepEqual(await linksOf(a.id, b.id), []);
+  assert.equal((await detail(h, 'me', familyId, a.id)).body.duplicates.length, 0);
+  assert.equal((await detail(h, 'me', familyId, b.id)).body.duplicateOf, null);
+});
+
 test('AC-116 未确认不合并：仅有候选时各自独立、不折叠、不合并任何值；已删除或已关联的资料不出现在候选中', async () => {
   const { familyId } = await seedFamily(h, { members: ['me'] });
   const { f } = findPdf(x => x.observations.length >= 1, 'AC116', [{ id: randomUUID() }]);
