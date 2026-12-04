@@ -1,0 +1,89 @@
+独立审查命令与输出汇总（TASK-001 第十一轮 / TASK-003 第四轮 / TASK-004 第三轮共用；审查员独立于实现代理，全程只读仓库，实验在副本完成）
+
+所审 HEAD = 439bc8fd71fb919dcb8134c7f9bfbf15893a3b99（工作树干净；审查结束时仓库仅新增本日志与三份 reviews/00N-*.md 报告，无受跟踪文件改动）
+增量 = git diff 829e02a ff807f2（c55a2ea 规约批次 + ff807f2 实现提交，仅测试）；HEAD 在 ff807f2 后另有 b9b27a0（证据重绑中间态）与 439bc8f（就绪复核收口），两者均不动 services/api 与 tests/integration。
+实验环境：干净克隆 /tmp/fh-clean @ ff807f2（依赖已装，Node v24.22.3）；变异副本 = cp -a /tmp/fh-clean /tmp/fh-rev-r9（用后已删）。
+
+==================== 1. 三项摘要复算 ====================
+$ python3 tools/check_specs.py --digest
+23993a920997f746f3c2fbb14809a311c8465945625226da19dd1a498f59f416        (SPEC，与任务书一致；旧 6f0bffd4…)
+$ python3 tools/check_specs.py --task-digest
+bddf222b5a9949393da1cd1f1cb3f71971baa286bab8eb49fc9349784252d43d        (TASKDEF)
+$ python3 tools/check_specs.py --code-digest TASK-001 / TASK-003 / TASK-004
+0ffddea6cd3543be9f9f5b021a2ebb0c55f3cf7190200d890b3fbbbf6bcd70c9        (三者同值；旧 1b8ab15c…)
+
+==================== 2. 当前门禁与规约检查器自测（预期中间态，不计 finding） ====================
+$ python3 tools/check_specs.py                      → exit 1，13 FAIL：
+  TASK-001 证据规约快照过期 ×2、TASK-001 缺当前代码证据 ×1
+  TASK-002 证据规约快照过期 ×1
+  TASK-003 证据规约快照过期 ×2、TASK-003 缺当前代码证据 ×1
+  TASK-004 证据规约快照过期 ×2、TASK-004 缺当前代码证据 ×1
+  （全部源于四份绑旧摘要的旧审查记录 task-001-review-10 / task-003-review-3 / task-004-review-2 / task-002-review-7；换新审查记录属主代理收口动作）
+$ python3 -m unittest discover -s tools/tests       → exit 1：Ran 36 tests, FAILED (failures=1)
+  唯一失败 = test_baseline（checker 对仓库根返回上述 13 条非空列表，EV-SPEC-008 baseline-check 待重跑，预期内）
+
+==================== 3. 干净克隆回归（/tmp/fh-clean @ ff807f2） ====================
+$ cd services/api && npm run build                  → exit 0
+  build 输出：contract.generated.json: 21 operations, source 4053883bcf0c…
+$ git diff --exit-code src/http/contract.generated.json → 无输出（生成物逐字节未变，主代理声明 4 独立复现）
+$ npm run test:contract                             → CONTRACT_EXIT=0；ℹ tests 4 / ℹ pass 4
+$ npm run test:integration                          → INTEGRATION_EXIT=0；ℹ tests 43 / ℹ pass 43
+43 个用例标题（去耗时）与 evidence/task-001-integration.log（=task-003/004 同一文件，md5 ea9f2cba… 三份同值）diff 为空。
+逐文件复核（/tmp/fh-clean，各单独 node --test）：slc001 15 pass / slc002 12 pass / slc002-review 16 pass，合计 43，与声明一致。
+三条新用例具名通过：
+  ✔ 请求体解析口径：非 JSON 类型的 Content-Type…（slc001，:363 起）
+  ✔ 幂等重放不因资料进入回收站而改判…（slc002-review，:987 起）
+  ✔ 请求体解析口径：无请求体的操作（deleteDocument）…（slc002，:574 起）
+
+==================== 4. 证据核对（六份 JSON + 日志） ====================
+六份 evidence/task-00{1,3,4}-{contract,integration}.json：spec_digest=23993a92…、code_digest=0ffddea6…（与复算一致）；
+exit_code=0；timestamp=2026-12-05T00:40:02+08:00 = 各自 .log mtime（2026-12-05 00:40:02 +0800，六份同刻 = 同一次运行）；
+output_path 均存在；cases 与集成日志标题前缀匹配（task-001 14 / task-003 7 / task-004 10，missing=0）；
+contract cases（task-001 = AC-009/010 标注）与契约日志 4 个 ✔ 一致；
+environment = 本机 Linux x86_64 + 干净检出 /tmp/fh-clean @ ff807f2（日志内证 pg_ctl 路径在 /tmp/fh-clean 下、build source 4053883bcf0c… = openapi.json sourceSha256），无「本机/干净检出」冒充；
+note 尾段与日志数字一致（契约 4/4、集成 43/43、slc001 15 + slc002 12 + slc002-review 16）。
+b9b27a0/439bc8f 不在代码快照与 TASKDEF：git show --stat 复核两者仅动 evidence/、reviews/、specs/tasks.json（note 字段）、docs/、tests/android/README.md、changes/；三摘要复算在 HEAD 上仍与任务书一致。
+
+==================== 5. 变异验证（/tmp/fh-rev-r9 副本 @ ff807f2，每次先还原再改、build 后跑目标用例；用后副本已删） ====================
+控制组（未改动副本）：三条新用例各跑一次 → 全部 pass 1 / fail 0（exit 0）。
+
+MUT-1 恢复内置解析器（删 app.ts 的 removeAllContentTypeParsers() 与 '*' 解析器块，-647 字符）→ build exit 0
+  slc001 新用例 exit 1：红在 ok(created, 201) —— text/plain 合法 JSON 体 → 422 {"violations":[{"field":"body","reason":"invalid"}]}
+    （内置 text/plain 解析器给字符串体；连带证明非 JSON 类型解析路径被用例钉住）
+  slc002 新用例 exit 1：红在夹具 quickUpload 的 ok(created, 201)（POST upload-sessions，harness 的 body 分支不带 Content-Type，
+    内置解析器下无 CT 合法 JSON 体 → 400 BAD_REQUEST）——用例在变异下必红，但红在 setup 步骤而非 DELETE 断言本身。
+MUT-1b（补充，钉得更准）：保留统一解析器，仅把空体分支改为对一切空体抛 FST_ERR_CTP_EMPTY_JSON_BODY（模拟内置空 JSON 体 400）→ build exit 0
+  slc002 新用例 exit 1：红在 ok(del, 200) —— DELETE …documents/:id?expectedVersion=1 → 400 BAD_REQUEST
+    证明 deleteDocument 空体确实流经统一解析器的空体分支（harness bytes+contentType 发出的该头+空体到达解析器并被其放行）。
+MUT-2 空体分支改为 done(null, {}) → build exit 0
+  slc001 新用例 exit 1：红在 ok(empty, 400) —— 空体 POST patients → 422 {"violations":[{"field":"displayName","reason":"required"}]}
+MUT-3 confirmObservations 对象锁定挪到 claimIdempotency 之前（lockActiveDocument 前置、重放分支跳过对象检查）→ build exit 0
+  slc002-review 新用例 exit 1：红在「confirmObservations 重放状态码」—— 软删除后同键重放 → 404（期望 200）
+MUT-4a 清除任务不再墓碑化链接键记录（删 purge.ts 的 update idempotency_keys … tombstone 语句）→ build exit 0
+  slc002-review 新用例 exit 0 仍绿：五个重放分支各自的对象存在性检查（getVisibleDocument/getVisibleObservation）独立兜底 404，
+    「清除后同键 404」由双保险实现，仅去掉墓碑不清除可观察行为——如实记录（该变异不红是稳健性正向结果，非用例缺陷）。
+MUT-4b（补充）= MUT-4a + requestRecognition 重放分支去掉 getVisibleDocument 检查（代表「键未失效且重放不核对象」的复合失败模式）→ build exit 0
+  slc002-review 新用例 exit 1：红在「requestRecognition 清除后同键须 404」—— 清除后同键重放 → 201（期望 404）
+
+每组变异后 git checkout -- 还原受跟踪文件，副本结束时 git status 无受跟踪改动；副本已整体删除（rm -rf /tmp/fh-rev-r9）。
+/workspace/t3dev/family-health 主仓库全程只读：审查结束时 git status 仅新增本日志与三份 reviews 报告（未跟踪），受跟踪文件零改动。
+
+==================== 6. 静态核对要点（详见三份报告） ====================
+- 增量逐文件：git diff 829e02a ff807f2 --stat 共 13 文件；services/api/、apps/android/、tools/、specs/contracts/ 均无 diff；
+  三个测试文件各只新增一个用例（slc002-review 另有 purgeDueDocuments import），无既有断言改动；tests/android/README.md 一行归属更新。
+- IR4-02 一致性（十个带幂等键写入逐一核对）：createFamily/createPatient/createUploadSession/restoreDocument/requestRecognition/
+  confirmObservations/createObservation/dismissObservation/confirmDuplicate 的重放分支均为「requireMembership → claimIdempotency →
+  重放则（补对象存在性检查后）回放原响应」，claimIdempotency（repository.ts :130）对墓碑键抛 404；purge.ts 清资料时把
+  resource_type='document' 的链接键墓碑化（只留键与指纹）——与切片 002 新澄清句、x-idempotency.deletion、CHG-007 restoreDocument
+  规则一致；明文例外 completeUpload（replaySaved 要求 d.status==='active'，已删除/已清除 404）属实。
+- 解析器（app.ts :84–99）：removeAllContentTypeParsers + '*' 解析器（空体→undefined；JSON.parse；语法错误 FST_ERR_CTP_* → 400
+  BAD_REQUEST；非对象体由 validateBody → 422 [{field:'body',reason:'invalid'}]）与三条新用例断言一致。
+- 会话级键路径：purgeExpiredUploadSessions 对过期 30 天的未保存会话硬删其键记录（x-idempotency.deletion 明文），同键之后为全新
+  会话（slc002:717 既有用例钉住）——与新澄清句「对象被清除时…之后同键 404」的广读存在措辞张力，记 IR3-08 / IR4-05 / IR11I-01
+  （info 非阻断，三账同源；实现与契约一致，无代码问题）。
+- 200 类无 Idempotency-Replayed 头：契约仅 201 类声明该头（openapi.json 逐操作核对）；slc002-review 用例对 200 类以「状态码+
+  原响应体相等」佐证重放，且「重做成重新执行」在该场景必然 404（回收站 lockActiveDocument）或 409（观察值版本已前进），
+  两种情况都会使断言变红——排除充分；六表快照（recognition_tasks/observations/duplicate_links/idempotency_keys 计数 +
+  documents/observations version 之和）能捕获重新执行的任何插入或版本前进。
+- findPdf 稳健性：uniquePdf 每次尝试插入唯一标记（sha256 各异），谓词只要求替身输出 ≥2 条观察值；用例语义不依赖选中哪份 PDF，
+  且 a、b 用同一份 f（同字节同摘要）正是「同摘要另一份资料详情仍 200」与清除孤儿保留逻辑的前提，构造与断言一致。

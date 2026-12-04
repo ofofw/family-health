@@ -1,0 +1,124 @@
+{
+  "id": "EV-TASK-004-REVIEW-3",
+  "layer": "independent_review",
+  "task": "TASK-004",
+  "spec_digest": "23993a920997f746f3c2fbb14809a311c8465945625226da19dd1a498f59f416",
+  "code_digest": "0ffddea6cd3543be9f9f5b021a2ebb0c55f3cf7190200d890b3fbbbf6bcd70c9",
+  "cases": [
+    "AC-102",
+    "AC-103",
+    "AC-105",
+    "AC-109",
+    "AC-110",
+    "AC-111",
+    "AC-112",
+    "AC-115",
+    "AC-116",
+    "AC-121"
+  ],
+  "command": "审查员在仓库内只读执行（一次审查出三份报告，共用日志；本条为 TASK-004 第三轮分节：十个带幂等键写入逐操作一致性核对、新用例逐断言核对、MUT-3/MUT-4a/MUT-4b 变异）：三项摘要复算（--digest / --task-digest / --code-digest TASK-001/003/004）；范围核对（git diff 829e02a ff807f2 --stat 共 13 文件，services/api、apps/android、tools、specs/contracts 均无 diff；三个测试文件各只新增一个用例，slc002-review 另有 purgeDueDocuments import，无既有断言改动；b9b27a0/439bc8f 只动 evidence/、reviews/、docs/、changes/、tests/android/README.md 与 tasks.json note）；/tmp/fh-clean @ ff807f2 上 npm run build（生成物 git diff --exit-code 无输出）&& npm run test:contract（4/4）&& npm run test:integration（43/43 = slc001 15 + slc002 12 + slc002-review 16，43 个用例标题与重绑证据日志 diff 为空）；六份重绑 JSON 十一字段与日志内证核对；变异验证六组在 /tmp/fh-rev-r9 副本（控制组三条新用例全绿；MUT-1 恢复内置解析器 → slc001 红于 422 body invalid、slc002 红于夹具 201；MUT-1b 空体分支报错 → slc002 红于 DELETE 400≠200；MUT-2 空体当 {} → slc001 红于空体 422≠400；MUT-3 锁定挪到占键前 → 红于重放 404≠200；MUT-4a 仅去墓碑化 → 仍绿（重放分支对象检查独立兜底，双保险，如实记录）；MUT-4b 去墓碑化 + 重放跳过对象检查 → 红于 201≠404；副本已删）；python3 tools/check_specs.py 与 unittest（中间态 13 FAIL / 1 失败，不计 finding）；完整输出见 evidence/task-004-review-3.log（89 行，6 节）",
+  "exit_code": 0,
+  "output_path": "evidence/task-004-review-3.log",
+  "timestamp": "2026-12-05T01:33:32+08:00",
+  "environment": "Linux x86_64（本机，1 CPU）；Node v24.22.3 (/opt/node-v24.22.3-linux-x64)；PostgreSQL 19.0（embedded-postgres 19.0.0-beta.20，仅测试夹具）；受跟踪文件全程零改动（仅新建三份报告与一份共用日志）；回归在 /tmp/fh-clean 干净克隆（@ ff807f2）进行，变异验证在其副本 /tmp/fh-rev-r9 中进行并已删除；所审 HEAD 439bc8f（CHG-008 规约批次 c55a2ea、仅测试的实现提交 ff807f2、证据重绑 b9b27a0、就绪复核收口 439bc8f；上轮基线 829e02a）",
+  "reviewer": "claude-sonnet-5-5 via T3 delegate，独立于实现代理（主代理 pi/glm-5.4）",
+  "verdict": "ready",
+  "previous_review": "reviews/004-implementation-2.md",
+  "previous_record": "evidence/task-004-review-2.json",
+  "note": "TASK-004 第三轮（增量）独立审查（reviews/004-implementation-3.md）：CHG-008 规约批次 c55a2ea 把 IR4-02 的读法明文进切片 002「观察值与版本」，实现零改动，仅测试提交 ff807f2 新增「幂等重放不因资料进入回收站而改判」用例；contract/integration 证据重绑到 23993a92… / 0ffddea6…。审查员逐操作核对十个带幂等键写入：重放分支均为「requireMembership → claimIdempotency → 重放（补对象存在性检查后）回放原响应」，墓碑 404、purge.ts 资料级键墓碑化与 x-idempotency.deletion 逐字一致，completeUpload 明文例外属实；200 类操作无 Idempotency-Replayed 头（契约只在 201 类声明），以状态码 + 原响应体相等佐证重放——重新执行在该场景必得 404 或 409，断言会红。变异：MUT-3 红于 404≠200；MUT-4a（仅去墓碑化）仍绿，因五个重放分支各自的对象检查独立兜底（双保险，如实记录）；MUT-4b（去墓碑化 + 重放跳过对象检查）红于 201≠404。独立复跑 4/4 + 43/43 与证据逐用例一致。verdict ready，无阻断项；累计 6 条（IR4-01/02/03/04、IR4T-01 resolved；IR4-05 open info 备查）。报告结论行把本轮记录写作 task-004-review-4，系审查员笔误：本轮是第三轮，记录为 task-004-review-3.json、日志为 task-004-review-3.log，报告原文未改。上轮记录 task-004-review-2.json 绑旧摘要（6f0bffd4… / 1b8ab15c…），仅作追溯。AC-102/103/105/109/110/111/112/115/116/121 状态仍为 specified（夹具身份、临时目录存储、替身识别，不代表真实登录或真实 OCR 识别质量）。",
+  "findings": [
+    {
+      "id": "IR4-01",
+      "severity": "low",
+      "blocking": false,
+      "status": "resolved",
+      "review_rounds": [
+        1,
+        2,
+        3
+      ],
+      "title": "services/api/README.md 未随实现提交更新（npm test 描述、模块清单、迁移 v3、集成测试段落、执行器单进程假设）",
+      "detail": "文件在 allowed_paths 内、纯文档不影响代码摘要；审查提示下次触碰 services/api/ 时同步。",
+      "recommendation": "同步 README。",
+      "evidence": "reviews/004-implementation.md Findings；b9d57e4 services/api/README.md；reviews/004-implementation-2.md §F；reviews/004-implementation-3.md §F；evidence/task-004-review-3.log",
+      "disposition": "b9d57e4 已同步；本轮 services/api 零改动，README 段落仍与实现一致。"
+    },
+    {
+      "id": "IR4-02",
+      "severity": "info",
+      "blocking": false,
+      "status": "resolved",
+      "review_rounds": [
+        1,
+        2,
+        3
+      ],
+      "title": "操作 11–14 的幂等重放在回收站（已删除未清除）资料上回放原响应，仅记录被清除后 404；规约对操作 11–17 未明文",
+      "detail": "规约对 completeUpload 明确「已删除或已清除→404」、对 restoreDocument 明确「记录未被清除即可」，对操作 11–17 未定；实现选 restoreDocument 同款读法（切片通用规则：重放返回原响应，不因资料之后的状态变化而改判）并写入注释。无 AC 钉住、无泄露面（回放的是该账号自己的原响应）。",
+      "recommendation": "下批规约改动时在切片/契约里明文操作 11–17 的重放读法；届时若改读法需补测试。",
+      "evidence": "reviews/004-implementation.md Findings；reviews/004-implementation-3.md §F；evidence/task-004-review-3.log",
+      "disposition": "已以规约澄清处理：CHG-008 把读法明文进切片 002「观察值与版本」（带幂等键写入同键重放只验资格与幂等记录仍在即回放原响应，不因资料之后进入回收站而改判；清除后同键 404；明文例外只有 completeUpload），实现零改动；第三轮逐操作核对十个带幂等键写入一致（claimIdempotency 先于对象锁定、墓碑 404、purge.ts 资料级键墓碑化与 x-idempotency.deletion 逐字一致），completeUpload 例外未被扩大；ff807f2 在 slc002-review 新增用例钉住「五类写入回收站重放 + 六表快照无新写入 + 清除后 404」。变异：MUT-3（锁定挪到占键前）红于 404≠200；MUT-4b（去墓碑化 + 重放跳过对象检查）红于 201≠404；MUT-4a（仅去墓碑化）仍绿——五个重放分支各自的对象存在性检查独立兜底，双保险，审查员如实记为稳健性正向结果。"
+    },
+    {
+      "id": "IR4-03",
+      "severity": "info",
+      "blocking": false,
+      "status": "resolved",
+      "review_rounds": [
+        1,
+        2,
+        3
+      ],
+      "title": "review.ts 头注释声称「对象可见性 404 → 幂等占用/重放」，代码里 claimIdempotency 在 lockActiveDocument 之前",
+      "detail": "新键 + 404 时占用行随事务回滚，可观察行为一致；唯一可观察差异是并发 in-progress 409 与 404 的极窄竞态，规约未定。",
+      "recommendation": "对齐注释。",
+      "evidence": "reviews/004-implementation.md Findings；b9d57e4 services/api/src/http/review.ts；reviews/004-implementation-2.md §F；reviews/004-implementation-3.md §F；evidence/task-004-review-3.log",
+      "disposition": "注释在位且与代码位序一致（claimIdempotency 先于锁定）；本轮零改动。"
+    },
+    {
+      "id": "IR4T-01",
+      "severity": "low",
+      "blocking": false,
+      "status": "resolved",
+      "review_rounds": [
+        1,
+        2,
+        3
+      ],
+      "title": "「deleteDocument 解除已确认重复关联并给对方 version+1」（INV-007）无任何集成用例钉住",
+      "detail": "DB 约束与代码就位（http/documents.ts deleteDocument、db/observations.ts dissolveDuplicateLink）；slc002/slc002-review 均无删除已关联资料的用例。",
+      "recommendation": "补一条：删除主资料或重复资料后关联行消失、对方 version+1、恢复独立。",
+      "evidence": "reviews/004-implementation.md Findings；b9d57e4 tests/integration/slc002-review.test.mjs「INV-007 删除解除重复关联」用例；reviews/004-implementation-2.md §F；reviews/004-implementation-3.md §F；evidence/task-004-review-3.log",
+      "disposition": "用例与上轮双变异在位；本轮复跑通过。"
+    },
+    {
+      "id": "IR4-04",
+      "severity": "info",
+      "blocking": false,
+      "status": "resolved",
+      "review_rounds": [
+        2,
+        3
+      ],
+      "title": "解析器统一改变操作 1–10 对契约外输入的角落行为",
+      "detail": "removeAllContentTypeParsers() + 空体→undefined 使（a）text/plain 等非 JSON Content-Type 携带有效 JSON 体时按 JSON 解析（此前 body 为字符串 → 422 body invalid，带键时甚至 201）；（b）DELETE + Content-Type: application/json + 空体按无请求体继续（此前 400）。双版本探针实证（d20c0db vs b9d57e4 各 16 种请求形状，13 种一致、3 种差异）。改动与 app.ts 注释声明的意图一致（旧注释已有该意图，本提交使实现真正一致）；契约合规客户端行为零变化（40/40，含 25 个操作 1–10 用例）；流式 completeUpload 与 413 兜底不受影响。",
+      "recommendation": "下次触碰 tests/integration 时为这两处新语义各补一条断言，把有意行为钉住。",
+      "evidence": "reviews/004-implementation-2.md §F、§C；evidence/task-004-review-2.log 第 9 步；reviews/004-implementation-3.md §F；evidence/task-004-review-3.log",
+      "disposition": "已兑现：两个角落均被 ff807f2 新用例钉住——text/plain 等非 JSON Content-Type 的合法 JSON 体按 JSON 解析（slc001，MUT-1 红于 422 body invalid、MUT-2 红于空体 422≠400）、DELETE + application/json 空体照常受理（slc002，MUT-1b 红于 DELETE 400≠200）；与 app.ts 注释意图一致，契约合规客户端行为零变化（43/43）。"
+    },
+    {
+      "id": "IR4-05",
+      "severity": "info",
+      "blocking": false,
+      "status": "open",
+      "title": "切片 002 新澄清句「对象被清除时其键记录一并清除，之后同键 404」的「对象」若广读覆盖会话级键，与既有钉住行为有措辞张力（与 TASK-003 IR3-08 / TASK-001 IR11I-01 同源）",
+      "detail": "CHG-008 落进切片 002「观察值与版本」的句子用「对象」指代资料。若广读为覆盖全部带幂等键写入，则上传会话级键不满足：purgeExpiredUploadSessions 对过期 30 天的未保存会话硬删键记录（非墓碑），之后同键是全新会话（201）而非 404——这是 openapi.json x-idempotency.deletion 明文区分的资料级（墓碑、同键 404）与会话级（清除）两条路径，slc002.test.mjs:717 既有用例钉住「同键再来是全新会话（不是重放）」。句子的枚举（五个文档级操作）、上下文（回收站）与例外措辞（「资料已删除或已清除」）都指文档域，按上下文读无矛盾；实现与契约一致，无代码问题。",
+      "recommendation": "下次触碰规约时把「对象」收紧为「资料」或补一句会话例外；改切片文本会变 SPEC 摘要，须与下一批规约改动合批并重绑。",
+      "evidence": "reviews/004-implementation-3.md §B/§F；evidence/task-004-review-3.log 第 6 节",
+      "disposition": "接受备查：留到下一批规约改动（SLC-003~006 细化）合批收紧措辞，届时重绑；本轮不改切片文本。",
+      "review_rounds": [
+        3
+      ]
+    }
+  ]
+}
