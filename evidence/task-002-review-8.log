@@ -1,0 +1,124 @@
+TASK-002 第八轮（增量）实现审查 — 命令与输出汇总
+审查员：claude-sonnet-5-5（独立审查子代理，独立于实现代理）
+日期：2026-12-05（+08:00）
+所审 HEAD = cff7ebc1b076c08dcaaf96b813a1a5593075a227（短 cff7ebc），主仓库工作树干净（git status --porcelain 0 行）
+
+====================================================================
+一、三项摘要（本机，/workspace/t3dev/family-health）
+====================================================================
+命令：python3 tools/check_specs.py --digest
+输出：23993a920997f746f3c2fbb14809a311c8465945625226da19dd1a498f59f416
+命令：python3 tools/check_specs.py --task-digest
+输出：bddf222b5a9949393da1cd1f1cb3f71971baa286bab8eb49fc9349784252d43d
+命令：python3 tools/check_specs.py --code-digest TASK-002
+输出：2cab66ef7d6970f6bcadce7cc84e56dd69c5814f284f2b712678cf27984b7f5c
+
+====================================================================
+二、A 项：范围零改动核对（本机）
+====================================================================
+命令：git diff 2d0a88c HEAD --stat -- apps/android tests/android
+输出：
+ tests/android/README.md | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+—— TASK-002 范围唯一差异为 tests/android/README.md 两行改写（:17 设备口径行、:37 排练归属行，均为 CHG-008 归属同步，.md 不进代码摘要）；apps/android 零改动。
+
+====================================================================
+三、服务器干净树复算（一次性克隆 /home/fhdev/fh-rev8，detach ff807f2）
+====================================================================
+前置：df -h /home → /dev/vda1 40G 38G 2.9G 93% / （≥2.0G，允许克隆）
+前置：sudo -u fhdev -H git -C /opt/family-health rev-parse HEAD
+输出：ff807f29de8e1b2f01a5e876229ef2f408dbdc4d；status --porcelain 0 行
+命令：sudo -u fhdev -H git clone -q /opt/family-health /home/fhdev/fh-rev8
+      sudo -u fhdev -H git -C /home/fhdev/fh-rev8 checkout -q --detach ff807f2
+输出：status --porcelain = 0 行（PORCELAIN_LINES=0）
+干净树摘要复算（env PATH=/opt/node-v24.22.3-linux-x64/bin:/usr/bin:/bin）：
+  --digest            → 23993a920997f746f3c2fbb14809a311c8465945625226da19dd1a498f59f416
+  --task-digest       → bddf222b5a9949393da1cd1f1cb3f71971baa286bab8eb49fc9349784252d43d
+  --code-digest TASK-002 → 2cab66ef7d6970f6bcadce7cc84e56dd69c5814f284f2b712678cf27984b7f5c
+—— 与本机 HEAD 值及绑定证据逐字一致。
+
+====================================================================
+四、独立复跑 Android 集成（服务器一次性克隆，RUNNER_EXIT）
+====================================================================
+步骤与退出码：
+  cd /home/fhdev/fh-rev8/tests/integration && npm ci（npm ci 用 PATH=/opt/node-v24.22.3-linux-x64/bin:/usr/bin:/bin）→ NPM_CI_INTEG_EXIT=0
+  cd ../../services/api && npm ci → NPM_CI_API_EXIT=0
+  npm run build（gen-contract + tsc）→ BUILD_EXIT=0；输出：contract.generated.json: 21 operations, source 4053883bcf0c…
+  运行（显式环境 JAVA_HOME=/opt/jdk-17 ANDROID_HOME=/opt/android-sdk ANDROID_SDK_ROOT=/opt/android-sdk PATH=/opt/node-v24.22.3-linux-x64/bin:/opt/jdk-17/bin:/usr/bin:/bin，fhdev 身份）：
+    node tests/android/run-integration.mjs > rev8-run.log 2>&1
+  RUNNER_EXIT=0
+
+复跑日志结构化比对（复跑 /tmp 副本 vs evidence/task-002-integration.log）：
+  行数：230 = 230
+  git 行 commit：ff807f29de8e1b2f01a5e876229ef2f408dbdc4d = ff807f29de8e1b2f01a5e876229ef2f408dbdc4d
+    （复跑日志该行尾注为「含未提交改动」，经服务器 git status --porcelain 核实：唯一未跟踪文件为重定向日志 rev8-run.log 本身，
+     git diff 为空——无任何受跟踪文件被改；绑定日志的「工作区干净」与此不矛盾）
+  三组 JUnit 计数：单元 36/失败 0/跳过 0；集成 14/失败 0/跳过 0；应用单元 4/失败 0/跳过 0（两侧一致）
+  测试任务实跑：复跑日志 :test-api:test（L63）、:test-api:integrationTest（L137）、:app:testDebugUnitTest（L205）均无 UP-TO-DATE/FROM-CACHE 后缀
+  写入增量：{"patients":7,"families":1,"memberships":1} 与期望一致（两侧一致）
+  RESULT 行：PASS = PASS
+  允许差异（Gradle 下载/耗时/缓存计数、头部路径与时间戳、PG 临时目录/端口/PID/时间戳）：BUILD SUCCESSFUL in 20s vs 22s；
+  37 actionable tasks: 17 executed, 20 from-cache vs 3 executed, 34 up-to-date——fresh 克隆经共享构建缓存恢复，测试任务始终实跑
+清理：rm -rf /home/fhdev/fh-rev8 → 已删（ls 核对 0 个残留）；df -h /home → 2.9G 可用（与克隆前相同）
+      /home/fhdev/fh-android-work 与 /opt/family-health 工作树全程未触碰（仅只读 rev-parse/status）
+本机清理：/tmp/fh-rev8-run.log 已删；/tmp/fh-rev-t2 已删
+
+====================================================================
+五、D 项：done 门槛模拟（本机一次性副本 /tmp/fh-rev-t2，已删）
+====================================================================
+准备：cp -a /tmp/fh-clean /tmp/fh-rev-t2 && git fetch -q origin && git checkout -q cff7ebc1b076c08dcaaf96b813a1a5593075a227
+      → status --porcelain 0 行，HEAD = cff7ebc1…
+基线（0 改动）：python3 tools/check_specs.py → FAIL: TASK-002 证据规约快照过期；EXIT=1（恰 1 条，预期中间态）
+干净树摘要：--code-digest TASK-002 → 2cab66ef…（与本机主仓库、服务器干净树一致）
+情景一（换新记录 + 翻 done）：
+  复制 evidence/task-002-review-7.json → evidence/task-002-review-8.json；
+  id=EV-TASK-002-REVIEW-8，spec_digest=23993a92…，code_digest 保持 2cab66ef…，verdict 保持 ready；
+  specs/tasks.json TASK-002 evidence[1] → evidence/task-002-review-8.json，status → done
+  → python3 tools/check_specs.py：PASS（0 FAIL），SPEC_SHA256=23993a92…，TASK_DEFINITIONS_SHA256=bddf222b…；EXIT=0
+  → python3 -m unittest discover -s tools/tests：Ran 36 tests in 60.571s，OK（36/36）
+情景二（只换记录，仍 in_progress）：python3 tools/check_specs.py → PASS，EXIT=0
+情景三（只翻 done，不换记录，evidence[1] 回指 review-7）：python3 tools/check_specs.py
+  → FAIL: TASK-002 证据规约快照过期（done 态 evidence() 走两遍，同一错误打印两次）；EXIT=1
+清理：rm -rf /tmp/fh-rev-t2（模拟只发生在副本，主仓库未动）
+
+====================================================================
+六、B 项：TASK-002 定义变化逐字段比对（git show 两个版本程序化比对）
+====================================================================
+TASK-002：cases [AC-003,AC-004,AC-005,AC-403]→[AC-003,AC-004,AC-005]；required_evidence
+  [integration,device,independent_review]→[integration,independent_review]；note 变化；
+  evidence[1] task-002-review-6.json→task-002-review-7.json（非定义字段，第七轮收口换绑，预期内）；
+  id/title/slice/blocking_decisions/requirements/allowed_paths/depends_on 逐字段零变化
+TASK-005/006：仅 required_evidence 去 device + note 追加归属说明
+新增 TASK-007：slice=SLC-001，cases=[AC-403]，required_evidence=[device,independent_review]，
+  depends_on=[TASK-002]，status=blocked
+新增 TASK-008：slice=SLC-002，cases=[AC-404]，required_evidence=[device,independent_review]，
+  depends_on=[TASK-005,TASK-006]，status=blocked
+AC-403 原文未动（git show 两版逐字相等 = True）；AC-401 未动（= True）
+AC 状态分布：45/45 specified（含 AC-403/404/401）
+
+====================================================================
+七、C 项：integration 证据逐字段核对要点
+====================================================================
+evidence/task-002-integration.json：
+  spec_digest=23993a92…（当前）✓；code_digest=2cab66ef…（当前）✓
+  cases=[AC-003,AC-004,005]（无 AC-403 夹带）✓；exit_code=0 ✓
+  timestamp=2026-12-04T16:36:28.212Z = 日志首部时间（UTC，原样保留）✓
+  output_path 日志 230 行、非空 ✓
+绑定日志要点：git 行 ff807f29…（工作区干净）；37 actionable tasks: 3 executed（即三个测试任务）；
+  36+14+4 全部失败 0 跳过 0；写入增量与期望一致；RESULT PASS
+environment/note 声明核对：服务器工作克隆干净检出 ff807f2（日志 git 行）✓；Android 代码零改动（A 项 diff）✓；
+  「服务器干净树复算一致」原无法从日志自证——本轮审查员在一次性克隆独立复算证实（见第三节）✓
+
+====================================================================
+八、前置与门禁相关核对（D 项输入）
+====================================================================
+TASK-001 status=done ✓；SLC-001 status=ready，review=reviews/001-slice-readiness.json
+  → spec_digest=23993a92…（前 16 位）、task_definitions_digest=bddf222b…（前 16 位）、verdict=ready、slice=SLC-001 ✓
+TASK-002 blocking_decisions=[DEC-006,DEC-008] 均 adopted ✓
+tests/android/device/src/main/kotlin/app/familyhealth/device/Slice001DeviceTest.kt：4 个 @Test
+  （ac003_ac004_list_paging_detail_and_create、ac005_foreign_family_is_not_found_without_leaking_details、
+    ac005_random_family_id_is_not_found_exactly_like_a_foreign_one、ac401_invalid_credential_is_explained_and_can_be_corrected）
+  —— 设备用例在库、随 TASK-007 承接，DEC-022「JVM 排练」句与 tests/android/README.md 相符 ✓
+
+审查产出：reviews/002-implementation-8.md（报告）
+结论：verdict TASK-002 = ready；done 门槛：满足

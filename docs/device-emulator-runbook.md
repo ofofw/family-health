@@ -8,8 +8,8 @@
 
 ## 0. 先读：模拟器在规约里算什么
 
-> **2026-12-03 更新（CHG-006 已落规约）**：用户采纳提案 A——AC-401 原文一字不动留给 SLC-005 发布前真机验收；**新增 AC-403「Android 模拟器三模式」**（`specs/acceptance.json`）与 DEC-011，TASK-002 的 cases 以 AC-403 替换 AC-401。因此模拟器三模式**是** device 层证据，但只支撑 AC-403：写成 `evidence/task-002-device.json` 时 cases 必须是 `["AC-403"]`，并在 environment 里写明 AVD 配置、`ro.build.fingerprint`、有无 KVM、启动命令、TalkBack 来源与 sha256。下文「路线甲/乙」的讨论与「不作 device 证据」的措辞写于决策前，保留作背景，以本更新为准。
-> **2026-12-04 更新（CHG-008 已落规约，DEC-022）**：用户选定「改规约让 Android 侧先推进」——Android 功能任务的完成门槛改为 integration + independent_review，不再含 device 层；AC-403 由独立的设备验收任务 **TASK-007** 承担（blocked，等模拟器环境），TASK-002 按新门槛进入收口（第八轮独立审查后转 done；状态以 `specs/tasks.json` 为准），TASK-005 不再被设备证据卡住。模拟器三模式**仍是** device 层证据、只支撑 AC-403：带回后写 `evidence/task-007-device.json`（task=TASK-007，cases=`["AC-403"]`，environment 标明模拟器来源），TASK-007 翻 done。SLC-002 界面的设备验收对应 AC-404 / TASK-008（设备用例随 TASK-005/006 编写）。下文凡写「TASK-002 设备证据」「task-002-device.json」的地方，以及 §1 路线表、§7 对照表里 TASK-002 的状态行（写于 CHG-008 前，保留作背景），均按此理解。
+> **2026-12-03 更新（CHG-006 已落规约）**：用户采纳提案 A——AC-401 原文一字不动留给 SLC-005 发布前真机验收；**新增 AC-403「Android 模拟器三模式」**（`specs/acceptance.json`）与 DEC-011，TASK-002 的 cases 以 AC-403 替换 AC-401。因此模拟器三模式**是** device 层证据，但只支撑 AC-403：写成 `evidence/task-002-device.json` 时 cases 必须是 `["AC-403"]`，并在 environment 里写明 AVD 配置、`ro.build.fingerprint`、有无 KVM、启动命令、TalkBack 来源与 sha256。下文「路线甲/乙」的讨论与「不作 device 证据」的措辞写于决策前，保留作背景，以本更新为准。**（2026-12-05 补记：本条的 `task-002-device.json` 自 CHG-008 起移交 TASK-007，文件名为 `evidence/task-007-device.json`、task=TASK-007；「TASK-002 的 cases 以 AC-403 替换 AC-401」亦已被 DEC-022 取代——TASK-002 的 cases 不再含 AC-403。见下条。）**
+> **2026-12-04 更新（CHG-008 已落规约，DEC-022）**：用户选定「改规约让 Android 侧先推进」——Android 功能任务的完成门槛改为 integration + independent_review，不再含 device 层；AC-403 由独立的设备验收任务 **TASK-007** 承担（blocked，等模拟器环境），TASK-002 已于 2026-12-05 按新门槛转 done（第八轮独立审查 ready：`reviews/002-implementation-8.md`；状态以 `specs/tasks.json` 为准），TASK-005 不再被设备证据卡住。模拟器三模式**仍是** device 层证据、只支撑 AC-403：带回后写 `evidence/task-007-device.json`（task=TASK-007，cases=`["AC-403"]`，environment 标明模拟器来源），TASK-007 翻 done。SLC-002 界面的设备验收对应 AC-404 / TASK-008（设备用例随 TASK-005/006 编写）。上文 CHG-006 更新与下文正文里凡写「TASK-002 设备证据」「task-002-device.json」「TASK-002 只缺 device 层」的地方，以及 §1 路线表、§7 对照表里 TASK-002 的状态行（均写于 CHG-008 前，保留作背景），都按此理解；§2 现状速查已按 CHG-008 后的现状刷新。
 
 **AC-401 原文**（`specs/acceptance.json`）【已核实】：
 
@@ -58,14 +58,14 @@
 | 项 | 值 |
 | --- | --- |
 | 仓库 | `https://github.com/ofofw/family-health.git`（私有）；服务器裸库 `ssh://root@1.15.62.20/opt/family-health` |
-| 被测代码 | TASK-002 实现链顶端 `0fa77df`（2026-12-04 核对，CHG-007 后代码摘要未变）。直接用 main 最新提交（本手册等纯文档提交不改变代码摘要）；运行前核对 `python3 tools/check_specs.py --code-digest TASK-002` = `2cab66ef7d6970f6bcadce7cc84e56dd69c5814f284f2b712678cf27984b7f5c`，工作区必须干净。摘要要在**没跑过构建的干净克隆**里算：跑过 Gradle 后 `apps/android/.kotlin/`、`local.properties` 这类被 git 忽略的本地产物不在检查器的排除项里，会让同一提交的摘要变掉（已知盲区，不代表代码变了） |
-| TASK-002 CODE 摘要 | `2cab66ef7d6970f6bcadce7cc84e56dd69c5814f284f2b712678cf27984b7f5c`（绑实现链顶端 `0fa77df`） |
-| TASK-002 状态 | `in_progress`；已有 integration + independent_review（七轮：第 1 轮 blocked，其后 ready）；**只缺 device 层** |
+| 被测代码 | TASK-002 实现链顶端 `0fa77df`（2026-12-05 核对，CHG-008 后代码摘要仍未变；TASK-007 的 allowed_paths 与 TASK-002 相同，摘要同值，核对 `--code-digest TASK-007` 亦得此值）。直接用 main 最新提交（本手册等纯文档提交不改变代码摘要）；运行前核对 `python3 tools/check_specs.py --code-digest TASK-002` = `2cab66ef7d6970f6bcadce7cc84e56dd69c5814f284f2b712678cf27984b7f5c`，工作区必须干净。摘要按惯例在**没跑过构建的干净克隆**里算：`apps/android/.kotlin/`、`local.properties` 这类被 git 忽略的本地产物自 CHG-006 起已在检查器的排除项里（`specs/snapshot-inputs.json`），编译过的树与干净树同一摘要 |
+| 代码摘要（TASK-002 = TASK-007） | `2cab66ef7d6970f6bcadce7cc84e56dd69c5814f284f2b712678cf27984b7f5c`（绑实现链顶端 `0fa77df`） |
+| TASK-002 / TASK-007 状态 | TASK-002 `done`（2026-12-05；完成门槛 integration + independent_review，八轮独立审查：第 1 轮 blocked，其后 ready）。**TASK-007 `blocked`**：等具备 Android 模拟器的环境；本手册此后为 TASK-007 服务——出 `evidence/task-007-device.json`（task=TASK-007，cases=`["AC-403"]`）并经独立审查后翻 done。TASK-002 的 done 不代表设备验收通过，AC-401/403/404 仍为 specified |
 | 工具链 | Gradle 8.14.3 / AGP 8.13.2 / Kotlin 2.2.21 / JDK 17 / compileSdk 36 / minSdk 29 / Node 24.22.3 |
-| 入口 | `node tests/android/run-device.mjs --mode normal\|large-font\|talkback`（说明见 `tests/android/README.md`） |
-| 用例 | 4 个：AC-003/004/005 与 AC-403（模拟器三模式；用例名沿用 `ac401_*`，AC-401 真机验收留 SLC-005）；每个模式跑全量；写入增量须为 `{"patients":1,"families":0,"memberships":0}` |
+| 入口 | `node tests/android/run-device.mjs --mode normal\|large-font\|talkback`（说明见 `tests/android/README.md`；CHG-008 起该运行器为 TASK-007 出具 device 证据） |
+| 用例 | TASK-007 的验收用例是 AC-403（模拟器三模式）；设备测试类共 4 个用例（AC-003/004/005 三个 + AC-403 一个；实际用例名 `ac003_ac004_list_paging_detail_and_create`、`ac005_foreign_family_is_not_found_without_leaking_details`、`ac005_random_family_id_is_not_found_exactly_like_a_foreign_one`、`ac401_invalid_credential_is_explained_and_can_be_corrected`——最后一个的名字承自 AC-401 时代，AC-401 真机验收留 SLC-005）；每个模式跑全量；写入增量须为 `{"patients":1,"families":0,"memberships":0}` |
 | 退出码 | 0 通过 / 1 用法或运行器异常 / 2 结果缺失 / 3 有跳过 / 4 有失败 / 5 写入量不符 / 6 环境缺失 |
-| 报告 | `tests/android/device/build/reports/device-<mode>.json`（`kind: "device"`——模拟器跑出来也会是这个值，且 `device` 字段会是 `sdk_gphone64_x86_64`，**带回后必须按模拟器标注**） |
+| 报告 | `tests/android/device/build/reports/device-<mode>.json`（`kind: "device"`——模拟器跑出来也会是这个值，且 `device` 字段会是 `sdk_gphone64_x86_64`，**带回后必须按模拟器标注**；带回后写 `evidence/task-007-device.json`，task=TASK-007） |
 
 ---
 
@@ -171,7 +171,8 @@ sudo chown -R fhdev:fhdev /opt/android-sdk
 cd ~ && git clone ssh://root@1.15.62.20/opt/family-health family-health   # 或 git clone https://github.com/ofofw/family-health.git
 cd family-health && git status --short | wc -l        # 必须是 0
 python3 tools/check_specs.py --code-digest TASK-002     # 必须 = 2cab66ef7d6970f6bcadce7cc84e56dd69c5814f284f2b712678cf27984b7f5c；不对说明拿到的不是预期代码
-# ↑ 只在此时（首次构建之前）核对。跑过 Gradle 后 apps/android/.kotlin/ 等本地产物会让摘要变掉（检查器已知盲区，不是代码变了）；
+# ↑ 首次构建之前核对最稳妥。CHG-006 起 .kotlin/、local.properties 等本地产物已不在代码清单内，构建后复核仍应得同一摘要（不符说明拿到的不是预期代码）；
+#   TASK-007 与 TASK-002 的 allowed_paths 相同，--code-digest TASK-007 得同一值
 #   之后要复核就用一次性克隆：git clone . /tmp/fh-d && (cd /tmp/fh-d && python3 tools/check_specs.py --code-digest TASK-002)
 export PATH=/opt/node-v24.22.3-linux-x64/bin:$PATH
 # 国内加速（可选）：npm config set registry https://registry.npmmirror.com
@@ -354,7 +355,7 @@ EXIT(normal)=0
 ## 8. 其余待办（新环境里也能推进，或等设备层结论后做）
 
 1. **规约侧攒一次变更（CHG-006）**：IR2-06 切片边界备注写进 `specs/slices/001-family-access.md`；检查器自测 3 项失败（夹具过期）修复；`in_progress` 任务也校验证据新鲜度；IR5-01/02/03；AC-001~014 翻 verified；工具链版本记入 `decisions.json`。若选路线乙，把 AC-401 文案与 DEC-011 并入这一次。任何规约变更 → SPEC 摘要变 → 全部证据重绑 + 复核审查。
-2. **TASK-007 收口**（CHG-008 后口径）：模拟器三模式 device 证据 → `evidence/task-007-device.json`（task=TASK-007，cases 含 AC-403）→ IR2-18 确认 → 翻 `done`；TASK-002 已按 integration + independent_review 收口，不再等设备证据；AC-401 真机留给 SLC-005。
+2. **TASK-007 收口**（CHG-008 后口径）：模拟器三模式 device 证据 → `evidence/task-007-device.json`（task=TASK-007，cases 含 AC-403）→ IR2-18 确认（已随 TASK-002 第八轮审查移交 TASK-007 的 note 承接）→ 翻 `done`；TASK-002 已于 2026-12-05 按 integration + independent_review 收口（done），不再等设备证据；AC-401 真机留给 SLC-005。
 3. **IR2-19/20**（info 级，无需改动）：下次触碰 `run-device.mjs` 时顺手——`pm path` 失败把 stderr 写进日志；退出码 6/1 路径补 `RESULT FAIL (n)` 行。
 4. **仍 open 的用户级决策**：DEC-005（登录方式）、DEC-007（邀请/导出有效期）——阻断真实部署与真实登录验收；DEC-003 已定为腾讯云（2026-12-03），回收站 30 天已采纳（DEC-017）。
 5. **TASK-002 之后**：SLC-001 只定义了两个任务，后续切片（RQ-004~014：就诊调档、指标趋势、保险报销导出、AI 分析）尚未细化，走 `templates/change.md` 新增切片与任务。

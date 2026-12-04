@@ -1,6 +1,6 @@
 # tests/android
 
-TASK-002（SLC-001 Android 家庭档案连接首切片）的测试与证据运行器。`apps/android` 是 Gradle 工程，两个测试模块经 `settings.gradle.kts` 从这里引入：
+TASK-002（SLC-001 Android 家庭档案连接首切片，已 done）的测试与证据运行器；设备证据自 CHG-008（DEC-022）起经 TASK-007 出具（`evidence/task-007-device.json`），运行器与设备用例共用。`apps/android` 是 Gradle 工程，两个测试模块经 `settings.gradle.kts` 从这里引入：
 
 | 模块 | 内容 | 任务 |
 | --- | --- | --- |

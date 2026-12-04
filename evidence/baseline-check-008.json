@@ -1,0 +1,15 @@
+{
+  "id": "EV-SPEC-008",
+  "layer": "spec_check",
+  "task": null,
+  "spec_digest": "6f0bffd4bd45d118c1b7da2808f1abaeb2dc5d902c21ece281ed0c59444f8fa7",
+  "task_definitions_digest": "762973e9db471aaf824cef17287613bf82a720cc4e10bba89beb52ee381bf8dd",
+  "code_digest": null,
+  "cases": [],
+  "command": "python3 tools/check_specs.py && python3 -m unittest discover -s tools/tests -v",
+  "exit_code": 0,
+  "output_path": "evidence/baseline-check.log",
+  "timestamp": "2026-12-04T21:48:16+08:00",
+  "environment": "Python 3.12.3 on Linux; no product service or device",
+  "note": "TASK-004（SLC-002 服务端识别核对与重复关联）收口后的规约检查与 36 项检查器测试（检查器本体自 CHG-006 起未改）。本记录无规约批次：spec_digest 与 task_definitions_digest 和 EV-SPEC-007 相同（specs/ 仅运行态变化：TASK-004 in_progress → done 及三个任务的 note/evidence）。TASK-001/003/004 allowed_paths 相同，contract/integration 在干净检出 b9d57e4 同一次运行重绑（契约 4/4、集成 40/40）并绑定 1b8ab15c…；独立审查记录换绑为 task-004-review-2.json（TASK-004 第二轮，ready）、task-003-review-3.json（第三轮，ready）、task-001-review-10.json（第十轮，ready），共用日志 evidence/task-004-review-2.log。门禁 FAIL 归零；上一版 EV-SPEC-007 已归档为 baseline-check-007.*。不是 AC 产品验收通过：AC 状态保持 specified，TASK-002 仍缺 device 层证据（AC-403），真实 OCR 识别质量未验证。"
+}
