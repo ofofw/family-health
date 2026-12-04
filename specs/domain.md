@@ -6,7 +6,7 @@ Account 是登录身份，Membership 是账号在家庭中的资格，Patient �
 
 SourceFile 保存不可变文件；Document 引用明确页段并可暂不归属患者。识别候选值、人工值、字段状态分开（SLC-002：pending/confirmed/dismissed，候选只写入仍为 pending 的字段）。部分确认不得一次解除整份报告所有疑点。未知日期保留精度，不能用上传日期补造；只有日精度进入趋势图（DEC-014）。DuplicateLink 表示一条资料被确认为另一条的重复：同一时刻每条资料最多参与一条关联，重复资料折叠到主资料名下但字段原样保留；撤销后恢复独立。
 
-上传状态：pending → uploading → verifying → saved；失败进入 failed 可重试；cancelled 终止该会话。只有服务端校验通过并提交元数据才 saved。识别状态独立为 queued/processing/complete/partial/failed；重试不能覆盖人工值。上传 API 已在 SLC-002 细化（DEC-015：图片 ≤ 20 MiB、PDF ≤ 50 MiB 且 ≤ 200 页、会话 24 小时过期）。
+上传状态：pending → uploading → verifying → saved（verifying 为保留态：校验在 completeUpload 同一请求内完成，轮询不保证观察到，客户端不得依赖）；失败进入 failed 可重试；cancelled 终止该会话。只有服务端校验通过并提交元数据才 saved。识别状态独立为 queued/processing/complete/partial/failed；重试不能覆盖人工值。上传 API 已在 SLC-002 细化（DEC-015：图片 ≤ 20 MiB、PDF ≤ 50 MiB 且 ≤ 200 页、会话 24 小时过期）。
 
 Observation 保留原项目、单位、参考范围、日期精度及规范报告关系。重复文件和重复检查不是同一概念。不可比结果保留列表，不强行连线。
 

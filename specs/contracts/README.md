@@ -1,6 +1,6 @@
 # 服务接口契约
 
-openapi.json 是 SLC-001（4 个操作）与 SLC-002（17 个操作）的唯一 HTTP 形状定义。SLC-001 已有服务实现与契约/集成证据；SLC-002 为规约阶段（就绪审查状态见 specs/slices.json），无服务地址。它包含本地JSON Schema、错误、幂等语义、例子、RQ/INV引用。
+openapi.json 是 SLC-001（4 个操作）与 SLC-002（17 个操作）的唯一 HTTP 形状定义。服务实现见 services/api；各切片的就绪审查与实现/证据状态以 specs/slices.json、specs/tasks.json 与 evidence/ 为准。它包含本地JSON Schema、错误、幂等语义、例子、RQ/INV引用。
 
 本地检查会核对操作映射、安全声明、本地引用、对象必需字段、示例和必要错误响应；不声称实现了完整OpenAPI元模式或JSON Schema标准验证。CI接入时可另加标准工具，但不能替换业务验收。
 

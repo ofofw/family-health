@@ -1,6 +1,6 @@
 # SLC 002 收纳、识别与核对
 
-状态 specified，表示范围、行为、失败语义、契约与验收已写全，等待独立就绪审查；本文不声称任何验收已通过。权威操作见 contracts/openapi.json（tag SLC-002，17 个操作），期望结果见 acceptance.json 的 AC-101~103、105、107~121。运行证据以 tasks.json 与 evidence/ 为准。设备口径见 DEC-011：AC-401（真机）留给 SLC-005 发布前验收；本切片的 Android 验收用例 AC-119/120 按 DEC-011 的设备层口径执行。
+状态 ready，表示范围、行为、失败语义、契约与验收已写全并通过独立就绪审查（审查记录路径见 specs/slices.json）；本文不声称任何验收已通过。权威操作见 contracts/openapi.json（tag SLC-002，17 个操作），期望结果见 acceptance.json 的 AC-101~103、105、107~121。运行证据以 tasks.json 与 evidence/ 为准。设备口径见 DEC-011：AC-401（真机）留给 SLC-005 发布前验收；本切片的 Android 验收用例 AC-119/120 按 DEC-011 的设备层口径执行。
 
 用户结果：家人把纸质/电子诊疗记录拍照、截图或 PDF 上传，每份成为一条资料；系统把识别出的归属、日期、类型、医疗机构与各项数值作为候选，用户只处理疑点（确认、更正或驳回），确认过的数值才进入后续查档、趋势与摘要；同报告重复上传只计一次；任何有效成员都能整理、删除与恢复。
 
@@ -8,7 +8,7 @@
 
 ## 上传与原件（INV-003）
 
-会话状态 pending → uploading → verifying → saved；failed 可用同一会话重试；cancelled 终止；创建 24 小时未完成为 expired（DEC-015）。completeUpload 为 PUT，不用幂等键：服务端流式接收并同时算长度与 SHA-256，Content-Type 必须等于声明；任一校验失败不保留字节、不建资料、会话 failed 并带 failureReason；请求体超过声明或上限 413。校验通过必须先持久化原件（存储端口）再在同一事务写 SourceFile、Document（version 1、active、预设字段为 confirmed）与会话 saved；存储失败 503 且可重试。同会话同字节流重放返回同一资料（Upload-Replayed=true），不同字节流 409 STATE_CONFLICT。原件不可变，ETag=sha256，Cache-Control: private, no-store；同 sha256 可对应多份资料（是否折叠由重复关联决定，不自动去重）。限制：JPEG/PNG/WebP ≤ 20 MiB，PDF ≤ 50 MiB 且 ≤ 200 页；HEIC 客户端转 JPEG。
+会话状态 pending → uploading → verifying → saved（verifying 为保留态：校验在 completeUpload 同一请求内完成，轮询不保证观察到，客户端不得依赖）；failed 可用同一会话重试；cancelled 终止；创建 24 小时未完成为 expired（DEC-015）。completeUpload 为 PUT，不用幂等键：服务端流式接收并同时算长度与 SHA-256，Content-Type 必须等于声明；任一校验失败不保留字节、不建资料、会话 failed 并带 failureReason；请求体超过声明或上限 413。校验通过必须先持久化原件（存储端口）再在同一事务写 SourceFile、Document（version 1、active、预设字段为 confirmed）与会话 saved；存储失败 503 且可重试。同会话同字节流重放返回同一资料（Upload-Replayed=true），不同字节流 409 STATE_CONFLICT。原件不可变，ETag=sha256，Cache-Control: private, no-store；同 sha256 可对应多份资料（是否折叠由重复关联决定，不自动去重）。限制：JPEG/PNG/WebP ≤ 20 MiB，PDF ≤ 50 MiB 且 ≤ 200 页；HEIC 客户端转 JPEG。
 
 ## 资料与字段（INV-004）
 
@@ -26,7 +26,7 @@ Observation 保留原项目名、原文数值（字符串）、单位、参考�
 
 ## 删除与回收站（INV-007）
 
-deleteDocument 为软删除：status→deleted，deletedAt，purgeAt=deletedAt+30 天（DEC-017），记录操作人；任何有效成员均可，不限于上传者或管理员（DEC-018）。删除期间：列表、详情、原件、核对队列、重复建议都不返回它（读取统一 404）；进行中的识别任务完成时丢弃结果（AC-121）；已确认的重复关联同时解除。restoreDocument 在清除前可恢复，字段与观察值状态原样；清除后不可恢复。清除时一并清除原件、观察值与其幂等键墓碑（见 openapi.json 根 x-idempotency.deletion）。
+deleteDocument 为软删除：status→deleted，deletedAt，purgeAt=deletedAt+30 天（DEC-017），记录操作人；任何有效成员均可，不限于上传者或管理员（DEC-018）。删除期间：列表、详情、原件、核对队列、重复建议都不返回它（读取统一 404）；进行中的识别任务完成时丢弃结果（AC-121）；已确认的重复关联同时解除。restoreDocument 在清除前可恢复，字段与观察值状态原样；清除后不可恢复。restoreDocument 的同键重放遵循上文的通用规则：返回原响应，不因资料之后的状态变化而改判（仍先验证资格与记录未被清除）。清除时一并清除原件、观察值与其幂等键墓碑（见 openapi.json 根 x-idempotency.deletion）。
 
 ## 重复关联（INV-009）
 

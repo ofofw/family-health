@@ -1,6 +1,6 @@
 {
   "generatedFrom": "../../specs/contracts/openapi.json",
-  "sourceSha256": "66f43b22b652cb52b806a42f0880a2b471e71600e976907da512d1e014def683",
+  "sourceSha256": "4053883bcf0c2d0d23384fb4276f9aea2ab745657d06c42cc250ad29b9695fa5",
   "operations": {
     "createFamily": {
       "method": "POST",
@@ -3631,7 +3631,7 @@
                   "cancelled",
                   "expired"
                 ],
-                "description": "pending→uploading→verifying→saved；failed 可重试；cancelled 终止；24 小时未完成为 expired。"
+                "description": "pending→uploading→verifying→saved（verifying 为保留态：校验在 completeUpload 同一请求内完成，轮询不保证观察到，客户端不得依赖）；failed 可重试；cancelled 终止；24 小时未完成为 expired。"
               },
               "declared": {
                 "type": "object",
@@ -4737,7 +4737,7 @@
                   "cancelled",
                   "expired"
                 ],
-                "description": "pending→uploading→verifying→saved；failed 可重试；cancelled 终止；24 小时未完成为 expired。"
+                "description": "pending→uploading→verifying→saved（verifying 为保留态：校验在 completeUpload 同一请求内完成，轮询不保证观察到，客户端不得依赖）；failed 可重试；cancelled 终止；24 小时未完成为 expired。"
               },
               "declared": {
                 "type": "object",
@@ -5708,7 +5708,7 @@
                   "cancelled",
                   "expired"
                 ],
-                "description": "pending→uploading→verifying→saved；failed 可重试；cancelled 终止；24 小时未完成为 expired。"
+                "description": "pending→uploading→verifying→saved（verifying 为保留态：校验在 completeUpload 同一请求内完成，轮询不保证观察到，客户端不得依赖）；failed 可重试；cancelled 终止；24 小时未完成为 expired。"
               },
               "declared": {
                 "type": "object",
@@ -6817,7 +6817,7 @@
                       "cancelled",
                       "expired"
                     ],
-                    "description": "pending→uploading→verifying→saved；failed 可重试；cancelled 终止；24 小时未完成为 expired。"
+                    "description": "pending→uploading→verifying→saved（verifying 为保留态：校验在 completeUpload 同一请求内完成，轮询不保证观察到，客户端不得依赖）；failed 可重试；cancelled 终止；24 小时未完成为 expired。"
                   },
                   "declared": {
                     "type": "object",

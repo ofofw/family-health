@@ -47,9 +47,9 @@ class SpecificationChecks(unittest.TestCase):
 
     def test_task_status_evidence_note_change_keeps_digest_and_review(self):
         before, before_defs = checker.spec_digest(self.root), checker.task_definitions_digest(self.root)
-        # 夹具自带真实运行态：把依赖它的后续任务一并退回 planned，使断言只取决于本测试的改动
+        # 夹具自带真实运行态：其余任务不论当前状态都可能（间接）依赖 tasks[0]，一律退回 planned，使断言只取决于本测试的改动
         self.change('specs/tasks.json', lambda d: (d['tasks'][0].update(status='planned', note='changed', evidence=[{'id':'EV-X','layer':'contract','cases':[]}] ),
-                                                   [t.update(status='planned') for t in d['tasks'][1:] if t['status'] == 'in_progress']))
+                                                   [t.update(status='planned') for t in d['tasks'][1:]]))
         self.assertEqual(checker.spec_digest(self.root), before)
         self.assertEqual(checker.task_definitions_digest(self.root), before_defs)
         self.assertEqual(checker.validate(self.root), [])

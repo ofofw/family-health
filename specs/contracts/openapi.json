@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "家庭病历管理 服务契约：SLC-001 家庭与患者、SLC-002 收纳识别核对",
-    "version": "0.2.0",
-    "description": "已审规约基线（SLC-001 已由 TASK-001 实现并持有契约/集成证据；SLC-002 为规约阶段，待独立就绪审查后实现）。SLC-001：已认证账号创建家庭、创建患者、列出患者、读取患者。SLC-002：上传会话与原件保存、资料列表/详情/修改/回收站/恢复、识别任务、观察值确认/驳回/补录、重复候选与关联。认证由可信适配器输出内部 accountId；Bearer 仅为传输契约，不指定 JWT、短信、微信或供应商。识别与存储在契约层是端口，首版为确定性替身与本地适配器（DEC-012/013）。未实现登录、邀请、查档搜索、趋势、摘要提醒导出。规范关键词 MUST/必须为切片实现约束，不冒充已完成验收。"
+    "version": "0.2.1",
+    "description": "已审规约基线（各切片的实现与证据状态以 specs/slices.json、specs/tasks.json 与 evidence/ 为准）。SLC-001：已认证账号创建家庭、创建患者、列出患者、读取患者。SLC-002：上传会话与原件保存、资料列表/详情/修改/回收站/恢复、识别任务、观察值确认/驳回/补录、重复候选与关联。认证由可信适配器输出内部 accountId；Bearer 仅为传输契约，不指定 JWT、短信、微信或供应商。识别与存储在契约层是端口，首版为确定性替身与本地适配器（DEC-012/013）。未实现登录、邀请、查档搜索、趋势、摘要提醒导出。规范关键词 MUST/必须为切片实现约束，不冒充已完成验收。"
   },
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
   "security": [
@@ -1783,7 +1783,7 @@
       "post": {
         "operationId": "restoreDocument",
         "summary": "从回收站恢复资料",
-        "description": "把回收站中的资料恢复为 active；任意有效成员均可。expectedVersion 必须等于删除时的版本，否则 409 VERSION_CONFLICT。超过清除期（已清除）或不存在的资料 404。恢复后字段、观察值与原件状态原样；识别状态不变。同键同请求重放返回原响应（仍先验证资格与资料存在）。成功 version+1，记录操作人。200 OK（不创建新资源）。",
+        "description": "把回收站中的资料恢复为 active；任意有效成员均可。expectedVersion 必须等于删除时的版本，否则 409 VERSION_CONFLICT。超过清除期（已清除）或不存在的资料 404。恢复后字段、观察值与原件状态原样；识别状态不变。同键同请求重放返回原响应（仍先验证资格与资料存在；资料存在指记录未被清除，与其当前在档/回收站状态无关，重放不因之后的删除或再次恢复而改判）。成功 version+1，记录操作人。200 OK（不创建新资源）。",
         "tags": [
           "SLC-002"
         ],
@@ -3464,7 +3464,7 @@
               "cancelled",
               "expired"
             ],
-            "description": "pending→uploading→verifying→saved；failed 可重试；cancelled 终止；24 小时未完成为 expired。"
+            "description": "pending→uploading→verifying→saved（verifying 为保留态：校验在 completeUpload 同一请求内完成，轮询不保证观察到，客户端不得依赖）；failed 可重试；cancelled 终止；24 小时未完成为 expired。"
           },
           "declared": {
             "type": "object",
@@ -6429,7 +6429,7 @@
       }
     }
   },
-  "x-status": "specified（SLC-001 已独立审查 ready 并由 TASK-001 实现、持有契约/集成证据；SLC-002 规约完成、待独立就绪审查后实现。实现与证据状态以 specs/slices.json、specs/tasks.json 与 evidence/ 为准）",
+  "x-status": "specified（实现与证据状态以 specs/slices.json、specs/tasks.json 与 evidence/ 为准）",
   "x-idempotency": {
     "scope": [
       "authenticatedAccountId",
