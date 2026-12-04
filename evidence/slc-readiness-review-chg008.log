@@ -1,0 +1,67 @@
+# SLC-001 / SLC-002 就绪记录重绑独立复核（CHG-008）——命令与输出汇总
+审查员：独立审查子代理 claude-sonnet-5-5（Claude Code，独立于实现代理）
+日期：2026-12-05（UTC+8）
+审查对象 HEAD：b9b27a0f669d3aa70ab69e88a86fa6e8bcddf823（受跟踪文件零改动，git status 干净）
+报告：reviews/008-readiness-rebind.md（findings 前缀 IR8R-xx）
+
+## 0. 环境
+- export PATH=/opt/node-v24.22.3-linux-x64/bin:$PATH（Node v24.22.3）；本机 1 CPU / 961MB，未运行 Gradle。
+- /tmp/fh-clean：干净克隆 @ ff807f2，已装依赖；只读使用，未改动。
+- 实验副本 /tmp/fh-rev-r8 = cp -a /tmp/fh-clean → git fetch -q origin → git checkout -q b9b27a0；实验后已删除（复核：ls /tmp/fh-rev-r8 → No such file or directory）。
+
+## 1. 摘要（python3 tools/check_specs.py --digest / --task-digest / --code-digest TASK-xxx）
+- SPEC   = 23993a920997f746f3c2fbb14809a311c8465945625226da19dd1a498f59f416（旧 6f0bffd4…）
+- TASKDEF= bddf222b5a9949393da1cd1f1cb3f71971baa286bab8eb49fc9349784252d43d（旧 762973e9…）
+- CODE TASK-001/003/004 = 0ffddea6cd3543be9f9f5b021a2ebb0c55f3cf7190200d890b3fbbbf6bcd70c9（旧 1b8ab15c…）
+- CODE TASK-002/005/006/007/008 = 2cab66ef7d6970f6bcadce7cc84e56dd69c5814f284f2b712678cf27984b7f5c（未变）
+
+## 2. 批次范围核对（git diff --stat）
+- git diff 829e02a c55a2ea --stat：9 个文件（changes/008、docs/device-emulator-runbook.md、specs/acceptance.json、specs/decisions.json、specs/slices.json、specs/slices/001、specs/slices/002、specs/tasks.json、specs/workflow.md）；specs/contracts/、tools/、services/ 均无输出（未改）。
+- git diff ff807f2 b9b27a0 --stat：17 个文件，仅 evidence/task-00{1,2,3,4}-*、reviews/00{1,2}-slice-readiness.json、specs/tasks.json（note）。
+- git diff 829e02a ff807f2（实现提交）：tests/integration/slc001.test.mjs、slc002.test.mjs、slc002-review.test.mjs、tests/android/README.md，共 4 文件；服务端源码与 Android 代码零改动。
+
+## 3. A 生成物新鲜度
+- cd /tmp/fh-clean/services/api && npm run build && git diff --exit-code -- services/api/src/http/contract.generated.json → 退出码 0（重建后生成物与入库逐字节一致；contract.generated.json sourceSha256=4053883bcf0c…，与 task-001-contract.json note 一致）。
+
+## 4. C 重绑后运行证据（审查员独立复跑，/tmp/fh-clean）
+- cd /tmp/fh-clean/services/api && npm run build && npm run test:contract && npm run test:integration → 退出码 0。
+- 契约：tests 4 / pass 4 / fail 0；集成：tests 43 / pass 43 / fail 0（slc001 15 + slc002 12 + slc002-review 16）。
+- 用例标题集合与 evidence/task-001-contract.log（4 条）、task-001-integration.log（43 条）完全一致；task-003/004-integration.log 标题与 task-001 完全相同（同一次运行）；evidence − run 差集为空，run − evidence 差集恰为 4 条契约用例。
+- 三条新用例标题在 evidence 日志与本次运行中均在场，名实相符：
+  1. 「请求体解析口径：非 JSON 类型的 Content-Type…」（slc001，text/plain 与 x-www-form-urlencoded 合法 JSON 体 201 可读回；语法错误 400、非对象 422、空体 400）
+  2. 「请求体解析口径：无请求体的操作（deleteDocument）带 application/json 空体照常受理」（slc002，200、version+1、详情 404）
+  3. 「幂等重放不因资料进入回收站而改判…（IR4-02）」（slc002-review，五类带幂等键写入同键回放原响应、表快照不变；purge 后同键 404、不重建）
+- evidence/task-002-integration.log（服务器，未复跑、只读核对）：头部 repo=/home/fhdev/fh-android-work，git ff807f2（工作区干净）；[junit] 单元 36 + 集成 14 + 应用单元 4，失败 0、跳过 0；[db] 写入增量与期望一致；RESULT PASS；pg 日志时间 2026-12-05 00:36 CST 与 JSON timestamp 2026-12-04T16:36:28.212Z 互证。
+
+## 5. B 规约↔实现对照（读码结论）
+- repository.ts claimIdempotency：status='tombstone' → ApiError.notFound()（同键 404、不重建）；completed + 同指纹 → 回放原响应（claim 时点不查资料可见性）。
+- review.ts 五个处理器（requestRecognition/confirmObservations/createObservation/dismissObservation/confirmDuplicate）：均为 requireMembership → claimIdempotency →（replay 分支：getVisibleDocument/getVisibleObservation 仅滤家庭资格，不含 status 过滤 → 回收站在场即回放；已清除行不在 → 404）→ fresh 分支才 lockActiveDocument。占键先于对象锁定，与代码头注释一致。
+- documents.ts restoreDocument 重放分支：claim 后 getVisibleDocument（DOCUMENT_VISIBLE 无 status 谓词，注释明示「回收站中的资料由调用方按操作决定是否 404」）→ 已删除未清除仍回放；已清除 404。与 CHG-007 口径一致。
+- documents.ts replaySaved（completeUpload）：if (!d || d.status !== 'active') throw 404 —— 明文例外落实（资料已删除或已清除 → 404）。
+- db/observations.ts：getVisibleObservation 注释「资料在档/回收站均可（幂等重放前确认记录未被清除）」；lockVisibleObservation（fresh）要求 d.status='active'（回收站对新请求 404）。
+- maintenance/purge.ts：资料清除同事务把资料级键记录置 status='tombstone'、清空 response_status/response_body（x-idempotency.deletion：墓碑只留键与指纹、不保留载荷），并删 resource_idempotency；会话级键随过期 30 天整行删除。行为与切片新句、契约语义一致（「一并清除」系契约同款简写，墓碑化保证「同键 404、不得重建」）。
+- 契约 specs/contracts/openapi.json 顶层 x-idempotency.deletion 与切片 002「观察值与版本」新增句逐点对照：无矛盾（本批 openapi.json 未改，git diff 为空）。
+
+## 6. F 门禁与检查器自测
+- 仓库内只读 python3 tools/check_specs.py → 13 条 FAIL，分布恰为预期：TASK-001 证据规约快照过期×2 + 缺当前代码证据×2；TASK-002 证据规约快照过期×1；TASK-003 同 TASK-001；TASK-004 同 TASK-001。无其他类型。
+- python3 -m unittest discover -s tools/tests → Ran 36 tests, FAILED (failures=1)，仅 test_baseline。（任务书预期 2 项失败；差一项的原因见 7.2，属任务书预期滞后于重绑，非仓库缺陷。）
+
+## 7. 副本实验（/tmp/fh-rev-r8，实验后已删除）
+- 7.1 checkout b9b27a0：check_specs 13 FAIL（同仓库分布）；unittest 36 项 1 失败（test_baseline）。
+- 7.2 checkout c55a2ea（换绑前）定向跑 test_baseline + test_task_status_evidence_note_change_keeps_digest_and_review：Ran 2 tests, FAILED (failures=2)，错误含「SLC-002 任务定义已变化，就绪审查过期」——证实任务书「2 项失败」对应换绑前状态；b9b27a0 就绪记录已换绑，故第二项转绿，只剩 test_baseline（绑四份旧审查记录）。
+- 7.3 模拟换新（b9b27a0 上）：把 evidence/task-001-review-10.json、task-003-review-3.json、task-004-review-2.json、task-002-review-7.json 的 spec_digest → 23993a92…，code_digest → 0ffddea6…（TASK-002 → 2cab66ef…，保持），python3 直写 json.dumps(indent=2, ensure_ascii=False)+'\n'。
+  → python3 tools/check_specs.py：PASS，退出码 0（SPEC_SHA256/TASK_DEFINITIONS_SHA256 如 §1）。
+  → python3 -m unittest discover -s tools/tests：Ran 36 tests, OK（36/36）。
+- 7.4 rm -rf /tmp/fh-rev-r8；/workspace/t3dev/family-health 与 /tmp/fh-clean 全程未改动（收尾 git status 干净）。
+
+## 8. H JSON 落盘格式
+- 本批 13 份改动 JSON（specs 4 + evidence 7 + reviews 2）逐一以 json.dumps(indent=2, ensure_ascii=False)+'\n' 规范化比对：全部合规。
+
+## 9. 证据记录字段核对（D，抽样全量）
+- 七份 contract/integration 证据 JSON：spec_digest 全部 = 23993a92…；code_digest TASK-001/003/004 = 0ffddea6…、TASK-002 = 2cab66ef…；exit_code=0；output_path 指向同名日志；本机四份 environment 声明「干净检出 /tmp/fh-clean @ ff807f2」，task-002 声明「服务器 4 vCPU 工作克隆」——与日志头部格式（本机 npm 横幅 / 服务器 gradle+[junit]）相互印证，无冒充。
+- 四份独立审查记录（task-001-review-10/003-review-3/004-review-2/002-review-7）仍绑旧 SPEC 6f0bffd4…（TASK-001/003/004 旧 CODE 1b8ab15c…）——与门禁 13 FAIL 的成因一致，待新一轮审查换新。
+- 就绪记录 reviews/001、002-slice-readiness.json：spec_digest=23993a92…、task_definitions_digest=bddf222b…；history 各追加一条「主代理（规约批次后重绑；独立复核结论见下一条）verdict=rebind」，其陈述经本复核逐项证实；findings 无 open 阻断项；IR7R-01 resolved / 02 closed / 03 resolved / 04 resolved。
+
+## 10. 审查退出状态
+- 硬边界遵守：未 commit/push/checkout/stash 主仓库；主仓库与 /tmp/fh-clean 未改动；仅新建本文件与 reviews/008-readiness-rebind.md；副本已删除。
+- 结论：SLC-001 rebind_ready；SLC-002 rebind_ready；0 阻断 / 7 非阻断（IR8R-01~07）。

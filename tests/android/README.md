@@ -34,7 +34,7 @@ node tests/android/run-device.mjs --rehearse --mode large-font
 
 ### JVM 排练不是设备证据
 
-- 排练只回答“用例与界面逻辑在 JVM 上是否自洽”：同一份 `device/` 用例原样跑在 Robolectric 上，连的仍是真实 `services/api` 与全新数据库，写入增量照常核对。它不能证明真机上的触控、系统字体缩放、TalkBack 与截图观感；设备层结论以设备运行（真机或模拟器）为准：AC-403「Android 模拟器三模式」是 TASK-002 的 device 证据口径，AC-401 只认真机（DEC-011）。
+- 排练只回答“用例与界面逻辑在 JVM 上是否自洽”：同一份 `device/` 用例原样跑在 Robolectric 上，连的仍是真实 `services/api` 与全新数据库，写入增量照常核对。它不能证明真机上的触控、系统字体缩放、TalkBack 与截图观感；设备层结论以设备运行（真机或模拟器）为准：AC-403「Android 模拟器三模式」与 AC-404（收纳与核对）是设备验收任务 TASK-007 / TASK-008 的 device 证据口径（CHG-008 / DEC-022，不是功能任务的完成门槛），AC-401 只认真机（DEC-011）。
 - 报告写在 `tests/android/device/build/reports/rehearsal-<mode>.json`（`kind: "rehearsal"`），与设备报告 `device-<mode>.json`（`kind: "device"`）不同名；排练报告不进 `evidence/`。
 - 排练开不了 TalkBack：`--rehearse --mode talkback` 直接按用法错误退出（退出码 1），不降级成普通模式。用例开头同样断言“触摸浏览”关闭，TalkBack 开着时设备模式会临时关闭、结束后恢复，排练不碰任何设备设置。
 - 排练固定在 API 35（`apps/android/app/src/test/resources/robolectric.properties`）：Robolectric 在 API 36 上要求 Java 21，与仓库锁定的 JDK 17 冲突。

@@ -9,7 +9,7 @@
 ## 0. 先读：模拟器在规约里算什么
 
 > **2026-12-03 更新（CHG-006 已落规约）**：用户采纳提案 A——AC-401 原文一字不动留给 SLC-005 发布前真机验收；**新增 AC-403「Android 模拟器三模式」**（`specs/acceptance.json`）与 DEC-011，TASK-002 的 cases 以 AC-403 替换 AC-401。因此模拟器三模式**是** device 层证据，但只支撑 AC-403：写成 `evidence/task-002-device.json` 时 cases 必须是 `["AC-403"]`，并在 environment 里写明 AVD 配置、`ro.build.fingerprint`、有无 KVM、启动命令、TalkBack 来源与 sha256。下文「路线甲/乙」的讨论与「不作 device 证据」的措辞写于决策前，保留作背景，以本更新为准。
-> **2026-12-04 更新（CHG-008 已落规约，DEC-022）**：用户选定「改规约让 Android 侧先推进」——Android 功能任务的完成门槛改为 integration + independent_review，不再含 device 层；AC-403 由独立的设备验收任务 **TASK-007** 承担（blocked，等模拟器环境），TASK-002 已按新门槛收口，TASK-005 不再被设备证据卡住。模拟器三模式**仍是** device 层证据、只支撑 AC-403：带回后写 `evidence/task-007-device.json`（task=TASK-007，cases=`["AC-403"]`，environment 标明模拟器来源），TASK-007 翻 done。SLC-002 界面的设备验收对应 AC-404 / TASK-008（设备用例随 TASK-005/006 编写）。下文凡写「TASK-002 设备证据」「task-002-device.json」的地方均按此理解。
+> **2026-12-04 更新（CHG-008 已落规约，DEC-022）**：用户选定「改规约让 Android 侧先推进」——Android 功能任务的完成门槛改为 integration + independent_review，不再含 device 层；AC-403 由独立的设备验收任务 **TASK-007** 承担（blocked，等模拟器环境），TASK-002 按新门槛进入收口（第八轮独立审查后转 done；状态以 `specs/tasks.json` 为准），TASK-005 不再被设备证据卡住。模拟器三模式**仍是** device 层证据、只支撑 AC-403：带回后写 `evidence/task-007-device.json`（task=TASK-007，cases=`["AC-403"]`，environment 标明模拟器来源），TASK-007 翻 done。SLC-002 界面的设备验收对应 AC-404 / TASK-008（设备用例随 TASK-005/006 编写）。下文凡写「TASK-002 设备证据」「task-002-device.json」的地方，以及 §1 路线表、§7 对照表里 TASK-002 的状态行（写于 CHG-008 前，保留作背景），均按此理解。
 
 **AC-401 原文**（`specs/acceptance.json`）【已核实】：
 
