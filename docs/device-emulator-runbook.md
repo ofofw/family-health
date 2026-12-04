@@ -1,6 +1,6 @@
 # TASK-002 设备层 · Android 模拟器执行手册
 
-> 用途：在 **VM-0-3-opencloudos**（另一台机器，无真机）上，用 Android 模拟器把 `run-device.mjs` 的三模式跑一遍。
+> 用途：在**一台带 KVM 的无头 Linux 机器**上，用 Android 模拟器把 `run-device.mjs` 的三模式跑一遍。（本手册最初为 VM-0-3-opencloudos 而写；该派工安排已于 2026-12-04 按用户指示整体取消，手册保留为通用步骤说明——在哪台机器上跑由用户指定。）
 > 本手册自包含，写于 2026-12-02，随仓库 main 走（本文件：`docs/device-emulator-runbook.md`）。它是**环境搭建与运行步骤说明，不是规约，也不是 AI 的执行入口**——新环境里的 AI 仍须从 AGENTS.md 接手；与 AGENTS.md 或规约冲突时以后者为准。
 > 标注【已核实】的是我在原环境里验证过的事实；【待实测】的是到了那边才能知道的。
 
@@ -48,7 +48,7 @@
    - C. 你信任的 APK 站；装之前记下 `sha256` 与版本号。
 
    都没有 → 只跑 normal + large-font，talkback 留给真机。**不要**用 `FH_TALKBACK_SERVICE` 指一个不是读屏的服务来凑开关——那是名不副实。
-3. **新 VM 怎么拿到仓库和工具链**：能否 `ssh root@1.15.62.20`（构建机，公网）；或那边有 GitHub 令牌。另外，如果把 VM-0-3 链接进 T3（Settings → Labs → Linked environments），原环境的 AI 可以直接过去执行这份手册。
+3. **目标机器怎么拿到仓库和工具链**：能否 `ssh root@1.15.62.20`（构建机，公网）；或那边有 GitHub 令牌。另外，如果把目标机器链接进 T3（Settings → Labs → Linked environments），原环境的 AI 可以直接过去执行这份手册。
 
 ---
 

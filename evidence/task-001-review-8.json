@@ -1,0 +1,44 @@
+{
+  "id": "EV-TASK-001-REVIEW-8",
+  "layer": "independent_review",
+  "task": "TASK-001",
+  "spec_digest": "f0a03e04a2a8076d9c808a7d0cb9baaa0355f3abd4ba1a351c31f0f5cdb9bc15",
+  "code_digest": "825b790652e4aff45333bf0ef36c808876fe876e32054b2039c72fb0f700255f",
+  "cases": [
+    "AC-001",
+    "AC-002",
+    "AC-003",
+    "AC-004",
+    "AC-005",
+    "AC-006",
+    "AC-007",
+    "AC-008",
+    "AC-009",
+    "AC-010",
+    "AC-011",
+    "AC-012",
+    "AC-013",
+    "AC-014"
+  ],
+  "command": "审查员在仓库内只读执行（services/api 的 dist/ 与 node_modules 为被 .gitignore 忽略的构建产物）：三项摘要复算（--digest / --task-digest / --code-digest TASK-003 / --code-digest TASK-001）；node scripts/gen-contract.mjs 后 git diff --exit-code src/http/contract.generated.json；npm run build && npm test（契约 4/4 + 集成 25/25，25 个用例标题与证据日志逐条比对）；通读 services/api/src 全部模块并逐操作对照 openapi.json 的 10 个已实现操作（另核对操作 11–17 无越界实现）；变异验证三组（禁 sha256 比对 → AC-108 失败；conflict 门禁单层变异不可观察、两层同改 → AC-108 Content-Type 用例失败）；畸形 URL 探针（内存桩 app.inject）；证据 JSON 字段/cases/日志核对；python3 tools/check_specs.py 与 python3 -m unittest discover -s tools/tests；同一日志含 TASK-001 第八轮增量分节：git diff --stat 41487c5 2e0d704 -- services/api tests/integration 与逐文件复核（slc001.test.mjs 零改动）、本机重跑 slc001 14/14 与重绑证据日志比对、畸形 URL 探针；完整报告 reviews/001-implementation-8.md",
+  "exit_code": 0,
+  "output_path": "evidence/task-003-review.log",
+  "timestamp": "2026-12-04T11:39:18+08:00",
+  "environment": "Linux x86_64（本机，1 CPU）；Node v24.22.3 (/opt/node-v24.22.3-linux-x64)；PostgreSQL 19.0（embedded-postgres 19.0.0-beta.20，仅测试夹具）；受跟踪文件全程零改动（仅新建两份报告与一份日志）；变异验证在临时 git worktree 中进行并已删除；所审 HEAD aca7ca3（实现提交 2e0d704，上轮基线 41487c5）",
+  "reviewer": "claude-sonnet-5-5 via T3 delegate，独立于实现代理（主代理 pi/glm-5.4）",
+  "verdict": "ready",
+  "previous_review": "evidence/task-001-review-7.json",
+  "note": "TASK-001 第八轮（增量）独立审查（reviews/001-implementation-8.md）：TASK-003 实现提交 2e0d704 与 TASK-001 同范围，contract/integration 证据重绑到 825b7906…。审查员独立复核：SLC-001 四操作行为未变（routes.ts 的公共校验助手迁移到 http/validate.ts 逐行等价、listPatients 只收 v1 游标为加性收紧、共享文件改动对 SLC-001 请求域恒等），slc001 14/14 具名通过，重跑结果与重绑证据日志一致。无阻断项；新增 IR8I-01（info，畸形 URL 既有行为，与 TASK-003 的 IR3-01 同事项，随其修复）。第七轮记录 task-001-review-7.json 绑旧摘要 8f7c3ca3…，仅作追溯。AC-001~014 状态仍为 specified。",
+  "findings": [
+    {
+      "id": "IR8I-01",
+      "severity": "info",
+      "blocking": false,
+      "status": "open",
+      "title": "畸形 URL（无效百分号编码）绕过统一错误处理、返回 Fastify 原生 400（缺必备响应头、非 Error 契约体）：41487c5 起既有行为，随 TASK-003 的 IR3-01 一并修复",
+      "detail": "2e0d704 的 app.ts 改动未触及该路径（无 frameworkErrors 配置），本轮探针实测复现。不在本轮增量引入，不影响 ready。",
+      "recommendation": "随 IR3-01 在下一批代码改动修复并补用例。",
+      "evidence": "reviews/001-implementation-8.md；reviews/003-implementation.md IR3-01"
+    }
+  ]
+}

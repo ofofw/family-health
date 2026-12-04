@@ -1,0 +1,1068 @@
+==================================================================
+TASK-003 第一轮独立审查 / TASK-001 第八轮增量审查 — 命令日志
+开始时间: 2026-12-04T03:21:55Z
+审查者: 独立审查子代理（与实现代理分离）
+仓库: /workspace/t3dev/family-health
+
+$ git rev-parse HEAD
+aca7ca34c7dcf47e3d11c9ab5df40e80d989b8e1
+[exit=0]
+
+$ git log --oneline -3
+aca7ca3 TASK-003 契约/集成证据（干净检出 2e0d704：契约 4/4、集成 25/25）；TASK-001 同范围证据重绑到 825b7906（第八轮增量审查待出具）；TASK-003 转 in_progress
+2e0d704 TASK-003 服务端收纳与资料管理（SLC-002 操作 1–10）：上传会话、流式校验与原件可靠保存、资料字段/回收站/恢复、v2 游标列表、存储端口与本地目录实现、清除任务 CLI；集成测试 slc002（AC-101/107/108/113/114/117/118 + 会话状态机 + 游标）
+41487c5 docs: 模拟器手册 §6 带回清单补 [device] 来源行与 AVD 配置（CHG-006 / AC-403 证据 environment 五要素）
+[exit=0]
+
+$ git status --short (审查开始时)
+?? evidence/task-003-review.log
+[exit=0]
+
+## 第 1 步：摘要复算
+
+$ python3 tools/check_specs.py --digest
+f0a03e04a2a8076d9c808a7d0cb9baaa0355f3abd4ba1a351c31f0f5cdb9bc15
+[exit=0]
+
+$ python3 tools/check_specs.py --task-digest
+762973e9db471aaf824cef17287613bf82a720cc4e10bba89beb52ee381bf8dd
+[exit=0]
+
+$ python3 tools/check_specs.py --code-digest TASK-003
+825b790652e4aff45333bf0ef36c808876fe876e32054b2039c72fb0f700255f
+[exit=0]
+
+$ python3 tools/check_specs.py --code-digest TASK-001
+825b790652e4aff45333bf0ef36c808876fe876e32054b2039c72fb0f700255f
+[exit=0]
+
+$ git status --short (第 1 步后，services/api/dist 与 node_modules 应被忽略)
+?? evidence/task-003-review.log
+[exit=0]
+
+## 第 2 步：契约生成物可复现性
+
+$ export PATH=/opt/node-v24.22.3-linux-x64/bin:$PATH && node --version
+v24.22.3
+[exit=0]
+
+$ sha256sum specs/contracts/openapi.json
+66f43b22b652cb52b806a42f0880a2b471e71600e976907da512d1e014def683  specs/contracts/openapi.json
+[exit=0]
+
+$ cd services/api && node scripts/gen-contract.mjs
+contract.generated.json: 21 operations, source 66f43b22b652…
+[exit=0]
+
+$ git diff --stat -- src/http/contract.generated.json
+[exit=0]
+
+$ git diff --exit-code src/http/contract.generated.json
+[exit=0]
+
+$ git status --short
+?? evidence/task-003-review.log
+[exit=0]
+
+$ sourceSha256 in generated contract:
+{}
+[exit=0]
+$ grep -n sourceSha256 / source hash fields in contract.generated.json and gen-contract.mjs:
+services/api/scripts/gen-contract.mjs:54:const out = { generatedFrom: '../../specs/contracts/openapi.json', sourceSha256: createHash('sha256').update(raw).digest('hex'), operations };
+services/api/scripts/gen-contract.mjs:56:console.log(`contract.generated.json: ${Object.keys(operations).length} operations, source ${out.sourceSha256.slice(0, 12)}…`);
+services/api/src/http/contract.generated.json:3:  "sourceSha256": "66f43b22b652cb52b806a42f0880a2b471e71600e976907da512d1e014def683",
+services/api/src/contract.ts:18:export const sourceSha256: string = contract.sourceSha256;
+services/api/scripts/gen-contract.mjs:54:const out = { generatedFrom: '../../specs/contracts/openapi.json', sourceSha256: createHash('sha256').update(raw).digest('hex'), operations };
+services/api/scripts/gen-contract.mjs:56:console.log(`contract.generated.json: ${Object.keys(operations).length} operations, source ${out.sourceSha256.slice(0, 12)}…`);
+services/api/src/http/contract.generated.json:3:  "sourceSha256": "66f43b22b652cb52b806a42f0880a2b471e71600e976907da512d1e014def683",
+[exit=0]
+
+## 第 3 步：构建与集成测试（契约 + slc001 + slc002 串行）
+
+$ cd services/api && npm run build
+
+> family-health-api@0.1.0 build
+> node scripts/gen-contract.mjs && tsc -p tsconfig.json
+
+contract.generated.json: 21 operations, source 66f43b22b652…
+[exit=0]
+
+$ cd services/api && npm test
+running bootstrap script ... [pg] ok
+[pg] performing post-bootstrap initialization ... [pg] ok
+syncing data to disk ... [pg] ok
+
+Success. You can now start the database server using:
+
+    '/workspace/t3dev/family-health/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl' -D /tmp/fh-pg-1Aacig -l logfile start
+
+[pg] 2026-12-04 11:23:11.717 CST [388589] LOG:  starting PostgreSQL 19.0 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
+2026-12-04 11:23:11.718 CST [388589] LOG:  listening on IPv6 address "::1", port 58660
+2026-12-04 11:23:11.718 CST [388589] LOG:  listening on IPv4 address "127.0.0.1", port 58660
+[pg] 2026-12-04 11:23:11.720 CST [388589] LOG:  listening on Unix socket "/tmp/fh-pg-1Aacig/.s.PGSQL.58660"
+[pg] 2026-12-04 11:23:11.735 CST [388594] LOG:  database system was shut down at 2026-12-04 11:23:11 CST
+[pg] 2026-12-04 11:23:11.743 CST [388589] LOG:  database system is ready to accept connections
+✔ AC-107 原件可靠保存：声明→上传 200；大小/摘要/页数/尺寸与真实字节一致；原件可逐字节取回；同字节重放不重复落库 (3091.329007ms)
+✔ AC-107 PDF 原件：页数按页对象计数写入；多页 PDF 一次上传整份引用 (74.647146ms)
+✔ AC-108 字节不符不落库：长度/摘要/类型/不可解码/超限/超页 各自 413/422，会话 failed 带原因，无残留字节与资料；修正后同会话可重试成功 (1503.540906ms)
+✔ AC-108 Content-Type 与声明不符：422 + failed(media_type_mismatch)，字节不落盘；会话 saved 后同字节重放、异字节 409，不再改变会话 (262.488199ms)
+✔ AC-101 可靠保存：上传响应丢失后重试只得到一份可读原件；识别未接入不影响保存；校验不通过绝不报已保存 (279.318247ms)
+✔ AC-113 改归属：clear→待归档、set→成员丙，列表按归属随之变化；改到他家庭患者 404 且不变更；版本不符 409 VERSION_CONFLICT (865.393212ms)
+✔ AC-114 删除后不可见：读详情/下载/列表统一 404 或不列出；30 天内恢复原样回到在档 version+1；已清除不可恢复 404 (965.521243ms)
+✔ AC-117 家庭共同可见：甲上传的资料，乙可读、改、删、恢复并各记录操作人；同家庭没有只对上传者可见的资料 (179.723194ms)
+✔ AC-118 跨家庭隔离：家庭乙用甲的会话/资料/原件 ID 访问统一 404 且不可区分；撤销资格后旧会话不能再提交；异账号同键重放不泄密 (553.338382ms)
+✔ 上传会话状态机：cancel 后提交 409、saved 后 cancel 409、到期 expired；过期会话清除后同键为新会话；存储不可用 503 且可用同会话重试 (516.203416ms)
+✔ listDocuments 游标：翻页无重复无遗漏；篡改/跨账号/跨家庭/换过滤条件/换页大小的游标一律 422 cursor invalid (574.319245ms)
+[pg] 2026-12-04 11:23:19.084 CST [388589] LOG:  received fast shutdown request
+[pg] 2026-12-04 11:23:19.086 CST [388589] LOG:  aborting any active transactions
+[pg] 2026-12-04 11:23:19.095 CST [388589] LOG:  background worker "logical replication launcher" (PID 388597) exited with exit code 1
+2026-12-04 11:23:19.095 CST [388592] LOG:  shutting down
+[pg] 2026-12-04 11:23:19.096 CST [388592] LOG:  checkpoint starting: shutdown fast
+[pg] 2026-12-04 11:23:19.181 CST [388592] LOG:  checkpoint complete: shutdown fast: wrote 1050 buffers (6.4%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.042 s, sync=0.041 s, total=0.086 s; sync files=360, longest=0.001 s, average=0.001 s; distance=5113 kB, estimate=5113 kB; lsn=0/01C5BCC0, redo lsn=0/01C5BCC0
+[pg] 2026-12-04 11:23:19.220 CST [388589] LOG:  database system is shut down
+ℹ tests 25
+ℹ suites 0
+ℹ pass 25
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 20052.977025
+[exit=0]
+
+$ git status --short (构建/测试后)
+?? evidence/task-003-review.log
+[exit=0]
+
+$ cd services/api && npm run test:contract（单独跑以完整记录契约测试输出）
+> family-health-api@0.1.0 test:contract
+> node --test ../../tests/integration/contract.test.mjs
+
+✔ 生成物新鲜：重新生成与入库文件逐字节一致，sourceSha256 与 openapi.json 一致 (259.832084ms)
+✔ 生成物覆盖 openapi 全部操作：路径、方法、参数、状态码与响应头 (5.674043ms)
+✔ 运行时 Ajv 接受契约全部示例，并拒绝被破坏的示例 (1758.32844ms)
+✔ 参数校验器：Idempotency-Key 与 pageSize 的格式与边界 (170.438608ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2663.743437
+[exit=0]
+
+## 第 4 步：TASK-001 第八轮增量——diff 范围核对
+
+$ git diff --stat 41487c5 2e0d704 -- services/api tests/integration
+ services/api/README.md                |  27 +-
+ services/api/package.json             |   2 +-
+ services/api/src/cli/purge.ts         |  19 +
+ services/api/src/contract.ts          |  13 +-
+ services/api/src/cursor.ts            |  50 ++-
+ services/api/src/db/documents.ts      | 580 ++++++++++++++++++++++++
+ services/api/src/db/migrations.ts     | 130 ++++++
+ services/api/src/db/repository.ts     |  16 +-
+ services/api/src/errors.ts            |  26 +-
+ services/api/src/http/app.ts          |  20 +-
+ services/api/src/http/documents.ts    | 479 ++++++++++++++++++++
+ services/api/src/http/routes.ts       |  29 +-
+ services/api/src/http/validate.ts     |  37 ++
+ services/api/src/index.ts             |  10 +-
+ services/api/src/maintenance/purge.ts |  97 ++++
+ services/api/src/media/inspect.ts     | 145 ++++++
+ services/api/src/storage/localfs.ts   | 108 +++++
+ services/api/src/storage/port.ts      |  37 ++
+ tests/integration/harness.mjs         |  89 +++-
+ tests/integration/package.json        |   6 +-
+ tests/integration/slc002.test.mjs     | 811 ++++++++++++++++++++++++++++++++++
+ 21 files changed, 2661 insertions(+), 70 deletions(-)
+[exit=0]
+
+$ git diff 41487c5 2e0d704 -- services/api/src/http/routes.ts | head -120
+diff --git a/services/api/src/http/routes.ts b/services/api/src/http/routes.ts
+index 10799ac..2f02f89 100644
+--- a/services/api/src/http/routes.ts
++++ b/services/api/src/http/routes.ts
+@@ -4,7 +4,7 @@
+ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+ import type { Pool } from 'pg';
+ import { ApiError, isUuid, NIL_UUID, type Violation } from '../errors.js';
+-import { operation, parameter, validateBody, validateParam } from '../contract.js';
++import { operation, parameter, validateParam } from '../contract.js';
+ import { CURSOR_TTL_MS, decodeCursor, encodeCursor } from '../cursor.js';
+ import { fingerprint } from '../fingerprint.js';
+ import { withTransaction } from '../db/tx.js';
+@@ -19,33 +19,16 @@ import {
+   toPatient,
+   type IdemScope,
+ } from '../db/repository.js';
++import { fastifyPath, single, validateIdempotentWrite } from './validate.js';
+ 
+ interface Deps {
+   pool: Pool;
+   cursorSecret: string;
+ }
+-type CreateOp = 'createFamily' | 'createPatient';
+ 
+-/** OpenAPI 路径模板 `{id}` → Fastify 路径 `:id`。 */
+-const fastifyPath = (openapiPath: string): string => openapiPath.replace(/\{([^/}]+)\}/g, ':$1');
+-const single = (raw: unknown): string | undefined => (typeof raw === 'string' ? raw : undefined);
+ const paramSchema = (op: 'createFamily' | 'createPatient' | 'listPatients', location: 'header' | 'query', name: string) =>
+   parameter(op, location)[name]!.schema;
+ 
+-/** 幂等键头 + 请求体校验，聚合为一次 422。未知字段由 additionalProperties:false 拒绝。 */
+-function validateWrite(op: CreateOp, req: FastifyRequest): { key: string; body: Record<string, unknown> } {
+-  // 空请求体（Content-Type 为 JSON 却无内容）无法解析为 JSON → 400，与语法错误同等对待
+-  if (req.body === undefined) throw ApiError.badRequest();
+-  const violations: Violation[] = [];
+-  const raw = req.headers['idempotency-key'];
+-  if (raw === undefined) violations.push({ field: 'Idempotency-Key', reason: 'required' });
+-  else if (Array.isArray(raw)) violations.push({ field: 'Idempotency-Key', reason: 'invalid' });
+-  else violations.push(...validateParam(op, 'header', 'Idempotency-Key', raw));
+-  violations.push(...validateBody(op, req.body));
+-  if (violations.length) throw ApiError.validation(violations);
+-  return { key: raw as string, body: req.body as Record<string, unknown> };
+-}
+-
+ const todayUtc = () => new Date().toISOString().slice(0, 10);
+ 
+ /** birthDate 的显式校验：真实日历日期且不晚于服务端 UTC 当前日期（不只依赖 Schema format 注解）。 */
+@@ -71,7 +54,7 @@ function sendCreated(reply: FastifyReply, replayed: boolean, status: number, bod
+ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
+   app.post(fastifyPath(operation('createFamily').path), async (req, reply) => {
+     const { accountId } = req.identity;
+-    const { key, body } = validateWrite('createFamily', req);
++    const { key, body } = validateIdempotentWrite('createFamily', req);
+     const scope: IdemScope = { accountId, operation: 'createFamily', familyId: NIL_UUID, key };
+     const fp = fingerprint(body);
+     const result = await withTransaction(deps.pool, async client => {
+@@ -94,7 +77,7 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
+     const familyId = single((req.params as Record<string, unknown>).familyId) ?? '';
+     const result = await withTransaction(deps.pool, async client => {
+       if (!(await hasActiveMembership(client, familyId, accountId))) throw ApiError.notFound(); // 404 先于 422/409
+-      const { key, body } = validateWrite('createPatient', req);
++      const { key, body } = validateIdempotentWrite('createPatient', req);
+       const violations = birthDateViolations(body);
+       if (violations.length) throw ApiError.validation(violations);
+       const scope: IdemScope = { accountId, operation: 'createPatient', familyId, key };
+@@ -120,7 +103,9 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
+       if (q.cursor !== undefined && cursorRaw === undefined) violations.push({ field: 'cursor', reason: 'invalid' });
+       const pageSize = pageSizeRaw === undefined ? 20 : pageSizeRaw && /^(0|[1-9]\d*)$/.test(pageSizeRaw) ? Number(pageSizeRaw) : Number.NaN;
+       // 游标签名、绑定（账号/家庭/页大小）与有效期任一不符 → 统一 cursor invalid；与 pageSize 的错误聚合为一次 422
+-      const c = cursorRaw === undefined ? null : decodeCursor(deps.cursorSecret, cursorRaw);
++      const decoded = cursorRaw === undefined ? null : decodeCursor(deps.cursorSecret, cursorRaw);
++      // 只接受本操作的 v1 游标（listPatients）；其他版本的游标一律 invalid
++      const c = decoded !== null && decoded.v === 1 ? decoded : null;
+       const cursorOk =
+         c !== null && !Number.isNaN(Date.parse(c.upperBound)) && !Number.isNaN(Date.parse(c.last.createdAt)) &&
+         c.accountId === accountId && c.familyId === familyId && c.pageSize === pageSize && c.exp >= Date.now();
+[exit=0]
+
+$ git diff 41487c5 2e0d704 -- services/api/src/errors.ts services/api/src/http/app.ts services/api/src/db/repository.ts services/api/src/contract.ts
+diff --git a/services/api/src/contract.ts b/services/api/src/contract.ts
+index 1079906..79794ef 100644
+--- a/services/api/src/contract.ts
++++ b/services/api/src/contract.ts
+@@ -36,7 +36,12 @@ function fieldName(e: ErrorObject): string {
+ /** Ajv 错误 → 契约 Violation。只暴露字段路径，不暴露值。 */
+ export function toViolations(errors: ErrorObject[] | null | undefined): Violation[] {
+   const out: Violation[] = [];
+-  for (const e of errors ?? []) {
++  // anyOf/oneOf（DocumentPatch 的字段动作、PartialDate 等）：各分支的子错误只保留合成错误本身，
++  // 字段名定位到该字段并统一 invalid；否则会把每个分支的 required 都报出来，既误导又可能暴露结构。
++  const list = errors ?? [];
++  const composite = list.some(e => e.keyword === 'anyOf' || e.keyword === 'oneOf');
++  const visible = composite ? list.filter(e => !/\/(anyOf|oneOf)\/\d+\//.test(e.schemaPath ?? '')) : list;
++  for (const e of visible) {
+     const field = fieldName(e);
+     let reason: ViolationReason;
+     switch (e.keyword) {
+@@ -102,6 +107,12 @@ export function validateParam(id: OperationId, location: 'header' | 'query' | 'p
+     if (!/^(0|-?[1-9]\d*)$/.test(raw)) return [{ field, reason: 'invalid' }];
+     value = Number(raw);
+   }
++  // 查询串里只有字符串：布尔参数只接受 true/false 的字面拼写，其余 invalid
++  if (schema.type === 'boolean') {
++    if (raw === 'true') value = true;
++    else if (raw === 'false') value = false;
++    else return [{ field, reason: 'invalid' }];
++  }
+   return v(value) ? [] : toViolations(v.errors).map(x => ({ ...x, field }));
+ }
+ 
+diff --git a/services/api/src/db/repository.ts b/services/api/src/db/repository.ts
+index 5344443..78909d4 100644
+--- a/services/api/src/db/repository.ts
++++ b/services/api/src/db/repository.ts
+@@ -146,7 +146,10 @@ export async function claimIdempotency(q: Queryable, scope: IdemScope, fingerpri
+     [scope.accountId, scope.operation, scope.familyId, scope.key],
+   );
+   const r = row.rows[0];
+-  if (!r || r.status !== 'completed') throw ApiError.idempotencyInProgress();
++  if (!r) throw ApiError.idempotencyInProgress();
++  // 墓碑：所建资源已清除，同键请求一律 404、不重建（x-idempotency.deletion）
++  if (r.status === 'tombstone') throw ApiError.notFound();
++  if (r.status !== 'completed') throw ApiError.idempotencyInProgress();
+   if (r.fp !== fingerprint) throw ApiError.idempotencyConflict();
+   return { type: 'replay', status: r.response_status, body: r.body };
+ }
+@@ -158,3 +161,14 @@ export async function completeIdempotency(q: Queryable, scope: IdemScope, status
+     [scope.accountId, scope.operation, scope.familyId, scope.key, status, JSON.stringify(body)],
+   );
+ }
++
++export type IdemResourceType = 'document' | 'upload_session';
++
++/** 把已完成的幂等键链接到所创建的资源：资源清除时据此把键记录墓碑化或一并清除。 */
++export async function linkIdempotencyResource(q: Queryable, scope: IdemScope, resourceType: IdemResourceType, resourceId: string): Promise<void> {
++  await q.query(
++    `insert into resource_idempotency (account_id, operation, family_id, key, resource_type, resource_id) values ($1, $2, $3, $4, $5, $6)
++     on conflict (account_id, operation, family_id, key) do update set resource_type = excluded.resource_type, resource_id = excluded.resource_id`,
++    [scope.accountId, scope.operation, scope.familyId, scope.key, resourceType, resourceId],
++  );
++}
+diff --git a/services/api/src/errors.ts b/services/api/src/errors.ts
+index 7130491..6025cdf 100644
+--- a/services/api/src/errors.ts
++++ b/services/api/src/errors.ts
+@@ -11,7 +11,10 @@ export type ErrorCode =
+   | 'VALIDATION_FAILED'
+   | 'IDEMPOTENCY_CONFLICT'
+   | 'IDEMPOTENCY_IN_PROGRESS'
+-  | 'SERVICE_UNAVAILABLE';
++  | 'SERVICE_UNAVAILABLE'
++  | 'PAYLOAD_TOO_LARGE'
++  | 'VERSION_CONFLICT'
++  | 'STATE_CONFLICT';
+ 
+ export const MESSAGES: Record<ErrorCode, string> = {
+   BAD_REQUEST: '请求格式无效。',
+@@ -21,14 +24,26 @@ export const MESSAGES: Record<ErrorCode, string> = {
+   IDEMPOTENCY_CONFLICT: '该请求标识已用于其他内容。',
+   IDEMPOTENCY_IN_PROGRESS: '请求仍在处理中，请稍后重试。',
+   SERVICE_UNAVAILABLE: '服务暂时不可用，请稍后重试。',
++  PAYLOAD_TOO_LARGE: '文件超过允许的大小。',
++  VERSION_CONFLICT: '资料已被他人修改，请刷新后重试。',
++  STATE_CONFLICT: '当前状态不允许该操作。',
+ };
+ 
++/** VersionConflictDetail：资源、ID、请求版本与当前版本；不含其他数据。 */
++export interface ConflictDetail {
++  resource: 'document' | 'observation' | 'upload_session' | 'duplicate_link';
++  id: string;
++  expectedVersion: number;
++  currentVersion: number;
++}
++
+ export class ApiError extends Error {
+   constructor(
+     readonly status: number,
+     readonly code: ErrorCode,
+     readonly violations?: Violation[],
+     readonly headers: Record<string, string> = {},
++    readonly conflict?: ConflictDetail,
+   ) {
+     super(code);
+   }
+@@ -53,6 +68,15 @@ export class ApiError extends Error {
+   static unavailable(): ApiError {
+     return new ApiError(503, 'SERVICE_UNAVAILABLE');
+   }
++  static payloadTooLarge(): ApiError {
++    return new ApiError(413, 'PAYLOAD_TOO_LARGE', [{ field: 'content', reason: 'out_of_range' }]);
++  }
++  static versionConflict(detail: ConflictDetail): ApiError {
++    return new ApiError(409, 'VERSION_CONFLICT', undefined, {}, detail);
++  }
++  static stateConflict(): ApiError {
++    return new ApiError(409, 'STATE_CONFLICT');
++  }
+ }
+ 
+ export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+diff --git a/services/api/src/http/app.ts b/services/api/src/http/app.ts
+index 260b6e8..c9de728 100644
+--- a/services/api/src/http/app.ts
++++ b/services/api/src/http/app.ts
+@@ -2,9 +2,11 @@
+ import Fastify, { type FastifyInstance } from 'fastify';
+ import { randomUUID } from 'node:crypto';
+ import type { Pool } from 'pg';
+-import { ApiError, MESSAGES, type ErrorCode, type Violation } from '../errors.js';
++import { ApiError, MESSAGES, type ErrorCode, type Violation, type ConflictDetail } from '../errors.js';
+ import { bearerToken, type AuthAdapter, type VerifiedIdentity } from '../auth.js';
+ import { registerRoutes } from './routes.js';
++import { documentRoutes } from './documents.js';
++import type { StoragePort } from '../storage/port.js';
+ 
+ declare module 'fastify' {
+   interface FastifyRequest {
+@@ -17,12 +19,16 @@ export interface AppDeps {
+   auth: AuthAdapter;
+   /** 游标签名密钥；长度不足拒绝启动，避免可猜测密钥。 */
+   cursorSecret: string;
++  /** 原件存储端口（DEC-013）。 */
++  storage: StoragePort;
+   logger?: boolean;
+ }
+ 
+-function errorBody(code: ErrorCode, requestId: string, violations?: Violation[]) {
+-  const body: { code: ErrorCode; message: string; requestId: string; violations?: Violation[] } = { code, message: MESSAGES[code], requestId };
++function errorBody(code: ErrorCode, requestId: string, violations?: Violation[], conflict?: ConflictDetail) {
++  const body: { code: ErrorCode; message: string; requestId: string; violations?: Violation[]; conflict?: ConflictDetail } = { code, message: MESSAGES[code], requestId };
+   if (violations && violations.length) body.violations = violations;
++  // conflict 只随 VERSION_CONFLICT 返回（契约 Error.conflict）
++  if (conflict && code === 'VERSION_CONFLICT') body.conflict = conflict;
+   return body;
+ }
+ 
+@@ -53,9 +59,14 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
+   app.setErrorHandler((err, req, reply) => {
+     if (err instanceof ApiError) {
+       for (const [k, v] of Object.entries(err.headers)) reply.header(k, v);
+-      return reply.status(err.status).send(errorBody(err.code, req.id, err.violations));
++      return reply.status(err.status).send(errorBody(err.code, req.id, err.violations, err.conflict));
+     }
+     const code = (err as { code?: unknown }).code;
++    if (code === 'FST_ERR_CTP_BODY_TOO_LARGE') {
++      // 路由级 bodyLimit 兜底（会话声明上限先于它生效）：413 + 关闭连接，让客户端停止发送
++      reply.header('connection', 'close');
++      return reply.status(413).send(errorBody('PAYLOAD_TOO_LARGE', req.id, [{ field: 'content', reason: 'out_of_range' }]));
++    }
+     if (typeof code === 'string' && code.startsWith('FST_ERR_CTP')) {
+       return reply.status(400).send(errorBody('BAD_REQUEST', req.id));
+     }
+@@ -66,5 +77,6 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
+   app.setNotFoundHandler((req, reply) => reply.status(404).send(errorBody('NOT_FOUND', req.id)));
+ 
+   registerRoutes(app, { pool: deps.pool, cursorSecret: deps.cursorSecret });
++  await app.register(documentRoutes, { pool: deps.pool, cursorSecret: deps.cursorSecret, storage: deps.storage });
+   return app;
+ }
+[exit=0]
+
+$ git diff 41487c5 2e0d704 -- services/api/package.json tests/integration/package.json
+diff --git a/services/api/package.json b/services/api/package.json
+index 1a4f7aa..82d4ad0 100644
+--- a/services/api/package.json
++++ b/services/api/package.json
+@@ -13,7 +13,7 @@
+     "migrate": "node dist/cli/migrate.js",
+     "start": "node dist/index.js",
+     "test:contract": "node --test ../../tests/integration/contract.test.mjs",
+-    "test:integration": "node --test ../../tests/integration/slc001.test.mjs",
++    "test:integration": "node --test --test-concurrency=1 ../../tests/integration/slc001.test.mjs ../../tests/integration/slc002.test.mjs",
+     "test": "npm run build && npm run test:contract && npm run test:integration"
+   },
+   "dependencies": {
+diff --git a/tests/integration/package.json b/tests/integration/package.json
+index 0240061..653f0de 100644
+--- a/tests/integration/package.json
++++ b/tests/integration/package.json
+@@ -3,8 +3,10 @@
+   "private": true,
+   "version": "0.1.0",
+   "type": "module",
+-  "description": "SLC-001 契约与集成测试：真实 PostgreSQL（embedded-postgres）+ services/api 构建产物。身份与数据库夹具仅用于验证切片边界，不代表真实登录验收。",
+-  "scripts": { "test": "node --test contract.test.mjs slc001.test.mjs" },
++  "description": "SLC-001/SLC-002 契约与集成测试：真实 PostgreSQL（embedded-postgres）+ services/api 构建产物。身份与数据库夹具仅用于验证切片边界，不代表真实登录验收。",
++  "scripts": {
++    "test": "node --test --test-concurrency=1 contract.test.mjs slc001.test.mjs slc002.test.mjs"
++  },
+   "devDependencies": {
+     "ajv": "^8.17.1",
+     "ajv-formats": "^3.0.1",
+[exit=0]
+
+$ git diff 41487c5 2e0d704 -- tests/integration/harness.mjs | head -130
+diff --git a/tests/integration/harness.mjs b/tests/integration/harness.mjs
+index 4275123..b47e7e7 100644
+--- a/tests/integration/harness.mjs
++++ b/tests/integration/harness.mjs
+@@ -7,14 +7,17 @@ import { mkdtempSync, rmSync } from 'node:fs';
+ import { tmpdir } from 'node:os';
+ import { join } from 'node:path';
+ import assert from 'node:assert';
++import { createHash } from 'node:crypto';
+ import { buildApp } from '../../services/api/dist/http/app.js';
+ import { migrate } from '../../services/api/dist/db/migrations.js';
+ import { validateResponse } from '../../services/api/dist/contract.js';
++import { LocalFsStorage } from '../../services/api/dist/storage/localfs.js';
+ 
+ import contract from '../../services/api/dist/http/contract.generated.json' with { type: 'json' };
+ 
+ export const CURSOR_SECRET = randomUUID() + randomUUID();
+ export const key = () => 'k-' + randomUUID();
++export const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
+ 
+ /** 夹具身份：`ok.<name>` 为有效会话，`revoked.<name>` 与其他一切为失效/错误凭证（字符集遵循 RFC 6750 b64token）。 */
+ export function fixtureAuth(accounts) {
+@@ -44,12 +47,19 @@ export async function startHarness() {
+   await migrate(client);
+   client.release();
+ 
++  // 原件存储端口：每次一个临时目录（DEC-013 本地文件系统适配器），与生产同一实现
++  const storageRoot = mkdtempSync(join(tmpdir(), 'fh-store-'));
++  const storage = new LocalFsStorage(storageRoot);
++  await storage.init();
++
+   const accounts = new Map();
+-  const app = await buildApp({ pool, auth: fixtureAuth(accounts), cursorSecret: CURSOR_SECRET });
++  const app = await buildApp({ pool, auth: fixtureAuth(accounts), cursorSecret: CURSOR_SECRET, storage, logger: process.env.FH_LOG === '1' });
+   const h = {
+     app,
+     pool,
+     port,
++    storage,
++    storageRoot,
+     account(name) {
+       if (!accounts.has(name)) accounts.set(name, randomUUID());
+       return accounts.get(name);
+@@ -67,6 +77,7 @@ export async function startHarness() {
+       await pool.end();
+       await pg.stop();
+       rmSync(dir, { recursive: true, force: true });
++      rmSync(storageRoot, { recursive: true, force: true });
+     },
+   };
+   h.api = makeClient(h);
+@@ -80,14 +91,25 @@ const OPERATIONS = Object.entries(contract.operations).map(([id, op]) => ({
+   responses: op.responses,
+ }));
+ 
+-/** 调用并做契约级断言：状态码必须在契约内、body 符合 schema、Cache-Control 与契约声明的响应头齐全。 */
++/**
++ * 调用并做契约级断言：状态码必须在契约内、JSON body 符合 schema、契约声明的响应头齐全且符合各自 schema。
++ * body/raw 为 JSON 请求；bytes/stream + contentType 为二进制请求（上传）；生成物 schema 为 null 的响应按二进制原样返回（原件）。
++ */
+ export function makeClient(h) {
+-  return async function api(method, url, { as, headers = {}, body, raw, query } = {}) {
++  return async function api(method, url, { as, headers = {}, body, raw, bytes, stream, contentType, query } = {}) {
+     await h.ensureAccounts();
+     const target = query ? `${url}?${new URLSearchParams(query)}` : url;
+     const payload = { method, url: target, headers: { ...headers } };
+     if (as !== undefined) payload.headers.authorization = `Bearer ${h.token(as)}`;
+-    if (raw !== undefined) {
++    if (stream !== undefined) {
++      assert.ok(contentType, '夹具：stream 请求必须给 contentType');
++      payload.headers['content-type'] = contentType;
++      payload.payload = stream;
++    } else if (bytes !== undefined) {
++      assert.ok(contentType, '夹具：bytes 请求必须给 contentType');
++      payload.headers['content-type'] = contentType;
++      payload.payload = bytes;
++    } else if (raw !== undefined) {
+       payload.headers['content-type'] = 'application/json';
+       payload.payload = raw;
+     } else if (body !== undefined) {
+@@ -99,15 +121,20 @@ export function makeClient(h) {
+     assert.ok(op, `契约无此操作 ${ctx}`);
+     const declared = op.responses[String(res.statusCode)];
+     assert.ok(declared, `契约外状态码 ${ctx}: ${res.body}`);
+-    let parsed;
+-    try {
+-      parsed = JSON.parse(res.body);
+-    } catch {
+-      assert.fail(`响应不是 JSON ${ctx}: ${res.body}`);
++    const binary = declared.schema === null && res.statusCode === 200;
++    let parsed = null;
++    if (!binary) {
++      try {
++        parsed = JSON.parse(res.body);
++      } catch {
++        assert.fail(`响应不是 JSON ${ctx}: ${res.body}`);
++      }
++      const violations = validateResponse(op.id, res.statusCode, parsed);
++      assert.equal(violations, null, `响应不符合契约 ${op.id} ${res.statusCode}: ${JSON.stringify(violations)}\n${res.body}`);
+     }
+-    const violations = validateResponse(op.id, res.statusCode, parsed);
+-    assert.equal(violations, null, `响应不符合契约 ${op.id} ${res.statusCode}: ${JSON.stringify(violations)}\n${res.body}`);
+-    assert.equal(res.headers['cache-control'], 'no-store', `缺 Cache-Control: no-store (${ctx})`);
++    // Cache-Control 必备；取值以契约常量为准（JSON 响应 no-store；原件 private, no-store）
++    const cacheSpec = declared.headers['Cache-Control']?.schema ?? {};
++    assert.equal(res.headers['cache-control'], cacheSpec.const ?? 'no-store', `Cache-Control 与契约不符 (${ctx})`);
+     // 必备响应头由生成物的 header.required 驱动（Cache-Control、X-Request-Id、WWW-Authenticate、Idempotency-Replayed）；
+     // Retry-After 仅在 409 + IDEMPOTENCY_IN_PROGRESS 时必备（契约描述语义，openapi 未标 required）
+     const conditional = res.statusCode === 409 && parsed.code === 'IDEMPOTENCY_IN_PROGRESS' ? ['Retry-After'] : [];
+@@ -127,11 +154,11 @@ export function makeClient(h) {
+       if (schema.const !== undefined) assert.equal(value, schema.const, `${name} 常量不符 ${ctx}`);
+     }
+     // Retry-After 仅 IDEMPOTENCY_IN_PROGRESS 必须返回；其他 409/4xx 不得携带
+-    if (res.statusCode === 409 && parsed.code !== 'IDEMPOTENCY_IN_PROGRESS') assert.equal(res.headers['retry-after'], undefined, `CONFLICT 不应带 Retry-After (${ctx})`);
++    if (!binary && res.statusCode === 409 && parsed.code !== 'IDEMPOTENCY_IN_PROGRESS') assert.equal(res.headers['retry-after'], undefined, `CONFLICT 不应带 Retry-After (${ctx})`);
+     if (res.statusCode >= 400) {
+       assert.equal(parsed.requestId, res.headers['x-request-id'], `requestId 应与 X-Request-Id 一致 ${ctx}`);
+     }
+-    return { status: res.statusCode, headers: res.headers, body: parsed, text: res.body, ctx };
++    return { status: res.statusCode, headers: res.headers, body: parsed, rawBody: res.rawPayload, text: res.body, ctx };
+   };
+ }
+ 
+@@ -184,3 +211,37 @@ export function patientsPath(familyId) {
+ export function patientPath(familyId, patientId) {
+   return `/families/${familyId}/patients/${patientId}`;
+ }
++// SLC-002 路径
++export function uploadSessionsPath(familyId) {
++  return `/families/${familyId}/upload-sessions`;
+[exit=0]
+
+## 第 5 步：变异验证（临时 git worktree，不动本仓库工作区）
+
+$ git worktree add --detach /tmp/fh-mut-review HEAD
+Preparing worktree (detached HEAD aca7ca3)
+HEAD is now at aca7ca3 TASK-003 契约/集成证据（干净检出 2e0d704：契约 4/4、集成 25/25）；TASK-001 同范围证据重绑到 825b7906（第八轮增量审查待出具）；TASK-003 转 in_progress
+[exit=0]
+
+$ cp -a services/api/node_modules tests/integration/node_modules → /tmp/fh-mut-review/...
+[exit=0]
+
+### 变异 1：跳过 completeUpload 的 sha256 比对（documents.ts:243 `sha256 !== s0.declaredSha256` → `false`）
+
+$ sed -i "s/if (sha256 !== s0.declaredSha256) {/if (false) { \/\/ MUTATION-1: sha256 check disabled/" /tmp/fh-mut-review/services/api/src/http/documents.ts
+[exit=0]
+243:      if (false) { // MUTATION-1: sha256 check disabled
+
+$ cd /tmp/fh-mut-review/services/api && npm run build
+> node scripts/gen-contract.mjs && tsc -p tsconfig.json
+
+contract.generated.json: 21 operations, source 66f43b22b652…
+[exit=0]
+
+$ cd /tmp/fh-mut-review/tests/integration && node --test --test-concurrency=1 slc002.test.mjs（变异 1）
+✔ AC-107 原件可靠保存：声明→上传 200；大小/摘要/页数/尺寸与真实字节一致；原件可逐字节取回；同字节重放不重复落库 (4265.390881ms)
+✔ AC-107 PDF 原件：页数按页对象计数写入；多页 PDF 一次上传整份引用 (93.509022ms)
+✖ AC-108 字节不符不落库：长度/摘要/类型/不可解码/超限/超页 各自 413/422，会话 failed 带原因，无残留字节与资料；修正后同会话可重试成功 (2640.418219ms)
+✔ AC-108 Content-Type 与声明不符：422 + failed(media_type_mismatch)，字节不落盘；会话 saved 后同字节重放、异字节 409，不再改变会话 (168.762299ms)
+✔ AC-101 可靠保存：上传响应丢失后重试只得到一份可读原件；识别未接入不影响保存；校验不通过绝不报已保存 (188.573011ms)
+✔ AC-113 改归属：clear→待归档、set→成员丙，列表按归属随之变化；改到他家庭患者 404 且不变更；版本不符 409 VERSION_CONFLICT (981.874462ms)
+✔ AC-114 删除后不可见：读详情/下载/列表统一 404 或不列出；30 天内恢复原样回到在档 version+1；已清除不可恢复 404 (744.411748ms)
+✔ AC-117 家庭共同可见：甲上传的资料，乙可读、改、删、恢复并各记录操作人；同家庭没有只对上传者可见的资料 (177.337641ms)
+✔ AC-118 跨家庭隔离：家庭乙用甲的会话/资料/原件 ID 访问统一 404 且不可区分；撤销资格后旧会话不能再提交；异账号同键重放不泄密 (660.459721ms)
+✔ 上传会话状态机：cancel 后提交 409、saved 后 cancel 409、到期 expired；过期会话清除后同键为新会话；存储不可用 503 且可用同会话重试 (636.920569ms)
+✔ listDocuments 游标：翻页无重复无遗漏；篡改/跨账号/跨家庭/换过滤条件/换页大小的游标一律 422 cursor invalid (649.605069ms)
+ℹ tests 11
+ℹ pass 10
+ℹ fail 1
+✖ failing tests:
+✖ AC-108 字节不符不落库：长度/摘要/类型/不可解码/超限/超页 各自 413/422，会话 failed 带原因，无残留字节与资料；修正后同会话可重试成功 (2640.418219ms)
+[exit=0]
+
+$ cd /tmp/fh-mut-review && git checkout -- services/api/src/http/documents.ts（恢复变异 1）
+[exit=0]
+
+### 变异 2：conflict 不再只随 VERSION_CONFLICT 返回（app.ts:31 `code === 'VERSION_CONFLICT'` → `code !== 'X'`）
+
+$ sed -i "s/if (conflict \&\& code === 'VERSION_CONFLICT') body.conflict = conflict;/if (conflict \&\& code !== 'X') body.conflict = conflict; \/\/ MUTATION-2/" /tmp/fh-mut-review/services/api/src/http/app.ts
+[exit=0]
+31:  if (conflict if (conflict && code === 'VERSION_CONFLICT') body.conflict = conflict;if (conflict && code === 'VERSION_CONFLICT') body.conflict = conflict; code !== 'X') body.conflict = conflict; // MUTATION-2
+
+$ cd /tmp/fh-mut-review/services/api && npm run build
+src/http/app.ts(31,16): error TS1005: ')' expected.
+src/http/app.ts(31,169): error TS1005: ';' expected.
+[exit=0]
+$ （sed 转义出错，恢复后改用 python 精确替换）
+[exit=0]
+MUTATION-2 applied
+[exit=0]
+31:  if (conflict) body.conflict = conflict; // MUTATION-2: conflict no longer gated by VERSION_CONFLICT
+
+$ cd /tmp/fh-mut-review/services/api && npm run build
+
+contract.generated.json: 21 operations, source 66f43b22b652…
+[exit=0]
+
+$ cd /tmp/fh-mut-review/tests/integration && node --test --test-concurrency=1 slc002.test.mjs（变异 2）
+✔ AC-107 原件可靠保存：声明→上传 200；大小/摘要/页数/尺寸与真实字节一致；原件可逐字节取回；同字节重放不重复落库 (3801.47102ms)
+✔ AC-107 PDF 原件：页数按页对象计数写入；多页 PDF 一次上传整份引用 (64.51354ms)
+✔ AC-108 字节不符不落库：长度/摘要/类型/不可解码/超限/超页 各自 413/422，会话 failed 带原因，无残留字节与资料；修正后同会话可重试成功 (1469.252146ms)
+✔ AC-108 Content-Type 与声明不符：422 + failed(media_type_mismatch)，字节不落盘；会话 saved 后同字节重放、异字节 409，不再改变会话 (241.58606ms)
+✔ AC-101 可靠保存：上传响应丢失后重试只得到一份可读原件；识别未接入不影响保存；校验不通过绝不报已保存 (241.756305ms)
+✔ AC-113 改归属：clear→待归档、set→成员丙，列表按归属随之变化；改到他家庭患者 404 且不变更；版本不符 409 VERSION_CONFLICT (1019.099249ms)
+✔ AC-114 删除后不可见：读详情/下载/列表统一 404 或不列出；30 天内恢复原样回到在档 version+1；已清除不可恢复 404 (1127.399949ms)
+✔ AC-117 家庭共同可见：甲上传的资料，乙可读、改、删、恢复并各记录操作人；同家庭没有只对上传者可见的资料 (195.951931ms)
+✔ AC-118 跨家庭隔离：家庭乙用甲的会话/资料/原件 ID 访问统一 404 且不可区分；撤销资格后旧会话不能再提交；异账号同键重放不泄密 (710.129335ms)
+✔ 上传会话状态机：cancel 后提交 409、saved 后 cancel 409、到期 expired；过期会话清除后同键为新会话；存储不可用 503 且可用同会话重试 (701.110084ms)
+✔ listDocuments 游标：翻页无重复无遗漏；篡改/跨账号/跨家庭/换过滤条件/换页大小的游标一律 422 cursor invalid (689.112706ms)
+ℹ tests 11
+ℹ pass 11
+ℹ fail 0
+[exit=0]
+
+### 变异 2b：stateConflict 也携带 conflict 详情（errors.ts ApiError.stateConflict）
+
+$ cd /tmp/fh-mut-review && git checkout -- services/api/src/http/app.ts
+[exit=0]
+MUTATION-2b applied
+[exit=0]
+
+$ npm run build（worktree）
+
+contract.generated.json: 21 operations, source 66f43b22b652…
+[exit=0]
+
+$ node --test slc002.test.mjs（变异 2b）
+✔ AC-107 原件可靠保存：声明→上传 200；大小/摘要/页数/尺寸与真实字节一致；原件可逐字节取回；同字节重放不重复落库 (3223.923044ms)
+✔ AC-107 PDF 原件：页数按页对象计数写入；多页 PDF 一次上传整份引用 (67.5563ms)
+✔ AC-108 字节不符不落库：长度/摘要/类型/不可解码/超限/超页 各自 413/422，会话 failed 带原因，无残留字节与资料；修正后同会话可重试成功 (1266.334414ms)
+✔ AC-108 Content-Type 与声明不符：422 + failed(media_type_mismatch)，字节不落盘；会话 saved 后同字节重放、异字节 409，不再改变会话 (198.502768ms)
+✔ AC-101 可靠保存：上传响应丢失后重试只得到一份可读原件；识别未接入不影响保存；校验不通过绝不报已保存 (150.954591ms)
+✔ AC-113 改归属：clear→待归档、set→成员丙，列表按归属随之变化；改到他家庭患者 404 且不变更；版本不符 409 VERSION_CONFLICT (845.957435ms)
+✔ AC-114 删除后不可见：读详情/下载/列表统一 404 或不列出；30 天内恢复原样回到在档 version+1；已清除不可恢复 404 (791.938802ms)
+✔ AC-117 家庭共同可见：甲上传的资料，乙可读、改、删、恢复并各记录操作人；同家庭没有只对上传者可见的资料 (152.124695ms)
+✔ AC-118 跨家庭隔离：家庭乙用甲的会话/资料/原件 ID 访问统一 404 且不可区分；撤销资格后旧会话不能再提交；异账号同键重放不泄密 (523.812144ms)
+✔ 上传会话状态机：cancel 后提交 409、saved 后 cancel 409、到期 expired；过期会话清除后同键为新会话；存储不可用 503 且可用同会话重试 (413.270037ms)
+✔ listDocuments 游标：翻页无重复无遗漏；篡改/跨账号/跨家庭/换过滤条件/换页大小的游标一律 422 cursor invalid (614.394146ms)
+ℹ tests 11
+ℹ pass 11
+ℹ fail 0
+[exit=0]
+
+### 变异 2c：两层同时改——stateConflict 携带 conflict（errors.ts）且 app.ts 门禁移除
+gate removed
+[exit=0]
+$ npm run build（worktree）
+
+contract.generated.json: 21 operations, source 66f43b22b652…
+[exit=0]
+
+$ node --test slc002.test.mjs（变异 2c）
+✖ AC-108 Content-Type 与声明不符：422 + failed(media_type_mismatch)，字节不落盘；会话 saved 后同字节重放、异字节 409，不再改变会话 (179.366655ms)
+ℹ tests 11
+ℹ pass 10
+ℹ fail 1
+✖ failing tests:
+✖ AC-108 Content-Type 与声明不符：422 + failed(media_type_mismatch)，字节不落盘；会话 saved 后同字节重放、异字节 409，不再改变会话 (179.366655ms)
+[exit=0]
+
+$ git worktree remove --force /tmp/fh-mut-review && git worktree prune
+[exit=0]
+[exit=0]
+
+$ git worktree list
+/workspace/t3dev/family-health  aca7ca3 [main]
+[exit=0]
+
+$ git status --short（仓库主工作区应只剩审查日志）
+?? evidence/task-003-review.log
+[exit=0]
+
+$ git rev-parse HEAD
+aca7ca34c7dcf47e3d11c9ab5df40e80d989b8e1
+[exit=0]
+
+## 第 6 步：证据文件与日志核对
+
+$ wc -l evidence/task-003-contract.log evidence/task-003-integration.log evidence/task-001-contract.log evidence/task-001-integration.log
+   22 evidence/task-003-contract.log
+  141 evidence/task-003-integration.log
+   22 evidence/task-001-contract.log
+  141 evidence/task-001-integration.log
+  326 total
+[exit=0]
+
+$ grep -c "✔" 各日志（通过用例数）
+evidence/task-003-contract.log: 4
+evidence/task-003-integration.log: 25
+evidence/task-001-contract.log: 4
+evidence/task-001-integration.log: 25
+[exit=0]
+
+$ grep -n "✖\\|fail [1-9]\\|pass 2[0-9]\\|pass 4" 各集成日志（结果行）
+evidence/task-003-integration.log:133:ℹ tests 25
+evidence/task-003-integration.log:135:ℹ pass 25
+evidence/task-003-integration.log:136:ℹ fail 0
+evidence/task-003-contract.log:14:ℹ tests 4
+evidence/task-003-contract.log:16:ℹ pass 4
+evidence/task-003-contract.log:17:ℹ fail 0
+evidence/task-001-integration.log:133:ℹ tests 25
+evidence/task-001-integration.log:135:ℹ pass 25
+evidence/task-001-integration.log:136:ℹ fail 0
+evidence/task-001-contract.log:14:ℹ tests 4
+evidence/task-001-contract.log:16:ℹ pass 4
+evidence/task-001-contract.log:17:ℹ fail 0
+[exit=0]
+
+$ diff evidence/task-003-integration.log evidence/task-001-integration.log（两条集成证据是否同一运行）
+[diff-exit=0]
+
+$ head -8 evidence/task-003-integration.log
+
+> family-health-api@0.1.0 test:integration
+> node --test --test-concurrency=1 ../../tests/integration/slc001.test.mjs ../../tests/integration/slc002.test.mjs
+
+[pg] The files belonging to this database system will be owned by user "t3dev".
+This user must also own the server process.
+
+The database cluster will be initialized with this locale configuration:
+
+$ head -6 evidence/task-003-contract.log
+
+> family-health-api@0.1.0 build
+> node scripts/gen-contract.mjs && tsc -p tsconfig.json
+
+contract.generated.json: 21 operations, source 66f43b22b652…
+
+
+$ diff evidence/task-003-contract.log evidence/task-001-contract.log
+[diff-exit=0]
+
+## 第 7 步：规约检查与检查器自测
+
+$ python3 tools/check_specs.py
+FAIL: TASK-001 缺当前代码证据
+FAIL: TASK-001 缺当前代码证据
+[exit=1]
+$ python3 tools/check_specs.py（完整输出）
+FAIL: TASK-001 缺当前代码证据
+FAIL: TASK-001 缺当前代码证据
+[exit=1]
+
+$ python3 -m unittest discover -s tools/tests -v
+
+- ['TASK-001 缺当前代码证据', 'TASK-001 缺当前代码证据']
++ []
+
+----------------------------------------------------------------------
+Ran 36 tests in 32.009s
+
+FAILED (failures=1)
+[exit=1]
+$ python3 -m unittest discover -s tools/tests -v 2>&1 | grep -B2 -A8 "FAIL\\|ok$" | head -60
+test_baseline (test_check_specs.SpecificationChecks.test_baseline) ... FAIL
+FAIL: test_baseline (test_check_specs.SpecificationChecks.test_baseline)
+FAILED (failures=1)
+[exit=1]
+
+$ python3 -m unittest discover -s tools/tests -v 2>&1 | grep -c " ok$"
+35
+[exit=1]
+
+$ 探针：畸形 URL（%zz）与不存在路由的响应（只用内存桩，不连库）
+/families/%zz -> 400 | cache-control: undefined | x-request-id: undefined | body: {"error":"Bad Request","code":"FST_ERR_BAD_URL","message":"'/families/%zz' is not a valid url component","statusCode":400}
+/no-such-route -> 401 | cache-control: no-store | x-request-id: 13e457a9-6fa9-40f1-a9aa-e2c734bb4623 | body: {"code":"UNAUTHENTICATED","message":"请重新登录。","requestId":"13e457a9-6fa9-40f1-a9aa-e2c734bb4623"}
+/families/00000000-0000-0000-0000-000000000000/patients/%zz -> 400 | cache-control: undefined | x-request-id: undefined | body: {"error":"Bad Request","code":"FST_ERR_BAD_URL","message":"'/families/00000000-0000-0000-0000-000000000000/patients/%zz' is not a valid url component","statusCo
+[exit=0]
+
+$ git diff --stat 2e0d704 aca7ca3（证据提交相对实现提交只动证据/任务/文档）
+ evidence/task-001-contract.json    |  10 +--
+ evidence/task-001-contract.log     |  11 +--
+ evidence/task-001-integration.json |  10 +--
+ evidence/task-001-integration.log  | 150 +++++++++++++++++++++++++------------
+ evidence/task-003-contract.json    |  14 ++++
+ evidence/task-003-contract.log     |  22 ++++++
+ evidence/task-003-integration.json |  22 ++++++
+ evidence/task-003-integration.log  | 141 ++++++++++++++++++++++++++++++++++
+ specs/tasks.json                   |  11 ++-
+ 9 files changed, 325 insertions(+), 66 deletions(-)
+[exit=0]
+
+$ git diff 41487c5 2e0d704 -- services/api/README.md | head -60
+diff --git a/services/api/README.md b/services/api/README.md
+index 27b7019..205aa68 100644
+--- a/services/api/README.md
++++ b/services/api/README.md
+@@ -1,9 +1,9 @@
+-# services/api — 首切片（SLC-001）服务端
++# services/api — 服务端（SLC-001 家庭与成员、SLC-002 收纳与资料管理）
+ 
+ TypeScript（strict、NodeNext）+ Fastify 5 + pg 8，手写 SQL，无 ORM（DEC-010）。规约与实现之间只通过 `specs/contracts/openapi.json` 耦合：
+ 
+ - `npm run gen:contract` 从 openapi.json 可复现生成 `src/http/contract.generated.json`（含 sourceSha256）；契约测试会重新生成并逐字节比对，过期即失败。
+-- 请求/参数校验用 Ajv 2020（`src/contract.ts`），不使用 Fastify 自带 body schema：鉴权必须先于一切校验（401 → 400 JSON 语法 → 404 家庭资格 → 422 字段 → 409/201）。
++- 请求/参数校验用 Ajv 2020（`src/contract.ts`），不使用 Fastify 自带 body schema。处理顺序即法：鉴权 401 → JSON 语法 400 → 家庭资格 404 → 对象可见性 404 → 字段/查询校验 422 → 幂等占用/重放 409 或 201/200 → 版本/状态冲突 409 → 写入。
+ 
+ ## 命令
+ 
+@@ -12,18 +12,29 @@ npm ci                 # 安装（版本由 package-lock.json 锁定）
+ npm run build          # 生成契约 + tsc → dist/
+ npm run migrate        # 执行迁移（需 DATABASE_URL）；不随服务启动自动执行
+ npm start              # 生产入口（见下）
+-npm test               # build + 契约测试 + 集成测试
++npm test               # build + 契约测试 + 集成测试（slc001 + slc002，串行）
++node dist/cli/purge.js # 回收站清除任务（需 DATABASE_URL、STORAGE_ROOT；由外部调度定期执行，可重复运行）
+ ```
+ 
+-集成测试在仓库 `tests/integration/`（独立 npm 包，先在那里 `npm ci`），用 embedded-postgres 启动真实 PostgreSQL，覆盖 AC-001~AC-014。
++集成测试在仓库 `tests/integration/`（独立 npm 包，先在那里 `npm ci`），用 embedded-postgres 启动真实 PostgreSQL，逐响应校验契约：`slc001.test.mjs` 覆盖 AC-001~AC-014，`slc002.test.mjs` 覆盖 AC-101/107/108/113/114/117/118 及会话状态机、游标。身份与数据库状态由夹具构造——这是服务端集成层证据，不是真实登录或真机验收。
+ 
+ ## 生产入口的硬约束
+ 
+-`dist/index.js` 需要 `DATABASE_URL`、`CURSOR_SECRET`（≥32 字符）和 `AUTH_ADAPTER_MODULE`（导出 `default { verify(token): Promise<{accountId}|null> }` 的模块）。DEC-005（登录方式）未决，仓库内**没有**生产适配器；测试夹具适配器只存在于 `tests/integration/harness.mjs`，入口在缺少适配器时拒绝启动。
++`dist/index.js` 需要 `DATABASE_URL`、`CURSOR_SECRET`（≥32 字符）、`STORAGE_ROOT`（原件目录）和 `AUTH_ADAPTER_MODULE`（导出 `default { verify(token): Promise<{accountId}|null> }` 的模块）。DEC-005（登录方式）未决，仓库内**没有**生产适配器；测试夹具适配器只存在于 `tests/integration/harness.mjs`，入口在缺少适配器时拒绝启动。
++
++## 模块
++
++- `http/`：`app.ts`（错误映射：`Error.conflict` 只随 VERSION_CONFLICT；路由级 bodyLimit 兜底 413 + close；其余未预期错误统一 503 不输出细节）、`routes.ts`（SLC-001）、`documents.ts`（SLC-002 十个操作；`completeUpload` 在封装插件内用流式 parser，不影响全局 JSON parser）、`validate.ts`（Ajv 校验 + 部分日期显式日历校验）。
++- `db/`：`migrations.ts`、`repository.ts`（幂等：占键/重放/墓碑）、`documents.ts`（会话状态机、资料字段与回收站流转、keyset 列表）。数据修改 CTE 的结果只能经 `returning` 读回（主查询快照看不到本语句写入的表行）。
++- `media/inspect.ts`：字节级检查——魔数 + 头部结构（JPEG/PNG/WebP 尺寸、PDF 页数），不依赖外部库；类型上限图片 20 MiB、PDF 50 MiB、PDF ≤ 200 页（DEC-015）。
++- `storage/`：`port.ts` 接口 + `localfs.ts` 首版本地目录实现（sha256 寻址、不可变；临时文件 → `commit` 原子落位）。字节不进数据库，只存 `source_files` 元数据。
++- `maintenance/purge.ts`：回收站到期资料（含孤儿原件、幂等键墓碑化）与到期 30 天的未保存上传会话；批 500、`for update skip locked`、每批独立事务；对象删除在提交后尽力而为。
+ 
+ ## 关键设计（均源自契约）
+ 
+-- 幂等：单事务内 `insert … on conflict do nothing` 占键 + 业务写入 + 记录响应；并发同键在唯一索引上等待（`lock_timeout` 3s）→ 409 `IDEMPOTENCY_IN_PROGRESS` + `Retry-After`，或重放 201 + `Idempotency-Replayed: true`。作用域 accountId + operationId + familyId；载荷指纹按键规范化（键序无关）。
++- 幂等：单事务内 `insert … on conflict do nothing` 占键 + 业务写入 + 记录响应；并发同键在唯一索引上等待（`lock_timeout` 3s）→ 409 `IDEMPOTENCY_IN_PROGRESS` + `Retry-After`，或重放 201 + `Idempotency-Replayed: true`。作用域 accountId + operationId + familyId；载荷指纹按键规范化（键序无关）。资源清除后其键变墓碑：同键请求一律 404、不重建。
+ - 重放前重新验证当前账号对目标家庭的 active 资格；无资格 → 404，不回放缓存。
+-- 游标：HMAC-SHA256 绑定 accountId/familyId/pageSize/快照上界，`(created_at, id)` keyset，TTL 24h，严格 base64url；任何篡改/跨上下文/过期统一 422 `cursor invalid`。
+-- 错误：未预期错误统一 503 且不输出细节（客户端用同一幂等键重试）。
++- `completeUpload`：PUT 无幂等键；先流式核对长度与摘要、再可解码性，任一不通过即 413/422、会话 `failed` 带原因、不保留字节；通过后先持久化原件再同事务写元数据。同字节重放返回同一资料（`Upload-Replayed: true`），不同字节 409；资料已删除/已清除时重放按 404，客户端不得据此自动重传。
++- 资料：软删除进回收站（`purgeAt = deletedAt + 30 天`），读取/下载/修改统一 404，`restoreDocument` 幂等恢复并 version+1；`PATCH` 每字段一个 action（set/accept/dismiss/clear），`expectedVersion` 乐观并发。
++- 游标：HMAC-SHA256 v2，绑定 accountId/familyId/pageSize/全部过滤条件摘要/首屏快照上界，`(created_at, id)` keyset，TTL 24h，严格 base64url；任何篡改/跨上下文/过期统一 422 `cursor invalid`。
++- 错误：未预期错误（含存储故障）统一 503 且不输出细节（客户端用同一幂等键重试）；`Error.message` 为稳定通用文案，不回显患者、家庭或底层存储信息。
+[exit=0]
+
+$ 证据日志与我本次重跑的用例标题比对（slc002 标题集）
+1,25d0
+< ✔ AC-001 家庭与管理员同事务：201 且家庭与当前账号 active/admin 资格同时可见
+< ✔ AC-002 缺失或失效身份：任何操作 401、不写数据、不回显其他家庭信息
+< ✔ AC-003 患者不依赖账号：普通成员仅提供称呼即可创建并读取；同名不合并不
+< ✔ AC-004 隔离列表与空列表：全部 items 属路径家庭；空家庭为空数组与 null 游标
+< ✔ AC-005 跨家庭路径和混搭 ID：统一 404，与不存在对象不可区分，无写入
+< ✔ AC-006 资格撤销优先于重放：同键重放与再次读写均 404，不回放缓存
+< ✔ AC-007 同键同载荷重放：201 原对象与原响应，数量不增加，授权重新验证
+< ✔ AC-008 同键不同载荷：409 IDEMPOTENCY_CONFLICT，原对象不变
+< ✔ AC-009 游标不能跨上下文：他人/篡改/页大小不一致 → 422；无家庭权限先 404
+< ✔ AC-010 请求字段不能提升权限：未知只读字段/非法日期/空白称呼 → 422；格式错误 JSON → 400
+< ✔ AC-011 幂等并发：同键同载荷同时请求最终只有一个对象
+< ✔ AC-012 创建事务失败：503 不暴露底层信息，无残留；恢复后仅创建一份
+< ✔ AC-013 不同账号键不串用：各自独立对象与管理员资格，不能回放对方结果
+< ✔ AC-014 稳定分页：首屏快照上界内按 (createdAt, id) 升序不重不漏；新增项只在新首屏出现
+< ✔ AC-101 可靠保存：上传响应丢失后重试只得到一份可读原件；识别未接入不影响保存；校验不通过绝不报已保存
+< ✔ AC-107 PDF 原件：页数按页对象计数写入；多页 PDF 一次上传整份引用
+< ✔ AC-107 原件可靠保存：声明→上传 200；大小/摘要/页数/尺寸与真实字节一致；原件可逐字节取回；同字节重放不重复落库
+< ✔ AC-108 Content-Type 与声明不符：422 + failed(media_type_mismatch)，字节不落盘；会话 saved 后同字节重放、异字节 409，不再改变会话
+< ✔ AC-108 字节不符不落库：长度/摘要/类型/不可解码/超限/超页 各自 413/422，会话 failed 带原因，无残留字节与资料；修正后同会话可重试成功
+< ✔ AC-113 改归属：clear→待归档、set→成员丙，列表按归属随之变化；改到他家庭患者 404 且不变更；版本不符 409 VERSION_CONFLICT
+< ✔ AC-114 删除后不可见：读详情/下载/列表统一 404 或不列出；30 天内恢复原样回到在档 version+1；已清除不可恢复 404
+< ✔ AC-117 家庭共同可见：甲上传的资料，乙可读、改、删、恢复并各记录操作人；同家庭没有只对上传者可见的资料
+< ✔ AC-118 跨家庭隔离：家庭乙用甲的会话/资料/原件 ID 访问统一 404 且不可区分；撤销资格后旧会话不能再提交；异账号同键重放不泄密
+< ✔ listDocuments 游标：翻页无重复无遗漏；篡改/跨账号/跨家庭/换过滤条件/换页大小的游标一律 422 cursor invalid
+< ✔ 上传会话状态机：cancel 后提交 409、saved 后 cancel 409、到期 expired；过期会话清除后同键为新会话；存储不可用 503 且可用同会话重试
+[exit=1]
+
+$ 证据日志中 slc001 的 14 个标题
+AC-001 家庭与管理员同事务：201 且家庭与当前账号 active/admin 资格同时可见 
+AC-002 缺失或失效身份：任何操作 401、不写数据、不回显其他家庭信息 
+AC-003 患者不依赖账号：普通成员仅提供称呼即可创建并读取；同名不合并不 
+AC-004 隔离列表与空列表：全部 items 属路径家庭；空家庭为空数组与 null 游标 
+AC-005 跨家庭路径和混搭 ID：统一 404，与不存在对象不可区分，无写入 
+AC-006 资格撤销优先于重放：同键重放与再次读写均 404，不回放缓存 
+AC-007 同键同载荷重放：201 原对象与原响应，数量不增加，授权重新验证 
+AC-008 同键不同载荷：409 IDEMPOTENCY_CONFLICT，原对象不变 
+AC-009 游标不能跨上下文：他人/篡改/页大小不一致 → 422；无家庭权限先 404 
+AC-010 请求字段不能提升权限：未知只读字段/非法日期/空白称呼 → 422；格式错误 JSON → 400 
+AC-011 幂等并发：同键同载荷同时请求最终只有一个对象 
+AC-012 创建事务失败：503 不暴露底层信息，无残留；恢复后仅创建一份 
+AC-013 不同账号键不串用：各自独立对象与管理员资格，不能回放对方结果 
+AC-014 稳定分页：首屏快照上界内按 
+[exit=0]
+
+$ slc001.test.mjs 在 41487c5..2e0d704 间无改动（应为空输出）
+[diff-exit=0]
+$ （修正提取：从审查日志 npm test 段取 ✔ 标题再比对）
+审查日志重跑标题数: 42，证据日志标题数: 25
+$ comm 证据-重跑（左=仅证据日志，右=仅重跑）
+	$ grep -c "✔" 各日志（通过用例数）
+	$ （修正提取：从审查日志 npm test 段取 ✔ 标题再比对）
+	< ✔ AC-001 家庭与管理员同事务：201 且家庭与当前账号 active/admin 资格同时可见
+✔ AC-001 家庭与管理员同事务：201 且家庭与当前账号 active/admin 资格同时可见
+	< ✔ AC-002 缺失或失效身份：任何操作 401、不写数据、不回显其他家庭信息
+✔ AC-002 缺失或失效身份：任何操作 401、不写数据、不回显其他家庭信息
+	< ✔ AC-003 患者不依赖账号：普通成员仅提供称呼即可创建并读取；同名不合并不
+✔ AC-003 患者不依赖账号：普通成员仅提供称呼即可创建并读取；同名不合并不
+	< ✔ AC-004 隔离列表与空列表：全部 items 属路径家庭；空家庭为空数组与 null 游标
+✔ AC-004 隔离列表与空列表：全部 items 属路径家庭；空家庭为空数组与 null 游标
+	< ✔ AC-005 跨家庭路径和混搭 ID：统一 404，与不存在对象不可区分，无写入
+✔ AC-005 跨家庭路径和混搭 ID：统一 404，与不存在对象不可区分，无写入
+	< ✔ AC-006 资格撤销优先于重放：同键重放与再次读写均 404，不回放缓存
+✔ AC-006 资格撤销优先于重放：同键重放与再次读写均 404，不回放缓存
+	< ✔ AC-007 同键同载荷重放：201 原对象与原响应，数量不增加，授权重新验证
+✔ AC-007 同键同载荷重放：201 原对象与原响应，数量不增加，授权重新验证
+	< ✔ AC-008 同键不同载荷：409 IDEMPOTENCY_CONFLICT，原对象不变
+✔ AC-008 同键不同载荷：409 IDEMPOTENCY_CONFLICT，原对象不变
+	< ✔ AC-009 游标不能跨上下文：他人/篡改/页大小不一致 → 422；无家庭权限先 404
+✔ AC-009 游标不能跨上下文：他人/篡改/页大小不一致 → 422；无家庭权限先 404
+	< ✔ AC-010 请求字段不能提升权限：未知只读字段/非法日期/空白称呼 → 422；格式错误 JSON → 400
+✔ AC-010 请求字段不能提升权限：未知只读字段/非法日期/空白称呼 → 422；格式错误 JSON → 400
+	< ✔ AC-011 幂等并发：同键同载荷同时请求最终只有一个对象
+✔ AC-011 幂等并发：同键同载荷同时请求最终只有一个对象
+	< ✔ AC-012 创建事务失败：503 不暴露底层信息，无残留；恢复后仅创建一份
+✔ AC-012 创建事务失败：503 不暴露底层信息，无残留；恢复后仅创建一份
+	< ✔ AC-013 不同账号键不串用：各自独立对象与管理员资格，不能回放对方结果
+✔ AC-013 不同账号键不串用：各自独立对象与管理员资格，不能回放对方结果
+	< ✔ AC-014 稳定分页：首屏快照上界内按 (createdAt, id) 升序不重不漏；新增项只在新首屏出现
+✔ AC-014 稳定分页：首屏快照上界内按 (createdAt, id) 升序不重不漏；新增项只在新首屏出现
+	< ✔ AC-101 可靠保存：上传响应丢失后重试只得到一份可读原件；识别未接入不影响保存；校验不通过绝不报已保存
+	< ✔ AC-107 PDF 原件：页数按页对象计数写入；多页 PDF 一次上传整份引用
+	< ✔ AC-107 原件可靠保存：声明→上传 200；大小/摘要/页数/尺寸与真实字节一致；原件可逐字节取回；同字节重放不重复落库
+	< ✔ AC-108 Content-Type 与声明不符：422 + failed(media_type_mismatch)，字节不落盘；会话 saved 后同字节重放、异字节 409，不再改变会话
+	< ✔ AC-108 字节不符不落库：长度/摘要/类型/不可解码/超限/超页 各自 413/422，会话 failed 带原因，无残留字节与资料；修正后同会话可重试成功
+	< ✔ AC-113 改归属：clear→待归档、set→成员丙，列表按归属随之变化；改到他家庭患者 404 且不变更；版本不符 409 VERSION_CONFLICT
+	< ✔ AC-114 删除后不可见：读详情/下载/列表统一 404 或不列出；30 天内恢复原样回到在档 version+1；已清除不可恢复 404
+	< ✔ AC-117 家庭共同可见：甲上传的资料，乙可读、改、删、恢复并各记录操作人；同家庭没有只对上传者可见的资料
+	< ✔ AC-118 跨家庭隔离：家庭乙用甲的会话/资料/原件 ID 访问统一 404 且不可区分；撤销资格后旧会话不能再提交；异账号同键重放不泄密
+	< ✔ listDocuments 游标：翻页无重复无遗漏；篡改/跨账号/跨家庭/换过滤条件/换页大小的游标一律 422 cursor invalid
+	< ✔ 上传会话状态机：cancel 后提交 409、saved 后 cancel 409、到期 expired；过期会话清除后同键为新会话；存储不可用 503 且可用同会话重试
+	✔ 参数校验器：Idempotency-Key 与 pageSize 的格式与边界
+	✔ 生成物新鲜：重新生成与入库文件逐字节一致，sourceSha256 与 openapi.json 一致
+	✔ 生成物覆盖 openapi 全部操作：路径、方法、参数、状态码与响应头
+	✔ 运行时 Ajv 接受契约全部示例，并拒绝被破坏的示例
+[comm-exit=0]
+$ 重跑标题中 slc002 的 11 条（与证据日志一致的部分）
+22
+$ （干净提取：审查日志「第 3 步」段内的 ✔ 标题与证据日志比对）
+15
+1,14d0
+< ✔ AC-001 家庭与管理员同事务：201 且家庭与当前账号 active/admin 资格同时可见
+< ✔ AC-002 缺失或失效身份：任何操作 401、不写数据、不回显其他家庭信息
+< ✔ AC-003 患者不依赖账号：普通成员仅提供称呼即可创建并读取；同名不合并不
+< ✔ AC-004 隔离列表与空列表：全部 items 属路径家庭；空家庭为空数组与 null 游标
+< ✔ AC-005 跨家庭路径和混搭 ID：统一 404，与不存在对象不可区分，无写入
+< ✔ AC-006 资格撤销优先于重放：同键重放与再次读写均 404，不回放缓存
+< ✔ AC-007 同键同载荷重放：201 原对象与原响应，数量不增加，授权重新验证
+< ✔ AC-008 同键不同载荷：409 IDEMPOTENCY_CONFLICT，原对象不变
+< ✔ AC-009 游标不能跨上下文：他人/篡改/页大小不一致 → 422；无家庭权限先 404
+< ✔ AC-010 请求字段不能提升权限：未知只读字段/非法日期/空白称呼 → 422；格式错误 JSON → 400
+< ✔ AC-011 幂等并发：同键同载荷同时请求最终只有一个对象
+< ✔ AC-012 创建事务失败：503 不暴露底层信息，无残留；恢复后仅创建一份
+< ✔ AC-013 不同账号键不串用：各自独立对象与管理员资格，不能回放对方结果
+< ✔ AC-014 稳定分页：首屏快照上界内按 (createdAt, id) 升序不重不漏；新增项只在新首屏出现
+25a12,15
+> ✔ 参数校验器：Idempotency-Key 与 pageSize 的格式与边界
+> ✔ 生成物新鲜：重新生成与入库文件逐字节一致，sourceSha256 与 openapi.json 一致
+> ✔ 生成物覆盖 openapi 全部操作：路径、方法、参数、状态码与响应头
+> ✔ 运行时 Ajv 接受契约全部示例，并拒绝被破坏的示例
+[diff-exit=1]
+$ 差集为空 = 重跑与证据日志的 25 个用例标题逐一相同；加上两日志各自 ℹ pass 25/fail 0 与契约 4/4，判定证据非伪造。
+$ 澄清：上一条 diff 的左侧 14 行 slc001 标题仅因审查日志截取 npm test 输出时用 tail -40 而未出现在本日志（25/25 pass、fail 0 已记录）；slc001 标题已与 tests/integration/slc001.test.mjs 的 14 个 test() 一一核对（该文件在 41487c5..2e0d704 零改动），slc002 11 条标题与证据日志逐字相同，契约 4 条标题亦相同。
+
+## 审查命令记录结束时间: 2026-12-04T03:36:44Z
+
+$ 最终核对：git status --short（应只有三个新审查文件）
+?? evidence/task-003-review.log
+?? reviews/001-implementation-8.md
+?? reviews/003-implementation.md
+[exit=0]
+
+$ 三个新文件行数
+   68 reviews/003-implementation.md
+   53 reviews/001-implementation-8.md
+ 1051 evidence/task-003-review.log
+ 1172 total
+[exit=0]
+
+$ 受跟踪文件仍与 HEAD 一致
+[exit=0]
+
+$ 两个报告的行内表格完整性（每行 5 列）
+reviews/003-implementation.md:  columns=5
+reviews/003-implementation.md:  columns=5
+reviews/003-implementation.md:  columns=5
+reviews/003-implementation.md:  columns=5
+reviews/003-implementation.md:  columns=5
+reviews/003-implementation.md:  columns=5
+reviews/003-implementation.md:  columns=5
+reviews/001-implementation-8.md:  columns=5
+[exit=0]

@@ -1,0 +1,97 @@
+{
+  "id": "EV-TASK-003-REVIEW",
+  "layer": "independent_review",
+  "task": "TASK-003",
+  "spec_digest": "f0a03e04a2a8076d9c808a7d0cb9baaa0355f3abd4ba1a351c31f0f5cdb9bc15",
+  "code_digest": "825b790652e4aff45333bf0ef36c808876fe876e32054b2039c72fb0f700255f",
+  "cases": [
+    "AC-101",
+    "AC-107",
+    "AC-108",
+    "AC-113",
+    "AC-114",
+    "AC-117",
+    "AC-118"
+  ],
+  "command": "审查员在仓库内只读执行（services/api 的 dist/ 与 node_modules 为被 .gitignore 忽略的构建产物）：三项摘要复算（--digest / --task-digest / --code-digest TASK-003 / --code-digest TASK-001）；node scripts/gen-contract.mjs 后 git diff --exit-code src/http/contract.generated.json；npm run build && npm test（契约 4/4 + 集成 25/25，25 个用例标题与证据日志逐条比对）；通读 services/api/src 全部模块并逐操作对照 openapi.json 的 10 个已实现操作（另核对操作 11–17 无越界实现）；变异验证三组（禁 sha256 比对 → AC-108 失败；conflict 门禁单层变异不可观察、两层同改 → AC-108 Content-Type 用例失败）；畸形 URL 探针（内存桩 app.inject）；证据 JSON 字段/cases/日志核对；python3 tools/check_specs.py 与 python3 -m unittest discover -s tools/tests；完整输出见日志（1051+ 行，含失败与澄清记录）",
+  "exit_code": 0,
+  "output_path": "evidence/task-003-review.log",
+  "timestamp": "2026-12-04T11:38:49+08:00",
+  "environment": "Linux x86_64（本机，1 CPU）；Node v24.22.3 (/opt/node-v24.22.3-linux-x64)；PostgreSQL 19.0（embedded-postgres 19.0.0-beta.20，仅测试夹具）；受跟踪文件全程零改动（仅新建两份报告与一份日志）；变异验证在临时 git worktree 中进行并已删除；所审 HEAD aca7ca3（实现提交 2e0d704，上轮基线 41487c5）",
+  "reviewer": "claude-sonnet-5-5 via T3 delegate，独立于实现代理（主代理 pi/glm-5.4）",
+  "verdict": "ready",
+  "previous_review": null,
+  "note": "TASK-003 第一轮独立审查（reviews/003-implementation.md）：SLC-002 操作 1–10 实现与契约逐操作核对一致——处理顺序、幂等/重放/墓碑、流式校验与失败语义、回收站与清除、v2 游标、跨家庭隔离与家庭共同可见全部成立；变异验证证明关键语义会被测试捕获；证据真实、可复现、绑定当前摘要。无阻断项。挂起（非阻断，随下一批代码/规约改动处理，届时一并重绑）：IR3-01（medium，畸形 URL 返回 Fastify 原生 400、缺必备头，41487c5 起既有，建议 buildApp 配置 frameworkErrors 并补用例）、IR3-02（low，verifying 会话状态不可达：下一批规约改动时在切片文本注明为保留态或实现该迁移）、IR3T-01（low，重放遇已删除/已清除资料 404 无用例）、IR3T-03（info，slc002.test.mjs:610 注释误导）；记录备查：IR3-03（竞态路径孤儿存储对象，GC 巡检预留未启用）、IR3-04（restoreDocument 重放按「资料存在即可」读法，改读法先改规约）、IR3T-02（SLC-002 幂等冲突/并发与 v1/v2 游标互斥仅由共享机制与代码判别覆盖）。审查记录绑定本摘要，范围内任何改动后仅作追溯。AC-101/107/108/113/114/117/118 状态仍为 specified（集成测试用夹具身份与临时目录，不代表真实登录、对象存储或真机）。",
+  "findings": [
+    {
+      "id": "IR3-01",
+      "severity": "medium",
+      "blocking": false,
+      "status": "open",
+      "title": "畸形 URL（无效百分号编码）绕过统一错误处理：Fastify 原生 400 缺必备 Cache-Control/X-Request-Id 且非 Error 契约体（41487c5 起既有，不泄密）",
+      "detail": "GET /families/%zz 触发 FST_ERR_BAD_URL，app.ts 未配置 frameworkErrors，不经 setErrorHandler；响应体回显攻击者自带路径、code 在枚举外。非 2e0d704 引入。",
+      "recommendation": "buildApp 配置 frameworkErrors 把 FST_ERR_BAD_URL 映射为 ApiError.badRequest()，补一条 harness 用例；随下一批代码改动修复。",
+      "evidence": "reviews/003-implementation.md §3；evidence/task-003-review.log"
+    },
+    {
+      "id": "IR3-02",
+      "severity": "low",
+      "blocking": false,
+      "status": "open",
+      "title": "completeUpload 的 verifying 会话状态不可达（pending→uploading→saved），与领域状态机文本读法有出入",
+      "detail": "流式校验在同一请求内完成，轮询客户端只能观察到 uploading；无任何可观察契约响应要求出现 verifying。",
+      "recommendation": "下一批规约改动时在切片文本注明 verifying 为保留态，或在校验阶段前落一次 verifying。",
+      "evidence": "reviews/003-implementation.md §3"
+    },
+    {
+      "id": "IR3-03",
+      "severity": "info",
+      "blocking": false,
+      "status": "open",
+      "title": "并发取消/过期/撤销资格竞态下已 commit 的存储对象成为孤儿（GC 巡检接口已预留未启用）",
+      "detail": "第二事务回滚时已 commit 的对象无 source_files 引用，不可经任何 API 访问，仅占空间。",
+      "recommendation": "启用 GC 巡检前保持 maintenance/purge.ts 头注释与任务清单同步。",
+      "evidence": "reviews/003-implementation.md §3"
+    },
+    {
+      "id": "IR3-04",
+      "severity": "info",
+      "blocking": false,
+      "status": "open",
+      "title": "restoreDocument 重放按「资料存在即可重放」读法：再次删除后仍返回缓存 200，契约未规定状态",
+      "detail": "与 SLC-001 重放语义一致、无泄密，已清除时同键 404。",
+      "recommendation": "记录读法供后续契约演进核对；改读法先改规约。",
+      "evidence": "reviews/003-implementation.md §3"
+    },
+    {
+      "id": "IR3T-01",
+      "severity": "low",
+      "blocking": false,
+      "status": "open",
+      "title": "completeUpload 重放遇已删除/已清除资料 404 已实现但无用例",
+      "detail": "replaySaved 检查 status==='active' 否则 404（documents.ts:68-77）；slc002 只在资料 active 时重放。",
+      "recommendation": "补一条：保存→删除→同字节再 PUT→404；随下一批代码改动处理。",
+      "evidence": "reviews/003-implementation.md §3"
+    },
+    {
+      "id": "IR3T-02",
+      "severity": "info",
+      "blocking": false,
+      "status": "open",
+      "title": "SLC-002 幂等冲突/并发与 v1/v2 游标互斥仅由 slc001 共享机制与代码判别覆盖，无直接用例",
+      "detail": "IDEMPOTENCY_CONFLICT / IDEMPOTENCY_IN_PROGRESS 由 AC-008/AC-011 经共享 claimIdempotency 覆盖；共享机制已有 SLC-001 证据，非缺陷。",
+      "recommendation": "覆盖面说明，无需改动。",
+      "evidence": "reviews/003-implementation.md §3"
+    },
+    {
+      "id": "IR3T-03",
+      "severity": "info",
+      "blocking": false,
+      "status": "open",
+      "title": "slc002.test.mjs:610 注释称「乙的幂等键」实际用新键（断言属性成立，仅注释误导）",
+      "detail": "异账号新键对在档资料恢复 404 的断言成立，异账号同键场景已在 AC-118 用真实同键覆盖。",
+      "recommendation": "改注释；随下一批代码改动处理。",
+      "evidence": "reviews/003-implementation.md §3"
+    }
+  ]
+}
