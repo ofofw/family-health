@@ -1,5 +1,5 @@
 // 应用工厂：不监听端口，测试用 app.inject()。所有响应 Cache-Control: no-store。
-import Fastify, { type FastifyInstance } from 'fastify';
+import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import { ApiError, MESSAGES, type ErrorCode, type Violation, type ConflictDetail } from '../errors.js';
@@ -32,9 +32,42 @@ function errorBody(code: ErrorCode, requestId: string, violations?: Violation[],
   return body;
 }
 
+/** 鉴权与契约必备响应头（Cache-Control、X-Request-Id）。鉴权先于一切校验：无效凭证一律 401，不触碰业务数据（INV-001、AC-002）。 */
+async function authenticate(deps: AppDeps, req: FastifyRequest, reply: FastifyReply): Promise<void> {
+  reply.header('Cache-Control', 'no-store').header('X-Request-Id', req.id);
+  const token = bearerToken(req.headers.authorization);
+  const identity = token === undefined ? null : await deps.auth.verify(token);
+  if (!identity) throw ApiError.unauthenticated();
+  req.identity = identity;
+}
+
+/**
+ * 路由层错误（畸形 URL 的 FST_ERR_BAD_URL、路径参数超长的 FST_ERR_PARAM_TOO_LONG）发生在任何钩子之前，
+ * Fastify 默认回原生 400：缺契约必备头、也不是 Error 形状。处理顺序不变——仍先鉴权（401），再按语法错误归 400。
+ */
+async function onFrameworkError(deps: AppDeps, err: Error, req: FastifyRequest, reply: FastifyReply): Promise<void> {
+  try {
+    await authenticate(deps, req, reply);
+  } catch (e) {
+    if (e instanceof ApiError) {
+      for (const [k, v] of Object.entries(e.headers)) reply.header(k, v);
+      return reply.status(e.status).send(errorBody(e.code, req.id, e.violations, e.conflict));
+    }
+    req.log.error({ err: e, requestId: req.id }, 'unhandled error');
+    return reply.status(503).send(errorBody('SERVICE_UNAVAILABLE', req.id));
+  }
+  req.log.warn({ err, requestId: req.id }, 'framework error');
+  return reply.status(400).send(errorBody('BAD_REQUEST', req.id));
+}
+
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   if (!deps.cursorSecret || deps.cursorSecret.length < 32) throw new Error('cursorSecret 至少 32 字符');
-  const app = Fastify({ genReqId: () => randomUUID(), logger: deps.logger ?? false, bodyLimit: 64 * 1024 });
+  const app = Fastify({
+    genReqId: () => randomUUID(),
+    logger: deps.logger ?? false,
+    bodyLimit: 64 * 1024,
+    frameworkErrors: (err, req, reply) => onFrameworkError(deps, err, req, reply),
+  });
 
   // 契约只有 400/401/404/409/422/503：缺失 Content-Type 或非 JSON 类型的请求体也按 JSON 解析，语法错误归 400。
   app.addContentTypeParser('*', { parseAs: 'string' }, (_req, body, done) => {
@@ -49,11 +82,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   // 鉴权在解析请求体之前完成：无效凭证一律 401，不触碰业务数据（INV-001、AC-002）。
   app.addHook('onRequest', async (req, reply) => {
-    reply.header('Cache-Control', 'no-store').header('X-Request-Id', req.id);
-    const token = bearerToken(req.headers.authorization);
-    const identity = token === undefined ? null : await deps.auth.verify(token);
-    if (!identity) throw ApiError.unauthenticated();
-    req.identity = identity;
+    await authenticate(deps, req, reply);
   });
 
   app.setErrorHandler((err, req, reply) => {

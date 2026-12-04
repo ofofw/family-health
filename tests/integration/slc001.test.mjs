@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { Client } from 'pg';
 import { startHarness, key, seedFamily, revoke, counts, familiesPath, patientsPath, patientPath, CURSOR_SECRET } from './harness.mjs';
 import { encodeCursor } from '../../services/api/dist/cursor.js';
+import { validateResponse } from '../../services/api/dist/contract.js';
 
 let h;
 before(async () => {
@@ -340,6 +341,22 @@ test('AC-010 请求字段不能提升权限：未知只读字段/非法日期/�
   }
   const badNoAuth = await h.api('POST', '/families', { headers: { 'idempotency-key': key() }, raw: '{"displayName": ' });
   ok(badNoAuth, 401);
+  // 路由层错误（畸形 URL、路径参数超长）发生在任何钩子之前：仍鉴权先行（401），其余 400 BAD_REQUEST；
+  // Error 契约体与必备头齐全，响应不回显路径（IR3-01 / IR8I-01）
+  const secretPath = `SECRET-${randomUUID()}`;
+  for (const [url, as, status] of [[`/families/%zz${secretPath}`, undefined, 401], [`/families/%zz${secretPath}`, 'ac10-me', 400], [`/families/${secretPath}${'a'.repeat(60000)}`, 'ac10-me', 400]]) {
+    const res = await h.app.inject({ method: 'GET', url, headers: as ? { authorization: `Bearer ${h.token(as)}` } : {} });
+    const ctx = `${url.slice(0, 17)}… → ${res.statusCode}`;
+    assert.equal(res.statusCode, status, ctx + ' ' + res.body);
+    const body = res.json();
+    assert.deepEqual(Object.keys(body).sort(), ['code', 'message', 'requestId'], ctx);
+    assert.equal(body.code, status === 401 ? 'UNAUTHENTICATED' : 'BAD_REQUEST', ctx);
+    assert.equal(validateResponse('createFamily', status, body), null, `响应不符合契约 ${ctx}`);
+    assert.equal(res.headers['cache-control'], 'no-store', ctx);
+    assert.ok(res.headers['x-request-id'], ctx);
+    if (status === 401) assert.ok(res.headers['www-authenticate'], ctx);
+    assert.ok(!res.body.includes(secretPath), '不回显路径 ' + ctx);
+  }
   assert.deepEqual(await counts(h), before);
 });
 

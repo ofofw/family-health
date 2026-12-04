@@ -328,6 +328,21 @@ test('AC-108 Content-Type 与声明不符：422 + failed(media_type_mismatch)，
   assert.equal(doc.body.originals[0].sha256, p1.sha256);
   assert.deepEqual(await documentCounts(h), afterSaved);
   assert.deepEqual(await objects(h), [...objsBefore, p1.sha256].sort(), '只新增已保存原件的对象');
+  // 资料已删除、已清除后同字节重放：均按 404 处理（客户端不得据此自动重传）；不带 Upload-Replayed、不新写存储对象、不留临时字节（IR3T-01）
+  const tmpBefore = await countTemp(h);
+  const del = await h.api('DELETE', documentPath(familyId, good.body.document.id), { as: 'ac108b-me', query: { expectedVersion: good.body.document.version } });
+  ok(del, 200);
+  const replayDeleted = await uploadBytes(h, { as: 'ac108b-me', familyId, sessionId: created.body.id, bytes: p1.bytes, contentType: 'application/pdf' });
+  ok(replayDeleted, 404);
+  assert.equal(replayDeleted.headers['upload-replayed'], undefined);
+  await h.pool.query(`update documents set purge_at = now() - interval '1 second' where id = $1`, [good.body.document.id]);
+  await purgeDueDocuments(h.pool, h.storage);
+  assert.equal(await docRow(h, good.body.document.id), undefined, '夹具：资料已清除');
+  const replayPurged = await uploadBytes(h, { as: 'ac108b-me', familyId, sessionId: created.body.id, bytes: p1.bytes, contentType: 'application/pdf' });
+  ok(replayPurged, 404);
+  assert.equal(replayPurged.headers['upload-replayed'], undefined);
+  assert.deepEqual(await objects(h), objsBefore, '清除删除了该资料的原件；两次重放 404 都不新写存储对象');
+  assert.equal(await countTemp(h), tmpBefore, '重放 404 不保留临时字节');
 });
 
 // ---------- 可靠保存 / 归属 / 回收站 ----------
@@ -607,7 +622,7 @@ test('AC-117 家庭共同可见：甲上传的资料，乙可读、改、删、�
   ok(d2, 200);
   assert.equal(d2.body.patientId, yi, '恢复后保留乙修改的归属');
   assert.equal(d2.body.title, '乙改的标题');
-  // 甲用乙的幂等键重放恢复：作用域含账号，不是乙的重放 → 资料在档 → 404，且不影响资料
+  // 甲再发起恢复（幂等作用域含账号：乙的键对甲不是重放，这里用新键等价）→ 资料已在档 → 404，且不影响资料
   const crossKey = await h.api('POST', restorationPath(familyId, id), { as: 'ac117-jia', headers: { 'idempotency-key': key() }, body: { expectedVersion: v1 + 3 } });
   ok(crossKey, 404);
   assert.equal((await docRow(h, id)).version, v1 + 3);
