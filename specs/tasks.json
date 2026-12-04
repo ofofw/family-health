@@ -170,8 +170,11 @@
         "integration",
         "independent_review"
       ],
-      "evidence": [],
-      "note": "in_progress：依赖 TASK-003 完成。范围：操作 11–17（识别任务、批量确认、驳回、补录、重复候选、确认/撤销关联）；识别端口 + 确定性替身（DEC-012）；任务执行器在 API 进程内，完成时只写仍为 pending 的字段、资料已删除则丢弃。 2026-12-04 开工：TASK-003 已 done，DEC-004/010/012 已采纳，SLC-002 ready。",
+      "evidence": [
+        "evidence/task-004-contract.json",
+        "evidence/task-004-integration.json"
+      ],
+      "note": "in_progress：实现提交 d7a2111（操作 11–17 七个处理器、识别端口 + 确定性替身 DEC-012、进程内执行器、迁移 v3）；contract/integration 两层证据在干净检出 d7a2111 生成（契约 4/4、集成 39/39，其中 slc002-review 14 项逐条对应 cases），绑定 SPEC 6f0bffd4… / CODE 50357b6a…；independent_review 层待第一轮独立审查后补齐再转 done。识别质量不在本任务证明范围（替身与注入端口只验证状态迁移与数据规则；真实 OCR 试验待打码照片与费用确认）。",
       "depends_on": [
         "TASK-003"
       ]
