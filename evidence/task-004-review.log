@@ -1,0 +1,732 @@
+TASK-004 第一轮实现独立审查命令日志
+日期: 2026-12-04T20:42:47+08:00
+仓库: /workspace/t3dev/family-health
+== [A1] git diff 4573c46 d7a2111 --stat ==
+ services/api/package.json                |   2 +-
+ services/api/src/db/documents.ts         |  37 +-
+ services/api/src/db/migrations.ts        |  68 +++
+ services/api/src/db/observations.ts      | 249 ++++++++
+ services/api/src/db/recognition.ts       | 168 ++++++
+ services/api/src/http/app.ts             |  30 +-
+ services/api/src/http/documents.ts       |  48 +-
+ services/api/src/http/review.ts          | 307 ++++++++++
+ services/api/src/http/shared.ts          |  54 ++
+ services/api/src/http/validate.ts        |  19 +
+ services/api/src/recognition/executor.ts | 166 ++++++
+ services/api/src/recognition/port.ts     |  81 +++
+ services/api/src/recognition/standin.ts  | 108 ++++
+ tests/integration/harness.mjs            |   8 +-
+ tests/integration/package.json           |   2 +-
+ tests/integration/slc002-review.test.mjs | 940 +++++++++++++++++++++++++++++++
+ 16 files changed, 2239 insertions(+), 48 deletions(-)
+exit=0
+== [A2] 受跟踪文件在 HEAD 52be7f4 无改动 ==
+?? evidence/task-004-review.log
+(空即无改动)
+== [A3] contract.generated.json 逐字节未变 ==
+0
+a02bda5fb8555aef52dbc62feba135a59a3b924b744cdbd919e0b5df5f8c405e  -
+== [A3b] contract.generated.json 内部 sourceSha256 字段 ==
+sourceSha256 = 4053883bcf0c2d0d23384fb4276f9aea2ab745657d06c42cc250ad29b9695fa5
+keys = ['generatedFrom', 'operations', 'sourceSha256']
+== [A4] 三项摘要复算 ==
+6f0bffd4bd45d118c1b7da2808f1abaeb2dc5d902c21ece281ed0c59444f8fa7
+762973e9db471aaf824cef17287613bf82a720cc4e10bba89beb52ee381bf8dd
+50357b6a122948161f6efb7c04303d397c4e72e072f4d6ca057d9380169fd9fb
+exit=0
+== [A5] TASK-001/003 code-digest（应与 TASK-004 同值）==
+50357b6a122948161f6efb7c04303d397c4e72e072f4d6ca057d9380169fd9fb
+50357b6a122948161f6efb7c04303d397c4e72e072f4d6ca057d9380169fd9fb
+== [A6] tasks.json TASK-004 定义 ==
+{
+ "id": "TASK-004",
+ "title": "服务端识别核对与重复关联",
+ "slice": "SLC-002",
+ "status": "in_progress",
+ "blocking_decisions": [
+  "DEC-004",
+  "DEC-010",
+  "DEC-012"
+ ],
+ "requirements": [
+  "RQ-002",
+  "RQ-004",
+  "RQ-006",
+  "RQ-008"
+ ],
+ "cases": [
+  "AC-102",
+  "AC-103",
+  "AC-105",
+  "AC-109",
+  "AC-110",
+  "AC-111",
+  "AC-112",
+  "AC-115",
+  "AC-116",
+  "AC-121"
+ ],
+ "allowed_paths": [
+  "services/api/",
+  "tests/integration/"
+ ],
+ "required_evidence": [
+  "contract",
+  "integration",
+  "independent_review"
+ ],
+ "evidence": [
+  "evidence/task-004-contract.json",
+  "evidence/task-004-integration.json"
+ ],
+ "note": "in_progress：实现提交 d7a2111（操作 11–17 七个处理器、识别端口 + 确定性替身 DEC-012、进程内执行器、迁移 v3）；contract/integration 两层证据在干净检出 d7a2111 生成（契约 4/4、集成 39/39，其中 slc002-review 14 项逐条对应 cases），绑定 SPEC 6f0bffd4… / CODE 50357b6a…；independent_review 层待第一轮独立审查后补齐再转 done。识别质量不在本任务证明范围（替身与注入端口只验证状态迁移与数据规则；真实 OCR 试验待打码照片与费用确认）。",
+ "depends_on": [
+  "TASK-003"
+ ]
+}
+top keys: ['openapi', 'info', 'jsonSchemaDialect', 'security', 'tags', 'paths', 'components', 'x-status', 'x-idempotency', 'x-slices']
+== domain.md INV-005/007/009 ==
+{"id": "INV-004", "title": "字段可信度", "statement": "未确认字段不能作为确定事实进入趋势和 AI 输入；确认可按字段进行。", "requirements": ["RQ-006", "RQ-008", "RQ-011"], "status": "adopted_constraint"}
+
+{"id": "INV-005", "title": "并发不丢更正", "statement": "写入携带预期版本；后台任务不覆盖人工确认，不静默覆盖并发修改。", "requirements": ["RQ-006"], "status": "adopted_constraint"}
+
+{"id": "INV-007", "title": "删除传播", "statement": "删除、改归属须撤出搜索、指标、摘要；旧任务不能让对象复活。", "requirements": ["RQ-007", "RQ-011"], "status": "adopted_constraint"}
+
+{"id": "INV-008", "title": "资格实时校验", "statement": "旧会话、幂等重放、任务执行与下载均检查当前家庭资格。", "requirements": ["RQ-002", "RQ-012"], "status": "adopted_constraint"}
+
+{"id": "INV-009", "title": "重复不混同", "statement": "同份报告多原件可合并计数；同日同值独立检查不静默合并。", "requirements": ["RQ-004", "RQ-008"], "status": "adopted_constraint"}
+
+{"id": "AC-102", "title": "部分确认", "slice": "SLC-002", "requirements": ["RQ-006"], "invariants": ["INV-004"], "kind": "boundary", "given": "成员已确定但指标小数点不清", "when": "只确认成员", "then": "原件可在该成员找到，未确认数值不进入趋势与摘要", "operations": ["updateDocument", "getDocument", "confirmObservations"], "status": "specified", "evidence": []}
+
+{"id": "AC-103", "title": "版本冲突", "slice": "SLC-002", "requirements": ["RQ-006"], "invariants": ["INV-005"], "kind": "boundary", "given": "两账号读取同一版本，另有旧识别任务", "when": "先后提交修改并完成旧任务", "then": "第二次旧版本保存明确冲突，后台不覆盖人工值", "operations": ["updateDocument", "requestRecognition"], "status": "specified", "evidence": []}
+
+{"id": "AC-105", "title": "重复报告", "slice": "SLC-002", "requirements": ["RQ-008", "RQ-004"], "invariants": ["INV-009"], "kind": "boundary", "given": "同报告照片与截图，另有同日同值独立报告", "when": "确认/撤销重复关联", "then": "同报告计一次，独立报告保留，撤销可恢复来源", "operations": ["confirmDuplicate", "removeDuplicate"], "status": "specified", "evidence": []}
+
+{"id": "AC-109", "title": "人工值优先", "slice": "SLC-002", "requirements": ["RQ-006"], "invariants": ["INV-004"], "kind": "positive", "given": "识别任务已写入 pending 候选的资料", "when": "成员 set/accept 字段并批量确认观察值（其中一项人工更正数值），再人工补录一条", "then": "字段与观察值为 confirmed 并记录确认人与时间；更正后数值以人工为准进入 confirmed；资料与观察值 version 前进", "operations": ["updateDocument", "confirmObservations", "createObservation", "getDocument"], "status": "specified", "evidence": []}
+
+{"id": "AC-110", "title": "后台不覆盖人工值", "slice": "SLC-002", "requirements": ["RQ-006"], "invariants": ["INV-004"], "kind": "negative", "given": "字段与观察值已有 confirmed、dismissed，另有 pending 候选", "when": "识别任务完成（含重跑）", "then": "已确认/已驳回的一字不变；pending 候选被新候选替换；dismissed 不再出现在任何结果集；资料 version 不变", "operations": ["requestRecognition", "getDocument", "confirmObservations", "dismissObservation"], "status": "specified", "evidence": []}
+
+{"id": "AC-111", "title": "乐观并发", "slice": "SLC-002", "requirements": ["RQ-006"], "invariants": ["INV-005"], "kind": "positive", "given": "两成员读到同一版本", "when": "先后提交修改，后者携带刷新后的版本（含批量确认与重复确认）", "then": "两次都成功且 version 依次前进；记录各自操作人", "operations": ["updateDocument", "confirmObservations"], "status": "specified", "evidence": []}
+
+{"id": "AC-112", "title": "版本冲突不写入", "slice": "SLC-002", "requirements": ["RQ-006"], "invariants": ["INV-005"], "kind": "negative", "given": "两成员读到同一版本", "when": "先后以旧版本提交（含批量确认中任一项版本不符）", "then": "第二次 409 VERSION_CONFLICT 带 conflict（资源、ID、两版本）且无任何写入；批量确认整批不写", "operations": ["updateDocument", "confirmObservations"], "status": "specified", "evidence": []}
+
+{"id": "AC-115", "title": "重复折叠", "slice": "SLC-002", "requirements": ["RQ-004", "RQ-008"], "invariants": ["INV-009"], "kind": "positive", "given": "同一报告的两张照片（字节相同）", "when": "列出候选并确认关联，再撤销关联", "then": "确认后重复资料在列表、计数、核对队列折叠到主资料，观察值只按主资料计一次；撤销后恢复独立且字段状态不变", "operations": ["listDuplicateSuggestions", "confirmDuplicate", "listDocuments", "removeDuplicate"], "status": "specified", "evidence": []}
+
+{"id": "AC-116", "title": "未确认不合并", "slice": "SLC-002", "requirements": ["RQ-004", "RQ-008"], "invariants": ["INV-009"], "kind": "negative", "given": "仅有重复候选、尚未确认", "when": "列表并读取两份资料", "then": "两份各自独立、不折叠、不合并任何值；已删除或已关联的资料不出现在候选中", "operations": ["listDuplicateSuggestions", "listDocuments", "getDocument"], "status": "specified", "evidence": []}
+
+{"id": "AC-121", "title": "删除后旧任务不复活", "slice": "SLC-002", "requirements": ["RQ-002", "RQ-006"], "invariants": ["INV-007"], "kind": "negative", "given": "资料有进行中的识别任务", "when": "先删除资料，任务随后完成；再恢复资料", "then": "结果被丢弃：不写候选、不改任何字段；恢复后也不出现晚到的候选", "operations": ["deleteDocument", "requestRecognition", "getDocument"], "status": "specified", "evidence": []}
+
+{
+ "id": "DEC-004",
+ "status": "adopted",
+ "authority": "user",
+ "title": "服务端语言和框架",
+ "decision": "Node.js 24 + TypeScript。用户于 2026-12-01 授权“按建议来”采纳；库级工具链见 DEC-010。解除 TASK-001 阻断。"
+}
+
+{
+ "id": "DEC-010",
+ "status": "adopted",
+ "authority": "engineering",
+ "title": "服务端工具链（TASK-001）",
+ "decision": "TypeScript 严格模式；Fastify 5（HTTP 与基于 JSON Schema 的请求校验）；pg 8（PostgreSQL 驱动，SQL 迁移手写，不用 ORM）；node:test + node:assert（测试）；ajv（契约响应校验）；npm 为包管理器，依赖版本由 services/api/package-lock.json 锁定。集成测试使用 embedded-postgres（npm 分发的真实 PostgreSQL 二进制，经 TCP 连接，仅测试依赖），启动与连接验证记录见 evidence/toolchain-001.json（真实运行输出）。可逆工程选择，由 AI 依据 AGENTS.md 规则 2 记录。"
+}
+
+{
+ "id": "DEC-012",
+ "status": "adopted",
+ "authority": "engineering",
+ "title": "识别端口与确定性替身先行",
+ "decision": "服务端定义识别端口（输入原件引用，输出字段候选与观察值候选），首版实现为按 sha256 固定输出的确定性替身，不接真实 OCR。识别质量试验（腾讯云 OCR，需密钥与 15–20 张打码真实报告）在 TASK-004 之外并行，结果决定是否替换适配器；契约与响应结构不随供应商变化；与医生冲突时以医生为准。"
+}
+
+== package.json scripts (api / tests) ==
+services/api/package.json {"gen:contract": "node scripts/gen-contract.mjs", "build": "node scripts/gen-contract.mjs && tsc -p tsconfig.json", "migrate": "node dist/cli/migrate.js", "start": "node dist/index.js", "test:contract": "node --test ../../tests/integration/contract.test.mjs", "test:integration": "node --test --test-concurrency=1 ../../tests/integration/slc001.test.mjs ../../tests/integration/slc002.test.mjs ../../tests/integration/slc002-review.test.mjs", "test": "npm run build && npm run test:contract && npm run test:integration"}
+tests/integration/package.json {"test": "node --test --test-concurrency=1 contract.test.mjs slc001.test.mjs slc002.test.mjs slc002-review.test.mjs"}
+== git diff 4573c46 d7a2111 -- package.json 变化 ==
+diff --git a/services/api/package.json b/services/api/package.json
+index 82d4ad0..3faa393 100644
+--- a/services/api/package.json
++++ b/services/api/package.json
+@@ -13,7 +13,7 @@
+     "migrate": "node dist/cli/migrate.js",
+     "start": "node dist/index.js",
+     "test:contract": "node --test ../../tests/integration/contract.test.mjs",
+-    "test:integration": "node --test --test-concurrency=1 ../../tests/integration/slc001.test.mjs ../../tests/integration/slc002.test.mjs",
++    "test:integration": "node --test --test-concurrency=1 ../../tests/integration/slc001.test.mjs ../../tests/integration/slc002.test.mjs ../../tests/integration/slc002-review.test.mjs",
+     "test": "npm run build && npm run test:contract && npm run test:integration"
+   },
+   "dependencies": {
+diff --git a/tests/integration/package.json b/tests/integration/package.json
+index 653f0de..d7dae14 100644
+--- a/tests/integration/package.json
++++ b/tests/integration/package.json
+@@ -5,7 +5,7 @@
+   "type": "module",
+   "description": "SLC-001/SLC-002 契约与集成测试：真实 PostgreSQL（embedded-postgres）+ services/api 构建产物。身份与数据库夹具仅用于验证切片边界，不代表真实登录验收。",
+   "scripts": {
+-    "test": "node --test --test-concurrency=1 contract.test.mjs slc001.test.mjs slc002.test.mjs"
++    "test": "node --test --test-concurrency=1 contract.test.mjs slc001.test.mjs slc002.test.mjs slc002-review.test.mjs"
+   },
+   "devDependencies": {
+     "ajv": "^8.17.1",
+== README 多实例限制说明 ==
+15:npm test               # build + 契约测试 + 集成测试（slc001 + slc002，串行）
+== services/api/README.md 全文 ==
+# services/api — 服务端（SLC-001 家庭与成员、SLC-002 收纳与资料管理）
+
+TypeScript（strict、NodeNext）+ Fastify 5 + pg 8，手写 SQL，无 ORM（DEC-010）。规约与实现之间只通过 `specs/contracts/openapi.json` 耦合：
+
+- `npm run gen:contract` 从 openapi.json 可复现生成 `src/http/contract.generated.json`（含 sourceSha256）；契约测试会重新生成并逐字节比对，过期即失败。
+- 请求/参数校验用 Ajv 2020（`src/contract.ts`），不使用 Fastify 自带 body schema。处理顺序即法：鉴权 401 → JSON 语法 400 → 家庭资格 404 → 对象可见性 404 → 字段/查询校验 422 → 幂等占用/重放 409 或 201/200 → 版本/状态冲突 409 → 写入。路由层错误（畸形 URL、路径参数超长）发生在任何钩子之前，经 `frameworkErrors` 走同一顺序：未认证 401，其余 400 BAD_REQUEST，必备响应头与 Error 形状不变。
+
+## 命令
+
+```bash
+npm ci                 # 安装（版本由 package-lock.json 锁定）
+npm run build          # 生成契约 + tsc → dist/
+npm run migrate        # 执行迁移（需 DATABASE_URL）；不随服务启动自动执行
+npm start              # 生产入口（见下）
+npm test               # build + 契约测试 + 集成测试（slc001 + slc002，串行）
+node dist/cli/purge.js # 回收站清除任务（需 DATABASE_URL、STORAGE_ROOT；由外部调度定期执行，可重复运行）
+```
+
+集成测试在仓库 `tests/integration/`（独立 npm 包，先在那里 `npm ci`），用 embedded-postgres 启动真实 PostgreSQL，逐响应校验契约：`slc001.test.mjs` 覆盖 AC-001~AC-014，`slc002.test.mjs` 覆盖 AC-101/107/108/113/114/117/118 及会话状态机、游标。身份与数据库状态由夹具构造——这是服务端集成层证据，不是真实登录或真机验收。
+
+## 生产入口的硬约束
+
+`dist/index.js` 需要 `DATABASE_URL`、`CURSOR_SECRET`（≥32 字符）、`STORAGE_ROOT`（原件目录）和 `AUTH_ADAPTER_MODULE`（导出 `default { verify(token): Promise<{accountId}|null> }` 的模块）。DEC-005（登录方式）未决，仓库内**没有**生产适配器；测试夹具适配器只存在于 `tests/integration/harness.mjs`，入口在缺少适配器时拒绝启动。
+
+## 模块
+
+- `http/`：`app.ts`（错误映射：`Error.conflict` 只随 VERSION_CONFLICT；路由级 bodyLimit 兜底 413 + close；其余未预期错误统一 503 不输出细节）、`routes.ts`（SLC-001）、`documents.ts`（SLC-002 十个操作；`completeUpload` 在封装插件内用流式 parser，不影响全局 JSON parser）、`validate.ts`（Ajv 校验 + 部分日期显式日历校验）。
+- `db/`：`migrations.ts`、`repository.ts`（幂等：占键/重放/墓碑）、`documents.ts`（会话状态机、资料字段与回收站流转、keyset 列表）。数据修改 CTE 的结果只能经 `returning` 读回（主查询快照看不到本语句写入的表行）。
+- `media/inspect.ts`：字节级检查——魔数 + 头部结构（JPEG/PNG/WebP 尺寸、PDF 页数），不依赖外部库；类型上限图片 20 MiB、PDF 50 MiB、PDF ≤ 200 页（DEC-015）。
+- `storage/`：`port.ts` 接口 + `localfs.ts` 首版本地目录实现（sha256 寻址、不可变；临时文件 → `commit` 原子落位）。字节不进数据库，只存 `source_files` 元数据。
+- `maintenance/purge.ts`：回收站到期资料（含孤儿原件、幂等键墓碑化）与到期 30 天的未保存上传会话；批 500、`for update skip locked`、每批独立事务；对象删除在提交后尽力而为。
+
+## 关键设计（均源自契约）
+
+- 幂等：单事务内 `insert … on conflict do nothing` 占键 + 业务写入 + 记录响应；并发同键在唯一索引上等待（`lock_timeout` 3s）→ 409 `IDEMPOTENCY_IN_PROGRESS` + `Retry-After`，或重放 201 + `Idempotency-Replayed: true`。作用域 accountId + operationId + familyId；载荷指纹按键规范化（键序无关）。资源清除后其键变墓碑：同键请求一律 404、不重建。
+- 重放前重新验证当前账号对目标家庭的 active 资格；无资格 → 404，不回放缓存。
+- `completeUpload`：PUT 无幂等键；先流式核对长度与摘要、再可解码性，任一不通过即 413/422、会话 `failed` 带原因、不保留字节；通过后先持久化原件再同事务写元数据。同字节重放返回同一资料（`Upload-Replayed: true`），不同字节 409；资料已删除/已清除时重放按 404，客户端不得据此自动重传。
+- 资料：软删除进回收站（`purgeAt = deletedAt + 30 天`），读取/下载/修改统一 404，`restoreDocument` 幂等恢复并 version+1；`PATCH` 每字段一个 action（set/accept/dismiss/clear），`expectedVersion` 乐观并发。
+- 游标：HMAC-SHA256 v2，绑定 accountId/familyId/pageSize/全部过滤条件摘要/首屏快照上界，`(created_at, id)` keyset，TTL 24h，严格 base64url；任何篡改/跨上下文/过期统一 422 `cursor invalid`。
+- 错误：未预期错误（含存储故障）统一 503 且不输出细节（客户端用同一幂等键重试）；`Error.message` 为稳定通用文案，不回显患者、家庭或底层存储信息。
+== [E0] 52be7f4 相对 d7a2111 的改动范围 ==
+ evidence/README.md                 |   6 +-
+ evidence/task-001-contract.json    |   8 +-
+ evidence/task-001-contract.log     |  10 +-
+ evidence/task-001-integration.json |  10 +-
+ evidence/task-001-integration.log  | 439 ++++++++++++++++++++++++++++++-------
+ evidence/task-003-contract.json    |   8 +-
+ evidence/task-003-contract.log     |  10 +-
+ evidence/task-003-integration.json |  10 +-
+ evidence/task-003-integration.log  | 439 ++++++++++++++++++++++++++++++-------
+ evidence/task-004-contract.json    |  14 ++
+ evidence/task-004-contract.log     |  21 ++
+ evidence/task-004-integration.json |  25 +++
+ evidence/task-004-integration.log  | 425 +++++++++++++++++++++++++++++++++++
+ specs/tasks.json                   |   7 +-
+ 14 files changed, 1246 insertions(+), 186 deletions(-)
+== [E1] task-004-contract.json ==
+{
+ "id": "EV-TASK-004-CONTRACT",
+ "layer": "contract",
+ "task": "TASK-004",
+ "spec_digest": "6f0bffd4bd45d118c1b7da2808f1abaeb2dc5d902c21ece281ed0c59444f8fa7",
+ "code_digest": "50357b6a122948161f6efb7c04303d397c4e72e072f4d6ca057d9380169fd9fb",
+ "cases": [],
+ "command": "cd tests/integration && npm ci && cd ../../services/api && npm ci && npm run build && npm run test:contract",
+ "exit_code": 0,
+ "output_path": "evidence/task-004-contract.log",
+ "timestamp": "2026-12-04T20:40:16+08:00",
+ "environment": "Linux x86_64（本机，1 CPU）；Node v24.22.3 (/opt/node-v24.22.3-linux-x64)；PostgreSQL 19.0（embedded-postgres 19.0.0-beta.20，仅测试）；干净检出 git clone → /tmp/fh-clean @ d7a2111（运行前 git status 干净，构建后生成物逐字节未变）；依赖由 services/api/package-lock.json 与 tests/integration/package-lock.json 锁定（npm ci）；无真实认证供应商、无真机",
+ "note": "4 项全部通过（契约 4/4）：生成物新鲜度（重新生成逐字节一致、sourceSha256=4053883bcf0c…，自 CHG-007 起未变——TASK-004 没有契约改动）；生成物覆盖 openapi 全部 21 个操作，其中 SLC-002 操作 11–17 自本任务起有实现引用（路由全部注册）；服务端实际 Ajv 配置接受契约全部示例并拒绝被破坏示例；Idempotency-Key 与 pageSize/cursor 参数校验边界。本层只证明生成物与 openapi.json 一致且运行时校验器可加载契约；AC 用例的运行证据在集成层（task-004-integration）。"
+}
+== [E2] task-004-integration.json ==
+{
+ "id": "EV-TASK-004-INTEGRATION",
+ "layer": "integration",
+ "task": "TASK-004",
+ "spec_digest": "6f0bffd4bd45d118c1b7da2808f1abaeb2dc5d902c21ece281ed0c59444f8fa7",
+ "code_digest": "50357b6a122948161f6efb7c04303d397c4e72e072f4d6ca057d9380169fd9fb",
+ "cases": [
+  "AC-102",
+  "AC-103",
+  "AC-105",
+  "AC-109",
+  "AC-110",
+  "AC-111",
+  "AC-112",
+  "AC-115",
+  "AC-116",
+  "AC-121"
+ ],
+ "command": "cd services/api && npm run test:integration   # node --test --test-concurrency=1 tests/integration/slc001.test.mjs slc002.test.mjs slc002-review.test.mjs",
+ "exit_code": 0,
+ "output_path": "evidence/task-004-integration.log",
+ "timestamp": "2026-12-04T20:40:16+08:00",
+ "environment": "Linux x86_64（本机，1 CPU）；Node v24.22.3 (/opt/node-v24.22.3-linux-x64)；PostgreSQL 19.0（embedded-postgres 19.0.0-beta.20，仅测试）；干净检出 git clone → /tmp/fh-clean @ d7a2111（运行前 git status 干净，构建后生成物逐字节未变）；依赖由 services/api/package-lock.json 与 tests/integration/package-lock.json 锁定（npm ci）；无真实认证供应商、无真机",
+ "note": "slc002-review.test.mjs 14 项全部通过（同一次运行里 slc001 14 项与 slc002 11 项亦通过，共 39/39），识别端口与重复检测器经 startHarness({recognition, duplicateDetector}) 注入、闸门式端口控制完成时机：AC-102 部分确认（只确认成员后原件在该成员下可见、未确认数值保持 pending 且不属于已确认范围）；AC-103 版本冲突（旧版本保存 409 VERSION_CONFLICT 带 conflict 不写入；旧识别任务随后完成只补仍 pending 的字段、不覆盖人工值）；AC-105 重复报告（同报告照片与截图 similar_content、同日同值独立报告并存：确认后同报告计一次、独立报告保留、撤销可恢复）；AC-109 人工值优先（set/accept 字段、批量确认含人工更正、补录；记确认人与时间；资料 version 只因人工写入前进）；AC-110 后台不覆盖人工值（重跑识别后 confirmed/dismissed 一字不变、pending 候选被替换、dismissed 不出现在任何结果集、资料 version 不变）；AC-111 乐观并发（修改、批量确认、重复确认、撤销两次都成功、version 依次前进、各记操作人）；AC-112 版本冲突不写入（修改/批量确认任一项不符/驳回/重复确认/撤销 → 409 带 conflict、无任何写入、批量整批不写）；AC-115 重复折叠（字节相同 → identical_sha256；确认后重复资料在列表与核对队列折叠到主资料；撤销后恢复独立且字段状态不变）；AC-116 未确认不合并（仅有候选时各自独立、不折叠、不合并任何值；已删除或已关联的资料不出现在候选中）；AC-121 删除后旧任务不复活（资料删除后完成的任务丢弃结果 failed/document_deleted；恢复后不出现晚到候选、识别状态如实为失败）。另有支撑用例：requestRecognition 同版本进行中 409/版本前进后可再发起且同资料串行/同键重放原 201/`{}` 与无请求体同一指纹/非法 JSON 400/同键异目标 409；识别失败映射（source_unreadable、任意异常、输出不合规 → failed 且不写一行；partial → 任务与资料记 partial；存储缺原件 → source_unreadable）；进程重启恢复（processing 中断的任务启动时重新入队并完成；进行中任务唯一索引兜底）；操作 11–17 处理顺序（401 先于一切、他家庭/无资格/回收站 404、字段与查询校验 422、JSON 语法 400、同键异 payload 409、状态冲突 409）。每个响应都经契约校验。识别端口为 DEC-012 的确定性替身或测试注入的假端口：只验证状态迁移与数据规则，不代表真实 OCR 识别质量（识别质量试验待打码照片与费用确认）；本机 embedded-postgres 真实运行，不代表真实登录（DEC-005 未决）或真机验收。"
+}
+== [E3] task-004-contract.log ==
+
+> family-health-api@0.1.0 build
+> node scripts/gen-contract.mjs && tsc -p tsconfig.json
+
+contract.generated.json: 21 operations, source 4053883bcf0c…
+
+> family-health-api@0.1.0 test:contract
+> node --test ../../tests/integration/contract.test.mjs
+
+✔ 生成物新鲜：重新生成与入库文件逐字节一致，sourceSha256 与 openapi.json 一致 (313.555886ms)
+✔ 生成物覆盖 openapi 全部操作：路径、方法、参数、状态码与响应头 (6.649371ms)
+✔ 运行时 Ajv 接受契约全部示例，并拒绝被破坏的示例 (2099.171315ms)
+✔ 参数校验器：Idempotency-Key 与 pageSize 的格式与边界 (302.743238ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3376.985163
+== [E4] task-004-integration.log 结构 ==
+
+> family-health-api@0.1.0 test:integration
+> node --test --test-concurrency=1 ../../tests/integration/slc001.test.mjs ../../tests/integration/slc002.test.mjs ../../tests/integration/slc002-review.test.mjs
+
+[pg] The files belonging to this database system will be owned by user "t3dev".
+This user must also own the server process.
+
+[pg] The database cluster will be initialized with this locale configuration:
+  locale provider:   libc
+  LC_COLLATE:  en_US.UTF-8
+  LC_CTYPE:    en_US.UTF-8
+  LC_MESSAGES: en_US.utf8
+  LC_MONETARY: en_US.UTF-8
+  LC_NUMERIC:  en_US.UTF-8
+  LC_TIME:     en_US.UTF-8
+The default database encoding has accordingly been set to "UTF8".
+The default text search configuration will be set to "english".
+
+Data page checksums are enabled.
+
+fixing permissions on existing directory /tmp/fh-pg-cKys8T ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... [pg] posix
+selecting default "max_connections" ... [pg] 100
+[pg] selecting default "shared_buffers" ... [pg] 128MB
+selecting default time zone ... [pg] Asia/Shanghai
+creating configuration files ... [pg] ok
+[pg] running bootstrap script ... [pg] ok
+performing post-bootstrap initialization ... [pg] ok
+[pg] syncing data to disk ... [pg] ok
+...
+0
+0
+== RESULT 行 ==
+418:ℹ tests 39
+420:ℹ pass 39
+421:ℹ fail 0
+== [E5] 39 个用例标题（绑定日志）==
+✔ AC-001 家庭与管理员同事务：201 且家庭与当前账号 active/admin 资格同时可见 (3297.311199ms)
+✔ AC-002 缺失或失效身份：任何操作 401、不写数据、不回显其他家庭信息 (524.284874ms)
+✔ AC-003 患者不依赖账号：普通成员仅提供称呼即可创建并读取；同名不合并不 (395.555306ms)
+✔ AC-004 隔离列表与空列表：全部 items 属路径家庭；空家庭为空数组与 null 游标 (303.455823ms)
+✔ AC-005 跨家庭路径和混搭 ID：统一 404，与不存在对象不可区分，无写入 (574.133957ms)
+✔ AC-006 资格撤销优先于重放：同键重放与再次读写均 404，不回放缓存 (194.778457ms)
+✔ AC-007 同键同载荷重放：201 原对象与原响应，数量不增加，授权重新验证 (106.757503ms)
+✔ AC-008 同键不同载荷：409 IDEMPOTENCY_CONFLICT，原对象不变 (259.922295ms)
+✔ AC-009 游标不能跨上下文：他人/篡改/页大小不一致 → 422；无家庭权限先 404 (242.506644ms)
+✔ AC-010 请求字段不能提升权限：未知只读字段/非法日期/空白称呼 → 422；格式错误 JSON → 400 (410.478161ms)
+✔ AC-011 幂等并发：同键同载荷同时请求最终只有一个对象 (3458.107811ms)
+✔ AC-012 创建事务失败：503 不暴露底层信息，无残留；恢复后仅创建一份 (120.520864ms)
+✔ AC-013 不同账号键不串用：各自独立对象与管理员资格，不能回放对方结果 (110.909902ms)
+✔ AC-014 稳定分页：首屏快照上界内按 (createdAt, id) 升序不重不漏；新增项只在新首屏出现 (90.726387ms)
+✔ AC-102 部分确认：只确认成员后原件可在该成员下找到；未确认数值保持 pending，不属于已确认范围 (4275.573331ms)
+✔ AC-109 人工值优先：set/accept 字段、批量确认（含人工更正）、补录；记确认人与时间；资料 version 只因人工写入前进 (592.901792ms)
+✔ AC-110 后台不覆盖人工值：重跑识别后 confirmed/dismissed 一字不变、pending 候选被替换、dismissed 不出现在任何结果集、资料 version 不变 (406.991196ms)
+✔ requestRecognition：同版本进行中 → 409 STATE_CONFLICT；版本前进后可再发起且同资料串行；同键重放原 201；空体与带 Content-Type 的空体都受理；输出校验与失败映射 (3812.341833ms)
+✔ AC-103 版本冲突：旧版本保存 → 409 VERSION_CONFLICT 带 conflict 且不写入；旧识别任务随后完成只补仍 pending 的字段，不覆盖人工值 (2653.562083ms)
+✔ AC-121 删除后旧任务不复活：资料删除后完成的任务丢弃结果（failed/document_deleted）；恢复后不出现晚到候选，识别状态如实为失败 (3425.477332ms)
+✔ 识别失败映射：端口抛 source_unreadable / 任意异常 / 输出不合规 → 任务 failed、资料状态同步、不写一行候选；partial → 任务与资料记 partial (3476.273842ms)
+✔ 进程重启恢复：中断在 processing 的任务在启动时重新入队并完成；多实例互斥由 partial 唯一索引兜底 (198.389055ms)
+✔ AC-111 乐观并发：后者刷新后携带新版本（修改、批量确认、重复确认、撤销）两次都成功、version 依次前进、各记操作人 (814.416352ms)
+✔ AC-112 版本冲突不写入：旧版本的修改/批量确认（任一项不符）/驳回/重复确认/撤销 → 409 VERSION_CONFLICT 带 conflict，无任何写入；批量确认整批不写 (541.559163ms)
+✔ AC-115 重复折叠：字节相同的两份 → identical_sha256；确认后重复资料在列表与核对队列折叠到主资料；撤销后恢复独立且字段状态不变 (560.853179ms)
+✔ AC-116 未确认不合并：仅有候选时各自独立、不折叠、不合并任何值；已删除或已关联的资料不出现在候选中 (309.923247ms)
+✔ AC-105 重复报告：同报告照片与截图（similar_content）与同日同值独立报告并存：确认后同报告计一次、独立报告保留；撤销可恢复来源 (2717.862463ms)
+✔ 操作 11–17 处理顺序：401 先于一切；他家庭/无资格/回收站 → 404；字段与查询校验 422；JSON 语法 400；同键异 payload 409；状态冲突 409 (1780.079994ms)
+✔ AC-107 原件可靠保存：声明→上传 200；大小/摘要/页数/尺寸与真实字节一致；原件可逐字节取回；同字节重放不重复落库 (3737.775866ms)
+✔ AC-107 PDF 原件：页数按页对象计数写入；多页 PDF 一次上传整份引用 (65.006061ms)
+✔ AC-108 字节不符不落库：长度/摘要/类型/不可解码/超限/超页 各自 413/422，会话 failed 带原因，无残留字节与资料；修正后同会话可重试成功 (1274.194844ms)
+✔ AC-108 Content-Type 与声明不符：422 + failed(media_type_mismatch)，字节不落盘；会话 saved 后同字节重放、异字节 409，不再改变会话 (588.562219ms)
+✔ AC-101 可靠保存：上传响应丢失后重试只得到一份可读原件；识别未接入不影响保存；校验不通过绝不报已保存 (164.217569ms)
+✔ AC-113 改归属：clear→待归档、set→成员丙，列表按归属随之变化；改到他家庭患者 404 且不变更；版本不符 409 VERSION_CONFLICT (1064.107279ms)
+✔ AC-114 删除后不可见：读详情/下载/列表统一 404 或不列出；30 天内恢复原样回到在档 version+1；已清除不可恢复 404 (856.420354ms)
+✔ AC-117 家庭共同可见：甲上传的资料，乙可读、改、删、恢复并各记录操作人；同家庭没有只对上传者可见的资料 (209.793109ms)
+✔ AC-118 跨家庭隔离：家庭乙用甲的会话/资料/原件 ID 访问统一 404 且不可区分；撤销资格后旧会话不能再提交；异账号同键重放不泄密 (829.277309ms)
+✔ 上传会话状态机：cancel 后提交 409、saved 后 cancel 409、到期 expired；过期会话清除后同键为新会话；存储不可用 503 且可用同会话重试 (928.275339ms)
+✔ listDocuments 游标：翻页无重复无遗漏；篡改/跨账号/跨家庭/换过滤条件/换页大小的游标一律 422 cursor invalid (743.576455ms)
+共 39 行
+== fingerprint.ts ==
+// 请求 JSON 的规范化指纹：键递归排序，数组保序；数值/字符串原样。键顺序不同视为同一载荷。
+import { createHash } from 'node:crypto';
+
+export function canonicalJson(value: unknown): string {
+  return JSON.stringify(sortKeys(value));
+}
+
+function sortKeys(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(sortKeys);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.keys(value as Record<string, unknown>).sort().map(k => [k, sortKeys((value as Record<string, unknown>)[k])]));
+  }
+  return value;
+}
+
+export function fingerprint(body: unknown): string {
+  return createHash('sha256').update(canonicalJson(body), 'utf8').digest('hex');
+}
+== contract.ts 前 80 行 ==
+// 从 openapi.json 生成的契约（scripts/gen-contract.mjs）驱动请求校验与 Ajv 错误 → Violation 映射。
+import { Ajv2020 } from 'ajv/dist/2020.js';
+import addFormatsDefault from 'ajv-formats';
+import type { AnySchema, AnySchemaObject, ErrorObject, Plugin, ValidateFunction } from 'ajv';
+import contract from './http/contract.generated.json' with { type: 'json' };
+import { ApiError, type Violation, type ViolationReason } from './errors.js';
+
+export type OperationId = Extract<keyof typeof contract.operations, string>;
+export interface Operation {
+  method: string;
+  path: string;
+  parameters: { name: string; in: string; required: boolean; schema: AnySchemaObject }[];
+  request: AnySchemaObject | null;
+  responses: Record<string, { description: string; headers: Record<string, { schema: AnySchema; required: boolean }>; schema: AnySchema | null }>;
+}
+
+const ops = contract.operations as unknown as Record<string, Operation>;
+export const sourceSha256: string = contract.sourceSha256;
+
+// ajv-formats 是 CJS 包但 d.ts 用 ESM 语法；NodeNext 下默认导入的类型是模块命名空间，运行时却是函数本身。
+const addFormats = ((addFormatsDefault as unknown as { default?: Plugin<unknown> }).default ?? addFormatsDefault) as Plugin<unknown>;
+
+export function makeAjv(): Ajv2020 {
+  // verbose：错误对象携带 data，供 minLength 判定“空串=缺失”；只在出错时有开销
+  const ajv = new Ajv2020({ strict: false, allErrors: true, verbose: true });
+  addFormats(ajv);
+  return ajv;
+}
+
+function fieldName(e: ErrorObject): string {
+  if (e.keyword === 'required') return String(e.params.missingProperty);
+  if (e.keyword === 'additionalProperties') return String(e.params.additionalProperty);
+  return e.instancePath.replace(/^\//, '').replaceAll('/', '.') || 'body';
+}
+
+/** Ajv 错误 → 契约 Violation。只暴露字段路径，不暴露值。 */
+export function toViolations(errors: ErrorObject[] | null | undefined): Violation[] {
+  const out: Violation[] = [];
+  // anyOf/oneOf（DocumentPatch 的字段动作、PartialDate 等）：各分支的子错误只保留合成错误本身，
+  // 字段名定位到该字段并统一 invalid；否则会把每个分支的 required 都报出来，既误导又可能暴露结构。
+  const list = errors ?? [];
+  const composite = list.some(e => e.keyword === 'anyOf' || e.keyword === 'oneOf');
+  const visible = composite ? list.filter(e => !/\/(anyOf|oneOf)\/\d+\//.test(e.schemaPath ?? '')) : list;
+  for (const e of visible) {
+    const field = fieldName(e);
+    let reason: ViolationReason;
+    switch (e.keyword) {
+      case 'required':
+        reason = 'required';
+        break;
+      case 'additionalProperties':
+        reason = 'unknown_field';
+        break;
+      case 'maxLength':
+      case 'maxItems':
+        reason = 'too_long';
+        break;
+      case 'minLength':
+        reason = e.data === '' ? 'required' : 'out_of_range';
+        break;
+      case 'minimum':
+      case 'maximum':
+      case 'exclusiveMinimum':
+      case 'exclusiveMaximum':
+        reason = 'out_of_range';
+        break;
+      default:
+        reason = 'invalid';
+    }
+    // 同一字段只保留一条，按信息量取最具体的原因（如空串同时触发 pattern 与 minLength → required）
+    const rank: Record<ViolationReason, number> = { required: 0, unknown_field: 1, too_long: 2, out_of_range: 3, invalid: 4 };
+    const existing = out.find(x => x.field === field);
+    if (!existing) out.push({ field, reason });
+    else if (rank[reason] < rank[existing.reason]) existing.reason = reason;
+  }
+  return out;
+}
+
+const cache = new Map<string, ValidateFunction>();
+function validator(key: string, schema: AnySchema): ValidateFunction {
+== 删除已折叠重复资料是否有测试 ==
+tests/integration/slc002-review.test.mjs:462:    // 冲突后旧版本同样不能确认观察值/重复关联（见 AC-112）
+== 查 deleteDocument 与 duplicate_links 交错的测试 ==
+123:    assert.equal(doc.duplicateOf, null);
+124:    assert.deepEqual(doc.duplicates, []);
+143:    assert.equal(detail.body.duplicateLink, null);
+---
+services/api/src/http/review.ts:300:      await obs.dissolveDuplicateLink(client, primary.id);
+services/api/src/db/observations.ts:235:export async function dissolveDuplicateLink(q: Queryable, documentId: string): Promise<{ primaryDocumentId: string; duplicateDocumentId: string } | null> {
+services/api/src/http/documents.ts:427:      const link = await obs.dissolveDuplicateLink(client, doc.id);
+== slc002.test.mjs AC-114 摘要 ==
+// SLC-002 集成测试：AC-101、AC-107、AC-108、AC-113、AC-114、AC-117、AC-118，逐条对应 specs/acceptance.json。
+// 身份与数据库状态由夹具构造；这是服务端集成层证据，不是真实登录或真机验收。
+// 图片夹具为公开图标/样式图（非病历照片），以 base64 内嵌并在加载时核对 sha256；PDF 夹具由代码生成。
+import { test, before, after } from 'node:test';
+import assert from 'node:assert';
+import { PassThrough } from 'node:stream';
+import { readdir } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { purgeDueDocuments, purgeExpiredUploadSessions } from '../../services/api/dist/maintenance/purge.js';
+== routes.ts 中 review 路由注册 ==
+7:import { registerRoutes } from './routes.js';
+9:import { reviewRoutes } from './review.js';
+135:  registerRoutes(app, { pool: deps.pool, cursorSecret: deps.cursorSecret });
+137:  await app.register(reviewRoutes, { pool: deps.pool, executor, detector: deps.duplicateDetector ?? new DeterministicStandIn() });
+== contract.ts validateResponse/validateBody/validateParam ==
+function validator(key: string, schema: AnySchema): ValidateFunction {
+  const cached = cache.get(key);
+  if (cached) return cached;
+  const v = makeAjv().compile(schema);
+  cache.set(key, v);
+  return v;
+}
+
+export function operation(id: OperationId): Operation {
+  const op = ops[id];
+  if (!op) throw new Error(`未知 operationId: ${id}`);
+  return op;
+}
+
+export function parameter(id: OperationId, location: 'header' | 'query' | 'path'): Record<string, Operation['parameters'][number]> {
+  return Object.fromEntries(operation(id).parameters.filter(p => p.in === location).map(p => [p.name, p]));
+}
+
+/** 校验单个参数（原始字符串），失败返回 Violation，字段名用参数名。 */
+export function validateParam(id: OperationId, location: 'header' | 'query' | 'path', field: string, raw: string): Violation[] {
+  const schema = operation(id).parameters.find(p => p.in === location && p.name === field)?.schema;
+  if (!schema) throw new Error(`契约未定义参数: ${id} ${location} ${field}`);
+  // 缓存键含操作与位置：不同操作的同名参数 schema 可以不同，不能静默复用
+  const v = validator(`param:${id}:${location}:${field}`, schema);
+  if (raw === '') return [{ field, reason: 'required' }];
+  let value: unknown = raw;
+  if (schema.type === 'integer') {
+    if (!/^(0|-?[1-9]\d*)$/.test(raw)) return [{ field, reason: 'invalid' }];
+    value = Number(raw);
+  }
+  // 查询串里只有字符串：布尔参数只接受 true/false 的字面拼写，其余 invalid
+  if (schema.type === 'boolean') {
+    if (raw === 'true') value = true;
+    else if (raw === 'false') value = false;
+    else return [{ field, reason: 'invalid' }];
+  }
+  return v(value) ? [] : toViolations(v.errors).map(x => ({ ...x, field }));
+}
+
+/** 校验请求体（已解析 JSON）。未知字段由 additionalProperties:false 拒绝。 */
+export function validateBody(id: OperationId, body: unknown): Violation[] {
+  const op = operation(id);
+  if (!op.request) return [];
+  const v = validator(`body:${id}`, op.request);
+  return v(body) ? [] : toViolations(v.errors);
+}
+
+/** 响应校验供测试使用（生产路径不校验响应，避免开销）。 */
+export function validateResponse(id: OperationId, status: number, body: unknown): Violation[] | null {
+  const r = operation(id).responses[String(status)];
+  if (!r?.schema) return [{ field: 'response', reason: 'invalid' }];
+  const v = validator(`response:${id}:${status}`, r.schema);
+  return v(body) ? null : toViolations(v.errors);
+}
+== evidence/README.md TASK-004 段 ==
+7:task-001-review.json/.log 与 reviews/001-implementation.md 是第一轮独立审查（claude-sonnet-5-5，verdict ready，IR1-01~06）；task-001-review-2.* 与 reviews/001-implementation-2.md 是第二轮复审（IR1-01/02/03/05/06 resolved，新增 IR2-01/02）；task-001-review-3.* 与 reviews/001-implementation-3.md 是第三轮复审（核实 IR2-01，新增 IR3-01）；task-001-review-4.* 与 reviews/001-implementation-4.md 是 CHG-004 后第四轮（verdict blocked：IR4I-01 记录声称的 harness 契约驱动改造不存在；已修复）；task-001-review-5.* 与 reviews/001-implementation-5.md 是第五轮复核（verdict ready：IR4I-01/03 resolved，IR4I-02 随 CHG-004 收口）；task-001-review-6.* 与 reviews/001-implementation-6.md 是 CHG-005 后第六轮（verdict ready：契约/实现/测试零改动，证据重绑到新规约）；task-001-review-7.* 与 reviews/001-implementation-7.md 是 CHG-006 后第七轮（verdict ready：TASK-001 范围唯一变化是重新生成的 contract.generated.json，SLC-001 四操作与 16 个引用组件逐字节未变、共享 Error 仅加性放宽，审查员独立复现生成物与 4/4 + 14/14）；task-001-review-8.json 与 reviews/001-implementation-8.md 是 TASK-003 实现提交 2e0d704 后的第八轮增量（verdict ready：TASK-001 与 TASK-003 同范围，SLC-001 四操作行为未变、slc001 14/14、重跑与重绑证据一致；日志与 TASK-003 第一轮共用 evidence/task-003-review.log）；task-001-review-9.json 与 reviews/001-implementation-9.md 是 CHG-007 与 IR3-01 修复提交 41dcd39 后的第九轮增量（verdict ready：SLC-001 四操作行为未变、authenticate() 为恒等重构、AC-010 新增断言被两组变异证明钉住、独立重跑 4/4 + 25/25 与重绑证据一致；日志与 TASK-003 第二轮共用 evidence/task-003-review-2.log）。审查记录同样绑定 spec_digest 与该任务范围的 code_digest，修复后即过期，仅作追溯；当前有效、被 TASK-001 引用的是 task-001-review-9（review-8 绑旧摘要，仅作追溯）。TASK-004 实现提交 d7a2111 后 contract/integration 再次重绑到 code_digest 50357b6a…（同一次干净检出运行，契约 4/4、集成 39/39；SLC-001 行为断言未变），独立审查记录待下一轮增量审查换绑（task-001-review-9 绑 fc390c6a…，暂仅作追溯）。此前 contract/integration 证据按 TASK-001 范围摘要 fc390c6a… 重生成（CHG-007 规约批次与实现提交 41dcd39 后，在干净检出 41dcd39 上与 TASK-003 同一次运行：契约 4/4、集成 25/25；825b7906…、8f7c3ca3…、268fc33a…、5ed2d4bb… 等旧版本与更早的全量摘要 1eba3783… 见 git 历史）。仍 open 的非阻断项：IR9I-01（info，共享层与 TASK-003 第二轮 IR3-05/IR3T-04 同源：框架错误日志含攻击者路径文本、AC-010 直连注入块两项 harness 检查未断言，接受备查）、IR2-02（缓存键无回归断言，固有限制）、IR4-04 与同族的 IR5-04（范围外/排除面不作废，有意边界）、IR7I-03（生成器 deref 丢弃 $ref 同级键，纯文档字段，接受为既有语义）；IR8I-01 已随 IR3-01 在 41dcd39 解决（第九轮核实）；IR1-04、IR3-01 已在 CHG-004 解决，IR4-03、IR3-05 已在 CHG-005 解决；规约检查工具的 IR5-01（low）/IR5-02/03（info）已在 CHG-006 关闭（tools/check_specs.py 加固，见 changes/006 与 reviews/001-slice-readiness.json 的 resolution）。
+8-
+9:TASK-003（SLC-002 服务端收纳与资料管理）已产生 contract、integration、independent_review 三层证据，任务 done；AC 状态保持 specified（夹具身份、临时目录存储，不代表真实登录、对象存储或真机）。task-003-contract.json/.log（EV-TASK-003-CONTRACT，layer=contract）：生成物新鲜度与覆盖面（21 个操作，SLC-002 的 17 个自此有实现引用）、运行时校验器接受契约示例。task-003-integration.json/.log（EV-TASK-003-INTEGRATION，layer=integration）：slc002.test.mjs 11 项逐条对应 AC-101/107/108/113/114/117/118，另有上传会话状态机（cancel/到期/清除/存储故障 503）与 listDocuments 游标两个支撑用例；每个响应经契约校验。task-003-review.json 与 reviews/003-implementation.md 是第一轮独立审查（claude-sonnet-5-5，verdict ready，无阻断项；含三组变异验证与畸形 URL 探针）。第一轮三者绑定 spec_digest f0a03e04… 与 TASK-003 范围 code_digest 825b7906…（实现提交 2e0d704，证据提交 aca7ca3；与 TASK-001 同范围同值；现仅作追溯）。CHG-007（规约批次 bf63966 + 修复实现 41dcd39）后：task-003-contract/integration 在干净检出 41dcd39 重新生成（与 TASK-001 同一次运行，契约 4/4、集成 25/25）；task-003-review-2.json 与 reviews/003-implementation-2.md 是第二轮增量独立审查（verdict ready：IR3-01/IR3T-01/IR3T-03 修复属实、三组变异均变红；IR3-02/IR3-04 以规约澄清处理、与实现一致），当前有效、被 TASK-003 引用的是 task-003-review-2.json（累计 findings 在其中）；三者均绑定 spec_digest 6f0bffd4… 与 code_digest fc390c6a…。TASK-004 实现提交 d7a2111 后 contract/integration 再次重绑到 code_digest 50357b6a…（同一次干净检出运行，契约 4/4、集成 39/39；操作 1–10 行为断言未变），独立审查记录待下一轮增量审查换绑（task-003-review-2 绑 fc390c6a…，暂仅作追溯）。第一轮登记的 IR3-01（medium，畸形 URL 缺必备响应头且非 Error 契约体）、IR3T-01（low，重放遇已删除/已清除资料 404 无用例）、IR3T-03（info，注释误导）已在 41dcd39 修复并经第二轮核实；IR3-02（low，verifying 会话状态不可达）与 IR3-04（info，restoreDocument 重放读法）以规约澄清处理（CHG-007）。仍 open 的 info 备查项：IR3-03（竞态路径孤儿存储对象，GC 巡检预留未启用）、IR3T-02（SLC-002 幂等冲突/并发与 v1/v2 游标互斥仅由共享机制与代码判别覆盖）、IR3-05（框架错误日志含攻击者可控路径文本，仅入服务端日志）、IR3T-04（AC-010 直连注入块未断言 requestId 与 X-Request-Id 相等及头长度，留待下次触碰 tests/integration）；IR3-06（重绑证据 environment 重复句）已清理。识别相关字段只建模不实现，识别端口与操作 11–17 留 TASK-004。
+10-
+11:TASK-004（SLC-002 服务端识别核对与重复关联，进行中）已产生 contract 与 integration 两层证据，independent_review 层待第一轮独立审查后补齐。实现提交 d7a2111：操作 11–17（requestRecognition、confirmObservations、createObservation、dismissObservation、listDuplicateSuggestions、confirmDuplicate、removeDuplicate）、识别端口与确定性替身（DEC-012）、API 进程内执行器（每资料串行链、重启 requeue、端口输出不合规按 recognition_unavailable 不写一行）、迁移 v3。task-004-contract.json/.log（EV-TASK-004-CONTRACT，layer=contract）：生成物新鲜度（sourceSha256 自 CHG-007 起未变，本任务无契约改动）、21 个操作全部有实现引用、运行时校验器接受契约示例。task-004-integration.json/.log（EV-TASK-004-INTEGRATION，layer=integration）：slc002-review.test.mjs 14 项逐条对应 AC-102/103/105/109/110/111/112/115/116/121，另有 requestRecognition 串行/重放/空体、识别失败映射、进程重启恢复、操作 11–17 处理顺序四个支撑用例；识别端口与重复检测器经 startHarness({recognition, duplicateDetector}) 注入，闸门式端口控制完成时机；只验证状态迁移与数据规则，**不代表真实 OCR 识别质量**（替身与假端口；识别质量试验待打码照片与费用确认）。两者与 TASK-001/TASK-003 的 contract/integration 重绑是同一次干净检出运行（/tmp/fh-clean @ d7a2111，契约 4/4、集成 39/39），均绑定 spec_digest 6f0bffd4… 与同范围 code_digest 50357b6a…（TASK-001/003/004 allowed_paths 相同）。AC 状态保持 specified（夹具身份、临时目录存储、替身识别）。
+12-
+13-TASK-002（SLC-001 Android 客户端首切片，进行中）已产生 integration 与 independent_review 两层证据，**device 层仍缺**：task-002-integration.json/.log（EV-TASK-002-INTEGRATION，layer=integration）是客户端代码对真实 services/api 的集成验证（单元 36 + 集成 14 + 应用层单元 4），cases 只声明 AC-003/004/005，不代表真机；task-002-review.json/.log 与 reviews/002-implementation{,-2,-3,-4}.md 是前四轮独立审查（claude-sonnet-5-5：第 1 轮 blocked，第 2/3/4 轮 ready）；task-002-review-5.log 与 reviews/002-implementation-5.md、task-002-review-6.log 与 reviews/002-implementation-6.md 是 CHG-006 后的第 5/6 轮增量审查（均 ready）；task-002-review-7.log 与 reviews/002-implementation-7.md 是 CHG-007 后的第七轮增量审查（verdict ready：范围零改动、重绑证据经服务器一次性克隆独立复跑一致、指令①文档处理属实、IR5A-02 确认关闭；当前有效、被 TASK-002 引用的是 task-002-review-7.json，累计 29 条 findings 在其中）。integration 证据与第七轮记录均绑定当前 spec_digest 6f0bffd4… 与 TASK-002 范围的 code_digest 2cab66ef…（Android 代码自 0fa77df 起零改动：74fada0 为设备运行器来源记录，0fa77df 为第五轮 IR5A-01/04 的修复；integration 证据在 CHG-007 后按服务器工作克隆干净检出 41dcd39 重跑，单元 36 + 集成 14 + 应用层 4，RESULT PASS）。JVM 排练（Robolectric）报告不入本目录、不作证据。设备层口径自 CHG-006（DEC-011）起：TASK-002 的 device 证据是 AC-403「Android 模拟器三模式」（normal/large-font/talkback），`evidence/task-002-device.json` 的 cases 必须是 `["AC-403"]`、environment 必须写明 AVD 配置、`ro.build.fingerprint`、有无 KVM、启动命令、TalkBack 来源与 sha256（运行器会在日志里打印 `[device] 来源: …` 一行，须原样附上）；模拟器证据不得写成真机，AC-401（真机）原文不动、留给 SLC-005 发布前验收。拿到 device 证据并经 IR2-18 确认前 TASK-002 不会 done，AC 状态保持 specified。仍 open 的非阻断项：IR2-05/07/11（接受为边界）、IR2-06（已以 DEC-021「客户端幂等键只在进程内存活」写入规约关闭）、IR2-18（亮屏/锁屏行为待设备层）、IR2-19/20（运行器日志精度，挂起到下次触碰运行器）、IR5A-02 已于第七轮审查确认关闭（原为「未入库的 VM-0-3 提示词过期须重新生成后再派工」；2026-12-04 用户指示彻底取消该派工安排，提示词与过期副本已移除、不再派工）；IR5A-01/03/04 与 IR6A-01/02 已处理（IR6A-01/02 为第六轮审查后的纯文档改写，第七轮审查员复核确认），第七轮新增的 IR7A-01（门禁中间态）、IR7A-02（本 README 三段滞后）、IR7A-03（runbook §2 旧摘要）已在收口提交处理，清单见 task-002-review-7.json 的 findings 与 specs/tasks.json 的 TASK-002 note。来源记录的新代码只在假 adb 上演练过，尚未在任何真实 Android 系统上执行。VM-0-3 模拟器派工安排已按用户指示整体取消：不再有预生成提示词或派工计划，device 证据等用户指定具备 Android 模拟器的环境后按 docs/device-emulator-runbook.md 执行。
+14-
+15-将来的证据JSON必须有：id、layer、task、spec_digest、code_digest、cases、command、exit_code、output_path、timestamp、environment。layer取spec_check/contract/integration/device/independent_review。output_path为仓库内实际输出文件；code_digest 绑定该任务 allowed_paths 范围内的代码清单子集（CHG-004 起；此前绑定全量清单），代码清单内出现符号链接时摘要不可信、门禁响亮失败（CHG-005）；未实现时不能提交产品完成证据。code_digest 须在**未跑过构建的干净检出**上复算：被 .gitignore 忽略的本地产物（apps/android/.kotlin/、local.properties）自 CHG-006 起在代码清单的排除项里（specs/snapshot-inputs.json，自测 test_local_build_products_do_not_change_code_digest 承重），同一提交在「编译过的树」与「干净树」里摘要相同。
+16-
+17-独立审查另保存 findings 和 reviewer，不能仅用一个 exit_code 自证；日志语义、来源及是否独立仍需人工或独立Agent核验。此目录不保存真实患者资料、凭证或完整模型输入。
+18-
+19-baseline-check-003.json 与 baseline-check-003.log 是 CHG-003 重绑（digest 82fffdbb…）时的归档记录，baseline-check-004.json 与 baseline-check-004.log 是 CHG-004 重绑（digest 1725eccf…）时的归档记录，baseline-check-005.json 与 baseline-check-005.log 是 CHG-005 重绑（digest 65e2ef64…）时的归档记录，均已过期，仅供追溯。
+== [E6] /tmp/fh-clean 只读参考状态 ==
+d7a2111ccbd8eb46d1a107653d51cd243fe05f41
+== [F0] 开始独立复跑：克隆副本 ==
+d7a2111ccbd8eb46d1a107653d51cd243fe05f41
+== [F2] 副本契约测试结果 ==
+✔ 生成物新鲜：重新生成与入库文件逐字节一致，sourceSha256 与 openapi.json 一致 (331.935652ms)
+✔ 生成物覆盖 openapi 全部操作：路径、方法、参数、状态码与响应头 (5.027032ms)
+✔ 运行时 Ajv 接受契约全部示例，并拒绝被破坏的示例 (2409.527647ms)
+✔ 参数校验器：Idempotency-Key 与 pageSize 的格式与边界 (281.421886ms)
+ℹ tests 4
+ℹ pass 4
+ℹ fail 0
+== [F3] 构建后生成物逐字节检查 ==
+a02bda5fb8555aef52dbc62feba135a59a3b924b744cdbd919e0b5df5f8c405e  services/api/src/http/contract.generated.json
+== [E7] task-001/003 重绑证据关键行 ==
+--- task-001 integration.json 摘要字段 ---
+50357b6a12294816 0 2026-12-04T20:40:16+08:00 | note 前60字: slc001 14 项 + slc002 11 项全部通过（集成 25/25），日志为同一次运行（两文件串行）。SLC-
+50357b6a12294816 0 2026-12-04T20:40:16+08:00
+--- task-001-integration.log 尾部计数 ---
+ℹ tests 39 ℹ pass 39 ℹ fail 0 
+--- task-003 integration.json 摘要字段 ---
+50357b6a12294816 0 2026-12-04T20:40:16+08:00 | note 前60字: slc002.test.mjs 11 项全部通过（同一次运行里 slc001 14 项亦通过，共 25/25）：AC-1
+50357b6a12294816 0 2026-12-04T20:40:16+08:00
+--- task-003-integration.log 尾部计数 ---
+ℹ tests 39 ℹ pass 39 ℹ fail 0 
+== [E8] 四份 timestamp 是否同一运行（一致）==
+  "timestamp": "2026-12-04T20:40:16+08:00",
+  "timestamp": "2026-12-04T20:40:16+08:00",
+  "timestamp": "2026-12-04T20:40:16+08:00",
+  "timestamp": "2026-12-04T20:40:16+08:00",
+  "timestamp": "2026-12-04T20:40:16+08:00",
+  "timestamp": "2026-12-04T20:40:16+08:00",
+== [F4] 独立复跑结果 ==
+INTEGRATION_EXIT=0
+ℹ tests 39
+ℹ suites 0
+ℹ pass 39
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ duration_ms 72662.818542
+== [F5] 与绑定日志 39 个标题逐条比对（忽略耗时）==
+TITLES_IDENTICAL（39/39 一致）
+== [F6] 副本集成日志退出码与未通过检查 ==
+0
+== [G-MUT1] 去掉 completeTask 只写 pending 字段的 case when（覆盖人工值）==
+mut1: 已变异 db/recognition.ts（4 处）
+BUILD_OK
+MUT1_EXIT=1
+ℹ tests 14
+ℹ pass 12
+ℹ fail 2
+✖ AC-110 后台不覆盖人工值：重跑识别后 confirmed/dismissed 一字不变、pending 候选被替换、dismissed 不出现在任何结果集、资料 version 不变 (382.304127ms)
+✖ AC-103 版本冲突：旧版本保存 → 409 VERSION_CONFLICT 带 conflict 且不写入；旧识别任务随后完成只补仍 pending 的字段，不覆盖人工值 (2643.732366ms)
+✖ failing tests:
+✖ AC-110 后台不覆盖人工值：重跑识别后 confirmed/dismissed 一字不变、pending 候选被替换、dismissed 不出现在任何结果集、资料 version 不变 (382.304127ms)
+== [G-MUT1-控制组] 还原后应复绿 ==
+0
+BUILD_OK
+MUT1C_EXIT=0
+ℹ tests 14
+ℹ pass 14
+ℹ fail 0
+== [G-MUT2] 去掉资料删除/清除后丢弃结果的判断 ==
+mut2: 已变异 db/recognition.ts（1 处）
+BUILD_OK
+MUT2_EXIT=1
+ℹ tests 14
+ℹ pass 13
+ℹ fail 1
+✖ AC-121 删除后旧任务不复活：资料删除后完成的任务丢弃结果（failed/document_deleted）；恢复后不出现晚到候选，识别状态如实为失败 (3090.066513ms)
+✖ failing tests:
+✖ AC-121 删除后旧任务不复活：资料删除后完成的任务丢弃结果（failed/document_deleted）；恢复后不出现晚到候选，识别状态如实为失败 (3090.066513ms)
+== [G-MUT2-控制组] 还原后应复绿 ==
+BUILD_OK
+MUT2C_EXIT=0
+ℹ tests 14
+ℹ pass 14
+ℹ fail 0
+== [G-MUT3] confirmObservations 跳过版本比较 ==
+mut3: 已变异 http/review.ts（1 处）
+BUILD_OK
+MUT3_EXIT=1
+ℹ tests 14
+ℹ pass 13
+ℹ fail 1
+✖ AC-112 版本冲突不写入：旧版本的修改/批量确认（任一项不符）/驳回/重复确认/撤销 → 409 VERSION_CONFLICT 带 conflict，无任何写入；批量确认整批不写 (216.990868ms)
+✖ failing tests:
+✖ AC-112 版本冲突不写入：旧版本的修改/批量确认（任一项不符）/驳回/重复确认/撤销 → 409 VERSION_CONFLICT 带 conflict，无任何写入；批量确认整批不写 (216.990868ms)
+== [G-MUT3-控制组] 还原后应复绿 ==
+BUILD_OK
+MUT3C_EXIT=0
+ℹ tests 14
+ℹ pass 14
+ℹ fail 0
+== [G-MUT4] 去掉 app.removeAllContentTypeParsers() ==
+mut4: 已变异 http/app.ts（1 处）
+BUILD_OK
+MUT4_EXIT=1
+ℹ tests 14
+ℹ pass 13
+ℹ fail 1
+✖ requestRecognition：同版本进行中 → 409 STATE_CONFLICT；版本前进后可再发起且同资料串行；同键重放原 201；空体与带 Content-Type 的空体都受理；输出校验与失败映射 (3359.758058ms)
+✖ failing tests:
+✖ requestRecognition：同版本进行中 → 409 STATE_CONFLICT；版本前进后可再发起且同资料串行；同键重放原 201；空体与带 Content-Type 的空体都受理；输出校验与失败映射 (3359.758058ms)
+✖ requestRecognition：同版本进行中 → 409 STATE_CONFLICT；版本前进后可再发起且同资料串行；同键重放原 201；空体与带 Content-Type 的空体都受理；输出校验与失败映射 (3359.758058ms)
+✖ requestRecognition：同版本进行中 → 409 STATE_CONFLICT；版本前进后可再发起且同资料串行；同键重放原 201；空体与带 Content-Type 的空体都受理；输出校验与失败映射 (3359.758058ms)
+  AssertionError [ERR_ASSERTION]: POST /families/1d402ff0-cc3a-4b07-a792-7677f4e2baeb/documents/7888bf6a-5c49-444c-b71d-eadd9255d169/recognition-requests → 400 {"code":"BAD_REQUEST","message":"请求格式无效。","requestId":"5ed4b98d-8a95-48e7-b845-de350ee24f4b"}
+== [G-MUT4-控制组] 还原后应复绿 ==
+BUILD_OK
+MUT4C_EXIT=0
+ℹ tests 14
+ℹ pass 14
+ℹ fail 0
+== [G-MUT5] 列表不再折叠重复资料（FOLDED_SQL→false）==
+mut5: 已变异 db/documents.ts（1 处）
+BUILD_OK
+MUT5_EXIT=1
+ℹ tests 14
+ℹ pass 11
+ℹ fail 3
+✖ AC-115 重复折叠：字节相同的两份 → identical_sha256；确认后重复资料在列表与核对队列折叠到主资料；撤销后恢复独立且字段状态不变 (267.662051ms)
+✖ AC-116 未确认不合并：仅有候选时各自独立、不折叠、不合并任何值；已删除或已关联的资料不出现在候选中 (256.315392ms)
+== [G-MUT5-控制组] 还原后应复绿 ==
+BUILD_OK
+MUT5C_EXIT=0
+ℹ tests 14
+ℹ pass 14
+ℹ fail 0
+== [G-MUT6] 执行器不再串行（同资料并发）==
+mut6: 已变异 recognition/executor.ts（1 处）
+BUILD_OK
+MUT6_EXIT=1
+ℹ tests 14
+ℹ pass 13
+ℹ fail 1
+✖ requestRecognition：同版本进行中 → 409 STATE_CONFLICT；版本前进后可再发起且同资料串行；同键重放原 201；空体与带 Content-Type 的空体都受理；输出校验与失败映射 (7947.214919ms)
+✖ failing tests:
+== [G-MUT6 失败断言位置] ==
+✖ requestRecognition：同版本进行中 → 409 STATE_CONFLICT；版本前进后可再发起且同资料串行；同键重放原 201；空体与带 Content-Type 的空体都受理；输出校验与失败映射 (7947.214919ms)
+  AssertionError [ERR_ASSERTION]: 旧任务未完成前新任务不开始
+      at TestContext.<anonymous> (file:///tmp/fh-rev-t4/tests/integration/slc002-review.test.mjs:378:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+== [G-MUT6-控制组] 还原后应复绿 ==
+0
+BUILD_OK
+MUT6C_EXIT=0
+ℹ tests 14
+ℹ pass 14
+ℹ fail 0
+== [G-收尾] 副本最终状态 ==
+0
+d7a2111ccbd8eb46d1a107653d51cd243fe05f41
+== [日志收尾] 汇总 ==
+所审 HEAD: 52be7f4176914d824f9662339a9ffd373a41be91（实现 d7a2111ccbd8eb46d1a107653d51cd243fe05f41，证据提交 52be7f4）
+SPEC 6f0bffd4bd45d118c1b7da2808f1abaeb2dc5d902c21ece281ed0c59444f8fa7
+TASKDEF 762973e9db471aaf824cef17287613bf82a720cc4e10bba89beb52ee381bf8dd
+CODE(TASK-004) 50357b6a122948161f6efb7c04303d397c4e72e072f4d6ca057d9380169fd9fb（TASK-001/003 同值）
+复跑: 契约 4/4、集成 39/39、INTEGRATION_EXIT=0，39 个用例标题与绑定日志逐条一致
+变异: MUT-1 红(AC-110+AC-103)/控制绿; MUT-2 红(AC-121)/绿; MUT-3 红(AC-112)/绿; MUT-4 红(requestRecognition 空体 400)/绿; MUT-5 红(AC-115+AC-116)/绿; MUT-6 红(requestRecognition 串行断言 actual=2)/绿
+verdict: ready（4 条非阻断 findings：IR4-01、IR4-02、IR4-03、IR4T-01）

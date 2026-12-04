@@ -1,0 +1,82 @@
+{
+  "id": "EV-TASK-004-REVIEW",
+  "layer": "independent_review",
+  "task": "TASK-004",
+  "spec_digest": "6f0bffd4bd45d118c1b7da2808f1abaeb2dc5d902c21ece281ed0c59444f8fa7",
+  "code_digest": "50357b6a122948161f6efb7c04303d397c4e72e072f4d6ca057d9380169fd9fb",
+  "cases": [
+    "AC-102",
+    "AC-103",
+    "AC-105",
+    "AC-109",
+    "AC-110",
+    "AC-111",
+    "AC-112",
+    "AC-115",
+    "AC-116",
+    "AC-121"
+  ],
+  "command": "审查员在仓库内只读执行：三项摘要复算（--digest / --task-digest / --code-digest TASK-004 / TASK-001 / TASK-003）；git diff 4573c46 d7a2111 --stat 与越界检查、生成物 git diff --exit-code；逐操作读码对照 openapi.json / 切片 002 / requirements INV-004/005/007/008/009 / acceptance 10 条 AC / DEC-012；/tmp/fh-rev-t4 @ d7a2111 副本上 npm ci ×2、npm run build && npm run test:contract && npm run test:integration（契约 4/4 + 集成 39/39，39 个用例标题与证据日志逐条 diff 为空）；变异验证六组各带控制组（MUT-1 completeTask 覆盖人工值 → AC-110/AC-103 红；MUT-2 去掉删除/清除丢弃判断 → AC-121 红；MUT-3 confirmObservations 跳过版本比较 → AC-112 红；MUT-4 去掉 removeAllContentTypeParsers → 带 Content-Type 空体 400 红；MUT-5 FOLDED_SQL→false → AC-115/AC-116 红；MUT-6 执行器去串行链 → 串行断言红；控制组均复绿）；执行器并发/事务边界/加锁顺序核对；测试质量核对；证据 JSON 十一字段与日志核对；安全/隐私核对；完整输出见日志（732 行）",
+  "exit_code": 0,
+  "output_path": "evidence/task-004-review.log",
+  "timestamp": "2026-12-04T21:02:04+08:00",
+  "environment": "Linux x86_64（本机，1 CPU）；Node v24.22.3 (/opt/node-v24.22.3-linux-x64)；PostgreSQL 19.0（embedded-postgres 19.0.0-beta.20，仅测试夹具）；受跟踪文件全程零改动（仅新建报告与日志两文件）；复跑与变异在 /tmp/fh-rev-t4 干净副本中进行并已删除；所审 HEAD 52be7f4（实现提交 d7a2111，证据提交 52be7f4）",
+  "reviewer": "claude-sonnet-5-5 via T3 delegate，独立于实现代理（主代理 pi/glm-5.4）",
+  "verdict": "ready",
+  "previous_review": null,
+  "note": "TASK-004 第一轮独立审查（reviews/004-implementation.md）：verdict ready，无阻断项。记录绑定实现提交 d7a2111 的 TASK-004 范围 code_digest 50357b6a…；其后 b9d57e4 处理了 IR4-01（README 同步）、IR4-03（注释位序）、IR4T-01（补 INV-007 用例），代码摘要已变为 1b8ab15c…，本记录自 b9d57e4 起仅作追溯；当前有效记录以 tasks.json 引用为准。IR4-02（操作 11–14 幂等重放在回收站资料上回放原响应、记录清除后 404：规约对操作 11–17 未明文，实现按切片「通用规则：返回原响应，不因资料之后的状态变化而改判」读法，completeUpload 的 404 是明文例外）保持 open info，留作下批规约改动的澄清候选。AC-102/103/105/109/110/111/112/115/116/121 状态仍为 specified（夹具身份、临时目录存储、替身/假端口识别，不代表真实登录或真实 OCR 识别质量）。",
+  "findings": [
+    {
+      "id": "IR4-01",
+      "severity": "low",
+      "blocking": false,
+      "status": "resolved_in_b9d57e4",
+      "review_rounds": [
+        1
+      ],
+      "title": "services/api/README.md 未随实现提交更新（npm test 描述、模块清单、迁移 v3、集成测试段落、执行器单进程假设）",
+      "detail": "文件在 allowed_paths 内、纯文档不影响代码摘要；审查提示下次触碰 services/api/ 时同步。",
+      "recommendation": "同步 README。",
+      "evidence": "reviews/004-implementation.md Findings；b9d57e4 services/api/README.md"
+    },
+    {
+      "id": "IR4-02",
+      "severity": "info",
+      "blocking": false,
+      "status": "open",
+      "review_rounds": [
+        1
+      ],
+      "title": "操作 11–14 的幂等重放在回收站（已删除未清除）资料上回放原响应，仅记录被清除后 404；规约对操作 11–17 未明文",
+      "detail": "规约对 completeUpload 明确「已删除或已清除→404」、对 restoreDocument 明确「记录未被清除即可」，对操作 11–17 未定；实现选 restoreDocument 同款读法（切片通用规则：重放返回原响应，不因资料之后的状态变化而改判）并写入注释。无 AC 钉住、无泄露面（回放的是该账号自己的原响应）。",
+      "recommendation": "下批规约改动时在切片/契约里明文操作 11–17 的重放读法；届时若改读法需补测试。",
+      "evidence": "reviews/004-implementation.md Findings"
+    },
+    {
+      "id": "IR4-03",
+      "severity": "info",
+      "blocking": false,
+      "status": "resolved_in_b9d57e4",
+      "review_rounds": [
+        1
+      ],
+      "title": "review.ts 头注释声称「对象可见性 404 → 幂等占用/重放」，代码里 claimIdempotency 在 lockActiveDocument 之前",
+      "detail": "新键 + 404 时占用行随事务回滚，可观察行为一致；唯一可观察差异是并发 in-progress 409 与 404 的极窄竞态，规约未定。",
+      "recommendation": "对齐注释。",
+      "evidence": "reviews/004-implementation.md Findings；b9d57e4 services/api/src/http/review.ts"
+    },
+    {
+      "id": "IR4T-01",
+      "severity": "low",
+      "blocking": false,
+      "status": "resolved_in_b9d57e4",
+      "review_rounds": [
+        1
+      ],
+      "title": "「deleteDocument 解除已确认重复关联并给对方 version+1」（INV-007）无任何集成用例钉住",
+      "detail": "DB 约束与代码就位（http/documents.ts deleteDocument、db/observations.ts dissolveDuplicateLink）；slc002/slc002-review 均无删除已关联资料的用例。",
+      "recommendation": "补一条：删除主资料或重复资料后关联行消失、对方 version+1、恢复独立。",
+      "evidence": "reviews/004-implementation.md Findings；b9d57e4 tests/integration/slc002-review.test.mjs「INV-007 删除解除重复关联」用例"
+    }
+  ]
+}
