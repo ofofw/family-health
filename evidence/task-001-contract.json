@@ -2,8 +2,8 @@
   "id": "EV-TASK-001-CONTRACT",
   "layer": "contract",
   "task": "TASK-001",
-  "spec_digest": "f0a03e04a2a8076d9c808a7d0cb9baaa0355f3abd4ba1a351c31f0f5cdb9bc15",
-  "code_digest": "825b790652e4aff45333bf0ef36c808876fe876e32054b2039c72fb0f700255f",
+  "spec_digest": "6f0bffd4bd45d118c1b7da2808f1abaeb2dc5d902c21ece281ed0c59444f8fa7",
+  "code_digest": "fc390c6aca7075bca4cae31ef6fbb0011013d69d64fe88e14342f00fe0914286",
   "cases": [
     "AC-009",
     "AC-010"
@@ -11,7 +11,7 @@
   "command": "cd tests/integration && npm ci && cd ../../services/api && npm ci && npm run build && npm run test:contract",
   "exit_code": 0,
   "output_path": "evidence/task-001-contract.log",
-  "timestamp": "2026-12-04T11:18:45+08:00",
-  "environment": "Linux x86_64（本机，1 CPU）；Node v24.22.3 (/opt/node-v24.22.3-linux-x64)；PostgreSQL 19.0（embedded-postgres 19.0.0-beta.20，仅测试）；干净检出 git clone → /tmp/fh-clean @ 2e0d704（运行前 git status 干净）；依赖由 services/api/package-lock.json 与 tests/integration/package-lock.json 锁定（npm ci）；无真实认证供应商、无真机；TASK-003 实现提交 2e0d704 后重绑（TASK-001 与 TASK-003 同范围 services/api/ + tests/integration/，范围内改动作废旧证据）",
-  "note": "4 项全部通过（契约 4/4）：生成物新鲜度（重新生成逐字节一致、sourceSha256=sha256(openapi.json)）；生成物覆盖 openapi 全部 21 个操作/参数/状态码/响应头；服务端实际 Ajv 配置接受契约全部示例并拒绝被破坏示例；Idempotency-Key 与 pageSize/cursor 参数校验边界。cases 标注的是其参数/请求体校验语义直接支撑的用例；全部 14 条 SLC-001 用例的响应形状由集成测试逐响应做契约校验。TASK-003 提交 2e0d704 后重绑：contract.generated.json 相对 41487c5 逐字节未变（规约未动，仅重新生成）；生成物现在被 SLC-002 的 17 个操作全部引用。不代表真实登录（DEC-005 未决）或真机验收。"
+  "timestamp": "2026-12-04T16:57:39+08:00",
+  "environment": "Linux x86_64（本机，1 CPU）；Node v24.22.3 (/opt/node-v24.22.3-linux-x64)；PostgreSQL 19.0（embedded-postgres 19.0.0-beta.20，仅测试）；干净检出 git clone → /tmp/fh-clean 干净检出 git clone → /tmp/fh-clean @ 41dcd39（运行前 git status 干净）；依赖由 services/api/package-lock.json 与 tests/integration/package-lock.json 锁定（npm ci）；无真实认证供应商、无真机；CHG-007 规约批次 + IR3-01 修复（实现提交 41dcd39）后重绑（TASK-001 与 TASK-003 同范围 services/api/ + tests/integration/，范围内改动作废旧证据）",
+  "note": "4 项全部通过（契约 4/4）：生成物新鲜度（重新生成逐字节一致、sourceSha256=sha256(openapi.json)）；生成物覆盖 openapi 全部 21 个操作/参数/状态码/响应头；服务端实际 Ajv 配置接受契约全部示例并拒绝被破坏示例；Idempotency-Key 与 pageSize/cursor 参数校验边界。cases 标注的是其参数/请求体校验语义直接支撑的用例；全部 14 条 SLC-001 用例的响应形状由集成测试逐响应做契约校验。CHG-007 规约批次后重生成（提交 41dcd39）：contract.generated.json 相对 2e0d704 仅描述变化（UploadSession.status 与 restoreDocument 的澄清、info.version 0.2.0→0.2.1、info.description 与根 x-status 去状态化），路径、操作与 schema 形状逐字节未变，sourceSha256=sha256(openapi.json)=4053883bcf0c…；生成物被 SLC-002 的 17 个操作全部引用。不代表真实登录（DEC-005 未决）或真机验收。"
 }

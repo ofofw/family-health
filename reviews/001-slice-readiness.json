@@ -2,7 +2,7 @@
   "slice": "SLC-001",
   "verdict": "ready",
   "reviewer": "CHG-006 重绑复核 claude-sonnet-5-5 (Claude Code)，verdict rebind_ready（reviews/002-slice-readiness.md §3；同批 SLC-002 就绪审查 ready、检查器变更 a–f 成立）；重绑审查 claude-sonnet-5-5 (Claude Code)，CHG-005 第五轮 verdict rebind_ready（IR4-03/IR3-05 加固成立；同批 TASK-001 第六轮复核 ready）；重绑审查 claude-sonnet-5-5 (Claude Code)，CHG-004 第四轮 verdict rebind_ready（阻断项 IR4-01 修复后经 TASK-001 第五轮实现复核 ready）；CHG-003 第二轮 rebind_ready / 第一轮 blocked（IR3-01，修复后重审）；CHG-002 rebind_ready；基线审查 独立AI审查 sdd_baseline_review",
-  "spec_digest": "f0a03e04a2a8076d9c808a7d0cb9baaa0355f3abd4ba1a351c31f0f5cdb9bc15",
+  "spec_digest": "6f0bffd4bd45d118c1b7da2808f1abaeb2dc5d902c21ece281ed0c59444f8fa7",
   "scope": {
     "operations": [
       "createFamily",
@@ -277,6 +277,16 @@
       "summary": "SLC-002 契约落地后的重绑。审查员脚本比对 74605d7 vs 3da7518：SLC-001 四个操作对象与其引用的 16 个组件逐字节相同；真实增量为共享 Error 的 code 枚举 +3（PAYLOAD_TOO_LARGE/VERSION_CONFLICT/STATE_CONFLICT）与新增可选属性 conflict（$ref VersionConflictDetail，仅 VERSION_CONFLICT 时返回）——均为加性，SLC-001 无任何端点能产生 VERSION_CONFLICT，响应集合不变；根键 x-slice→x-slices（值扩为两元素）；x-idempotency 仅追加 deletion，scope/replay/retention 逐字未变。TASKDEF 变化源于 TASK-002 cases（AC-401→AC-403，DEC-011 用户选定）与 TASK-003~006 新定义，SLC-001 相关任务定义语义未弱化。IR3-02 的旧口径（AC-401 由 TASK-002 提前执行）已被 DEC-011 取代，记录冻结不改。IR5-01/02/03 关闭。重绑后 SLC-001 契约测试 4/4、集成 14/14 由主代理实际重跑证实（evidence/task-001-*.log）。",
       "evidence": "reviews/002-slice-readiness.md §3；evidence/baseline-check.json",
       "timestamp": "2026-12-03T14:50:09+08:00"
+    },
+    {
+      "spec_digest": "6f0bffd4bd45d118c1b7da2808f1abaeb2dc5d902c21ece281ed0c59444f8fa7",
+      "task_definitions_digest": "762973e9db471aaf824cef17287613bf82a720cc4e10bba89beb52ee381bf8dd",
+      "reviewer": "主代理（规约批次后重绑；独立复核结论见下一条）",
+      "change": "CHG-007",
+      "verdict": "rebind",
+      "summary": "CHG-007（检查器自测夹具修正、SLC-002 两处读法澄清、过期状态措辞去状态化）后的重绑。SLC-001 四个操作与其引用的组件逐字节未变：变化在 UploadSession.status 与 restoreDocument 的描述、info.version 0.2.0→0.2.1、info.description 与根 x-status（改为指向状态文件），以及 specs/contracts/README.md、SLC-002 切片首段状态措辞；tools/ 只改测试夹具。TASKDEF 不变（762973e9…）。重绑后 SLC-001 契约测试 4/4、集成 14/14（同一次运行共 25/25）由主代理在干净检出 41dcd39 实际重跑证实（evidence/task-001-*.log）。",
+      "evidence": "changes/007-fixture-and-slc002-clarifications.md；evidence/task-001-contract.log；evidence/task-001-integration.log",
+      "timestamp": "2026-12-04T16:57:39+08:00"
     }
   ],
   "resolution_owner": "主代理",

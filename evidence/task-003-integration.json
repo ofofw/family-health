@@ -2,8 +2,8 @@
   "id": "EV-TASK-003-INTEGRATION",
   "layer": "integration",
   "task": "TASK-003",
-  "spec_digest": "f0a03e04a2a8076d9c808a7d0cb9baaa0355f3abd4ba1a351c31f0f5cdb9bc15",
-  "code_digest": "825b790652e4aff45333bf0ef36c808876fe876e32054b2039c72fb0f700255f",
+  "spec_digest": "6f0bffd4bd45d118c1b7da2808f1abaeb2dc5d902c21ece281ed0c59444f8fa7",
+  "code_digest": "fc390c6aca7075bca4cae31ef6fbb0011013d69d64fe88e14342f00fe0914286",
   "cases": [
     "AC-101",
     "AC-107",
@@ -16,7 +16,7 @@
   "command": "cd services/api && npm run test:integration   # node --test --test-concurrency=1 tests/integration/slc001.test.mjs tests/integration/slc002.test.mjs",
   "exit_code": 0,
   "output_path": "evidence/task-003-integration.log",
-  "timestamp": "2026-12-04T11:18:45+08:00",
-  "environment": "Linux x86_64（本机，1 CPU）；Node v24.22.3 (/opt/node-v24.22.3-linux-x64)；PostgreSQL 19.0（embedded-postgres 19.0.0-beta.20，仅测试）；干净检出 git clone → /tmp/fh-clean @ 2e0d704（运行前 git status 干净）；依赖由 services/api/package-lock.json 与 tests/integration/package-lock.json 锁定（npm ci）；无真实认证供应商、无真机",
-  "note": "slc002.test.mjs 11 项全部通过（同一次运行里 slc001 14 项亦通过，共 25/25）：AC-107 原件可靠保存（JPEG/PNG/WebP 头部尺寸检查、PDF 页数）；AC-108 字节不符不落库（短/长/摘要不符/类型不符/不可解码/超页数各带 failed 原因、无残留、可重试或声明不可接受时结果一致）与 Content-Type 不符；AC-101 可靠保存（响应丢失重放、识别未接入不影响保存、校验不通过绝不报已保存、同字节新会话不重复对象）；AC-113 改归属（set/accept/dismiss/clear、跨家庭与不存在患者统一 404、VERSION_CONFLICT 带 conflict、字段校验先于版本冲突、非法日历日期 422）；AC-114 删除后不可见（expectedVersion 必填/stale 409、统一 404、回收站列表、恢复幂等重放、清除任务与墓碑、清除后同键 404 不重建）；AC-117 家庭共同可见（各操作人落库、异账号同键非重放）；AC-118 跨家庭隔离（统一 404、撤销资格后全 404、有效成员仍可完成旧会话）；另有上传会话状态机（cancel/到期/清除/存储故障 503 与同会话重试）与 listDocuments 游标（翻页完整性、篡改/跨上下文/换过滤条件一律 422）。每个响应都经契约校验（必备响应头由契约驱动，二进制原件与 no-store 常量按契约断言）。本机 embedded-postgres 真实运行、原件落在临时目录（DEC-013 本地目录实现）；不代表真实登录（DEC-005 未决）、对象存储或真机验收。"
+  "timestamp": "2026-12-04T16:57:39+08:00",
+  "environment": "Linux x86_64（本机，1 CPU）；Node v24.22.3 (/opt/node-v24.22.3-linux-x64)；PostgreSQL 19.0（embedded-postgres 19.0.0-beta.20，仅测试）；干净检出 git clone → /tmp/fh-clean 干净检出 git clone → /tmp/fh-clean @ 41dcd39（运行前 git status 干净）；依赖由 services/api/package-lock.json 与 tests/integration/package-lock.json 锁定（npm ci）；无真实认证供应商、无真机",
+  "note": "slc002.test.mjs 11 项全部通过（同一次运行里 slc001 14 项亦通过，共 25/25）：AC-107 原件可靠保存（JPEG/PNG/WebP 头部尺寸检查、PDF 页数）；AC-108 字节不符不落库（短/长/摘要不符/类型不符/不可解码/超页数各带 failed 原因、无残留、可重试或声明不可接受时结果一致）与 Content-Type 不符；AC-101 可靠保存（响应丢失重放、识别未接入不影响保存、校验不通过绝不报已保存、同字节新会话不重复对象）；AC-113 改归属（set/accept/dismiss/clear、跨家庭与不存在患者统一 404、VERSION_CONFLICT 带 conflict、字段校验先于版本冲突、非法日历日期 422）；AC-114 删除后不可见（expectedVersion 必填/stale 409、统一 404、回收站列表、恢复幂等重放、清除任务与墓碑、清除后同键 404 不重建）；AC-117 家庭共同可见（各操作人落库、异账号同键非重放）；AC-118 跨家庭隔离（统一 404、撤销资格后全 404、有效成员仍可完成旧会话）；另有上传会话状态机（cancel/到期/清除/存储故障 503 与同会话重试）与 listDocuments 游标（翻页完整性、篡改/跨上下文/换过滤条件一律 422）。每个响应都经契约校验（必备响应头由契约驱动，二进制原件与 no-store 常量按契约断言）。本机 embedded-postgres 真实运行、原件落在临时目录（DEC-013 本地目录实现）；不代表真实登录（DEC-005 未决）、对象存储或真机验收。 CHG-007 实现提交 41dcd39：AC-108 新增「资料删除后、清除后同字节重放均 404，不带 Upload-Replayed、不新写存储对象、不留临时字节」（IR3T-01；去掉 replaySaved 的在档条件即变红，主代理已做变异验证）；规约侧把 verifying 注明为保留态（IR3-02 澄清），实现仍是 pending → uploading → saved；AC-010 的路由层错误断言见 task-001-integration。"
 }

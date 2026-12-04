@@ -2,7 +2,7 @@
   "slice": "SLC-002",
   "verdict": "ready",
   "reviewer": "claude-sonnet-5-5 via T3 delegate（独立于实现代理 pi/glm-5.4）；CHG-006 就绪审查 verdict ready（reviews/002-slice-readiness.md，0 阻断，IR6-01~08）",
-  "spec_digest": "f0a03e04a2a8076d9c808a7d0cb9baaa0355f3abd4ba1a351c31f0f5cdb9bc15",
+  "spec_digest": "6f0bffd4bd45d118c1b7da2808f1abaeb2dc5d902c21ece281ed0c59444f8fa7",
   "task_definitions_digest": "762973e9db471aaf824cef17287613bf82a720cc4e10bba89beb52ee381bf8dd",
   "scope": {
     "operations": [
@@ -136,6 +136,16 @@
       "verdict": "rebind",
       "timestamp": "2026-12-03T14:50:09+08:00",
       "summary": "审查后修订并重绑：IR6-03/04/05（updateDocument 前置状态矩阵、cancelUploadSession 无版本、completeUpload 重放 404）改了 openapi 描述与切片文本，IR6-08 改 DEC-011 authority，SLC-002 status 翻 ready；均为审查建议的澄清，无契约形状变化（生成物仅描述变化，契约测试 4/4、SLC-001 集成 14/14 重跑通过）。TASKDEF 不变（762973e9…）。修订未经审查员复核，记录在 changes/006。"
+    },
+    {
+      "spec_digest": "6f0bffd4bd45d118c1b7da2808f1abaeb2dc5d902c21ece281ed0c59444f8fa7",
+      "task_definitions_digest": "762973e9db471aaf824cef17287613bf82a720cc4e10bba89beb52ee381bf8dd",
+      "reviewer": "主代理（规约批次后重绑；独立复核结论见下一条）",
+      "change": "CHG-007",
+      "verdict": "rebind",
+      "timestamp": "2026-12-04T16:57:39+08:00",
+      "summary": "CHG-007 的两处读法澄清：verifying 注明为保留态（校验在 completeUpload 同一请求内完成，轮询不保证观察到）；restoreDocument 同键重放的「资料存在」明确为记录未被清除、与其在档/回收站状态无关，与 x-idempotency.deletion 和切片通用规则一致。落在 UploadSession.status 描述、restoreDocument 描述、切片上传段与删除段、domain.md；路径、操作与 schema 形状逐字节未变。另把切片首段状态由 specified 改为 ready（与 slices.json 一致）。TASKDEF 不变。重绑后 SLC-002 集成 11/11（含新增的 AC-108 重放 404 断言）由主代理在干净检出 41dcd39 实际重跑证实（evidence/task-003-integration.log）。",
+      "evidence": "changes/007-fixture-and-slc002-clarifications.md；evidence/task-003-integration.log"
     }
   ],
   "limitations": "审查员只读、变红实验在 /tmp 副本，未运行 Gradle/Android、未在构建服务器复核 contract/integration；未重审 SLC-001 基线语义与完整 OpenAPI 合规；未审 SLC-003~006 细化质量；IR6-03/05 的澄清角度由主代理选定（clear 清空候选、重放遇删除 404），与审查员建议的另一种读法（clear 不清候选）不同，实现 TASK-003/004 时须按当前契约文本；IR6 修订未经审查员二次复核。"
