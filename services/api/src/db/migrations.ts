@@ -59,6 +59,136 @@ export const MIGRATIONS: Migration[] = [
       );
     `,
   },
+  {
+    version: 2,
+    name: 'slc002-intake-documents',
+    sql: `
+      -- 幂等键墓碑：资料清除后键记录只保留键与请求指纹，不再保留响应载荷（x-idempotency.deletion）。
+      alter table idempotency_keys drop constraint idempotency_keys_status_check;
+      alter table idempotency_keys add constraint idempotency_keys_status_check
+        check (status in ('in_progress', 'completed', 'tombstone'));
+      -- 键 → 所创建资源的链接：清除资源时据此定位需要墓碑化/清除的键。
+      create table resource_idempotency (
+        account_id uuid not null,
+        operation text not null,
+        family_id uuid not null,
+        key text not null,
+        resource_type text not null check (resource_type in ('document', 'upload_session')),
+        resource_id uuid not null,
+        primary key (account_id, operation, family_id, key),
+        foreign key (account_id, operation, family_id, key)
+          references idempotency_keys(account_id, operation, family_id, key) on delete cascade
+      );
+      create index resource_idempotency_resource on resource_idempotency (resource_type, resource_id);
+
+      -- 上传会话：一次逻辑上传的声明与状态，只对创建它的家庭可见。状态机：
+      -- pending→uploading→verifying→saved；failed 可重试；cancelled 终止；到期未完成 expired。
+      create table upload_sessions (
+        id uuid primary key default gen_random_uuid(),
+        family_id uuid not null references families(id),
+        created_by uuid not null references accounts(id),
+        file_name text not null check (char_length(file_name) between 1 and 255),
+        media_type text not null check (media_type in ('image/jpeg', 'image/png', 'image/webp', 'application/pdf')),
+        declared_size bigint not null check (declared_size > 0 and declared_size <= 52428800),
+        declared_sha256 text not null check (declared_sha256 ~ '^[0-9a-f]{64}$'),
+        status text not null default 'pending' check (status in ('pending', 'uploading', 'verifying', 'saved', 'failed', 'cancelled', 'expired')),
+        failure_reason text check (failure_reason in ('size_mismatch', 'sha256_mismatch', 'undecodable', 'too_many_pages', 'media_type_mismatch', 'storage_unavailable')),
+        preset_patient_id uuid references patients(id),
+        preset_document_date jsonb,
+        preset_document_type text check (preset_document_type in ('lab_report', 'imaging_report', 'health_check_report', 'outpatient_record', 'discharge_summary', 'prescription', 'other')),
+        document_id uuid,
+        version integer not null default 1,
+        created_at timestamptz(3) not null default now(),
+        updated_at timestamptz(3) not null default now(),
+        expires_at timestamptz(3) not null,
+        check (failure_reason is null or status = 'failed'),
+        check (document_id is null or status = 'saved')
+      );
+      create index upload_sessions_expiry on upload_sessions (expires_at);
+      create index upload_sessions_family on upload_sessions (family_id, created_at);
+
+      -- 原件元数据。字节本身只经存储端口落盘（按 sha256 寻址、不可变），不进数据库（DEC-013）。
+      -- 同 sha256 的多份资料各有一行、共享同一存储对象。
+      create table source_files (
+        id uuid primary key default gen_random_uuid(),
+        sha256 text not null check (sha256 ~ '^[0-9a-f]{64}$'),
+        media_type text not null check (media_type in ('image/jpeg', 'image/png', 'image/webp', 'application/pdf')),
+        size_bytes bigint not null check (size_bytes > 0),
+        page_count integer not null check (page_count > 0),
+        width integer check (width is null or width > 0),
+        height integer check (height is null or height > 0),
+        file_name text not null check (char_length(file_name) between 1 and 255),
+        storage_key text not null,
+        created_at timestamptz(3) not null default now()
+      );
+      create index source_files_sha on source_files (sha256);
+
+      -- 资料：家庭共同可见；软删除 30 天后清除（DEC-017）。
+      -- 四个可人工字段（patient/date/type/institution）各有一组 value/candidate/status/confirmed_by/confirmed_at；
+      -- 候选只由识别写入（TASK-004），本切片只建模。
+      create table documents (
+        id uuid primary key default gen_random_uuid(),
+        family_id uuid not null references families(id),
+        title text not null check (char_length(title) between 1 and 200),
+        status text not null check (status in ('active', 'deleted')),
+        recognition_status text not null default 'never' check (recognition_status in ('never', 'queued', 'processing', 'complete', 'partial', 'failed')),
+        patient_value uuid references patients(id),
+        patient_candidate jsonb,
+        patient_status text not null check (patient_status in ('pending', 'confirmed', 'dismissed')),
+        patient_confirmed_by uuid references accounts(id),
+        patient_confirmed_at timestamptz(3),
+        date_value jsonb,
+        date_candidate jsonb,
+        date_status text not null check (date_status in ('pending', 'confirmed', 'dismissed')),
+        date_confirmed_by uuid references accounts(id),
+        date_confirmed_at timestamptz(3),
+        type_value text check (type_value in ('lab_report', 'imaging_report', 'health_check_report', 'outpatient_record', 'discharge_summary', 'prescription', 'other')),
+        type_candidate jsonb,
+        type_status text not null check (type_status in ('pending', 'confirmed', 'dismissed')),
+        type_confirmed_by uuid references accounts(id),
+        type_confirmed_at timestamptz(3),
+        institution_value text check (institution_value is null or char_length(institution_value) between 1 and 120),
+        institution_candidate jsonb,
+        institution_status text not null check (institution_status in ('pending', 'confirmed', 'dismissed')),
+        institution_confirmed_by uuid references accounts(id),
+        institution_confirmed_at timestamptz(3),
+        duplicate_of_document_id uuid references documents(id) on delete set null,
+        deleted_at timestamptz(3),
+        deleted_by uuid references accounts(id),
+        purge_at timestamptz(3),
+        restored_at timestamptz(3),
+        restored_by uuid references accounts(id),
+        version integer not null default 1,
+        created_by uuid not null references accounts(id),
+        created_at timestamptz(3) not null default now(),
+        updated_by uuid not null references accounts(id),
+        updated_at timestamptz(3) not null default now(),
+        check (patient_status <> 'confirmed' or patient_value is not null),
+        check (date_status <> 'confirmed' or date_value is not null),
+        check (type_status <> 'confirmed' or type_value is not null),
+        check (institution_status <> 'confirmed' or institution_value is not null),
+        check (status <> 'deleted' or (deleted_at is not null and deleted_by is not null and purge_at is not null)),
+        check (status = 'deleted' or (deleted_at is null and deleted_by is null and purge_at is null))
+      );
+      create index documents_family_order on documents (family_id, status, created_at desc, id desc);
+      create index documents_purge_order on documents (family_id, status, purge_at, id);
+      create index documents_purge_due on documents (purge_at) where status = 'deleted';
+      create index documents_family_patient on documents (family_id, patient_value);
+
+      -- 资料 ↔ 原件：首版整份引用（pageFrom=1, pageTo=pageCount）；按页拆分预留给 SLC-004。
+      create table document_sources (
+        document_id uuid not null references documents(id) on delete cascade,
+        source_file_id uuid not null references source_files(id),
+        upload_session_id uuid references upload_sessions(id) on delete set null,
+        page_from integer not null check (page_from >= 1),
+        page_to integer not null check (page_to >= page_from),
+        primary key (document_id, source_file_id)
+      );
+      create index document_sources_source on document_sources (source_file_id);
+      alter table upload_sessions add constraint upload_sessions_document_fk
+        foreign key (document_id) references documents(id) on delete set null;
+    `,
+  },
 ];
 
 export async function migrate(client: PoolClient): Promise<number[]> {

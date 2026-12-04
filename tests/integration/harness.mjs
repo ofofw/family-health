@@ -7,14 +7,17 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import assert from 'node:assert';
+import { createHash } from 'node:crypto';
 import { buildApp } from '../../services/api/dist/http/app.js';
 import { migrate } from '../../services/api/dist/db/migrations.js';
 import { validateResponse } from '../../services/api/dist/contract.js';
+import { LocalFsStorage } from '../../services/api/dist/storage/localfs.js';
 
 import contract from '../../services/api/dist/http/contract.generated.json' with { type: 'json' };
 
 export const CURSOR_SECRET = randomUUID() + randomUUID();
 export const key = () => 'k-' + randomUUID();
+export const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 
 /** 夹具身份：`ok.<name>` 为有效会话，`revoked.<name>` 与其他一切为失效/错误凭证（字符集遵循 RFC 6750 b64token）。 */
 export function fixtureAuth(accounts) {
@@ -44,12 +47,19 @@ export async function startHarness() {
   await migrate(client);
   client.release();
 
+  // 原件存储端口：每次一个临时目录（DEC-013 本地文件系统适配器），与生产同一实现
+  const storageRoot = mkdtempSync(join(tmpdir(), 'fh-store-'));
+  const storage = new LocalFsStorage(storageRoot);
+  await storage.init();
+
   const accounts = new Map();
-  const app = await buildApp({ pool, auth: fixtureAuth(accounts), cursorSecret: CURSOR_SECRET });
+  const app = await buildApp({ pool, auth: fixtureAuth(accounts), cursorSecret: CURSOR_SECRET, storage, logger: process.env.FH_LOG === '1' });
   const h = {
     app,
     pool,
     port,
+    storage,
+    storageRoot,
     account(name) {
       if (!accounts.has(name)) accounts.set(name, randomUUID());
       return accounts.get(name);
@@ -67,6 +77,7 @@ export async function startHarness() {
       await pool.end();
       await pg.stop();
       rmSync(dir, { recursive: true, force: true });
+      rmSync(storageRoot, { recursive: true, force: true });
     },
   };
   h.api = makeClient(h);
@@ -80,14 +91,25 @@ const OPERATIONS = Object.entries(contract.operations).map(([id, op]) => ({
   responses: op.responses,
 }));
 
-/** 调用并做契约级断言：状态码必须在契约内、body 符合 schema、Cache-Control 与契约声明的响应头齐全。 */
+/**
+ * 调用并做契约级断言：状态码必须在契约内、JSON body 符合 schema、契约声明的响应头齐全且符合各自 schema。
+ * body/raw 为 JSON 请求；bytes/stream + contentType 为二进制请求（上传）；生成物 schema 为 null 的响应按二进制原样返回（原件）。
+ */
 export function makeClient(h) {
-  return async function api(method, url, { as, headers = {}, body, raw, query } = {}) {
+  return async function api(method, url, { as, headers = {}, body, raw, bytes, stream, contentType, query } = {}) {
     await h.ensureAccounts();
     const target = query ? `${url}?${new URLSearchParams(query)}` : url;
     const payload = { method, url: target, headers: { ...headers } };
     if (as !== undefined) payload.headers.authorization = `Bearer ${h.token(as)}`;
-    if (raw !== undefined) {
+    if (stream !== undefined) {
+      assert.ok(contentType, '夹具：stream 请求必须给 contentType');
+      payload.headers['content-type'] = contentType;
+      payload.payload = stream;
+    } else if (bytes !== undefined) {
+      assert.ok(contentType, '夹具：bytes 请求必须给 contentType');
+      payload.headers['content-type'] = contentType;
+      payload.payload = bytes;
+    } else if (raw !== undefined) {
       payload.headers['content-type'] = 'application/json';
       payload.payload = raw;
     } else if (body !== undefined) {
@@ -99,15 +121,20 @@ export function makeClient(h) {
     assert.ok(op, `契约无此操作 ${ctx}`);
     const declared = op.responses[String(res.statusCode)];
     assert.ok(declared, `契约外状态码 ${ctx}: ${res.body}`);
-    let parsed;
-    try {
-      parsed = JSON.parse(res.body);
-    } catch {
-      assert.fail(`响应不是 JSON ${ctx}: ${res.body}`);
+    const binary = declared.schema === null && res.statusCode === 200;
+    let parsed = null;
+    if (!binary) {
+      try {
+        parsed = JSON.parse(res.body);
+      } catch {
+        assert.fail(`响应不是 JSON ${ctx}: ${res.body}`);
+      }
+      const violations = validateResponse(op.id, res.statusCode, parsed);
+      assert.equal(violations, null, `响应不符合契约 ${op.id} ${res.statusCode}: ${JSON.stringify(violations)}\n${res.body}`);
     }
-    const violations = validateResponse(op.id, res.statusCode, parsed);
-    assert.equal(violations, null, `响应不符合契约 ${op.id} ${res.statusCode}: ${JSON.stringify(violations)}\n${res.body}`);
-    assert.equal(res.headers['cache-control'], 'no-store', `缺 Cache-Control: no-store (${ctx})`);
+    // Cache-Control 必备；取值以契约常量为准（JSON 响应 no-store；原件 private, no-store）
+    const cacheSpec = declared.headers['Cache-Control']?.schema ?? {};
+    assert.equal(res.headers['cache-control'], cacheSpec.const ?? 'no-store', `Cache-Control 与契约不符 (${ctx})`);
     // 必备响应头由生成物的 header.required 驱动（Cache-Control、X-Request-Id、WWW-Authenticate、Idempotency-Replayed）；
     // Retry-After 仅在 409 + IDEMPOTENCY_IN_PROGRESS 时必备（契约描述语义，openapi 未标 required）
     const conditional = res.statusCode === 409 && parsed.code === 'IDEMPOTENCY_IN_PROGRESS' ? ['Retry-After'] : [];
@@ -127,11 +154,11 @@ export function makeClient(h) {
       if (schema.const !== undefined) assert.equal(value, schema.const, `${name} 常量不符 ${ctx}`);
     }
     // Retry-After 仅 IDEMPOTENCY_IN_PROGRESS 必须返回；其他 409/4xx 不得携带
-    if (res.statusCode === 409 && parsed.code !== 'IDEMPOTENCY_IN_PROGRESS') assert.equal(res.headers['retry-after'], undefined, `CONFLICT 不应带 Retry-After (${ctx})`);
+    if (!binary && res.statusCode === 409 && parsed.code !== 'IDEMPOTENCY_IN_PROGRESS') assert.equal(res.headers['retry-after'], undefined, `CONFLICT 不应带 Retry-After (${ctx})`);
     if (res.statusCode >= 400) {
       assert.equal(parsed.requestId, res.headers['x-request-id'], `requestId 应与 X-Request-Id 一致 ${ctx}`);
     }
-    return { status: res.statusCode, headers: res.headers, body: parsed, text: res.body, ctx };
+    return { status: res.statusCode, headers: res.headers, body: parsed, rawBody: res.rawPayload, text: res.body, ctx };
   };
 }
 
@@ -183,4 +210,38 @@ export function patientsPath(familyId) {
 }
 export function patientPath(familyId, patientId) {
   return `/families/${familyId}/patients/${patientId}`;
+}
+// SLC-002 路径
+export function uploadSessionsPath(familyId) {
+  return `/families/${familyId}/upload-sessions`;
+}
+export function uploadSessionPath(familyId, uploadSessionId) {
+  return `/families/${familyId}/upload-sessions/${uploadSessionId}`;
+}
+export function uploadContentPath(familyId, uploadSessionId) {
+  return `/families/${familyId}/upload-sessions/${uploadSessionId}/content`;
+}
+export function documentsPath(familyId) {
+  return `/families/${familyId}/documents`;
+}
+export function documentPath(familyId, documentId) {
+  return `/families/${familyId}/documents/${documentId}`;
+}
+export function originalPath(familyId, documentId, sourceFileId) {
+  return `/families/${familyId}/documents/${documentId}/originals/${sourceFileId}/content`;
+}
+export function restorationPath(familyId, documentId) {
+  return `/families/${familyId}/documents/${documentId}/restoration`;
+}
+
+/** 夹具统计：资料/原件/会话/幂等键（含墓碑）。 */
+export async function documentCounts(h) {
+  const q = async (sql, args = []) => (await h.pool.query(sql, args)).rows[0];
+  return {
+    documents: Number((await q(`select count(*)::int as n from documents`)).n),
+    sourceFiles: Number((await q(`select count(*)::int as n from source_files`)).n),
+    uploadSessions: Number((await q(`select count(*)::int as n from upload_sessions`)).n),
+    idem: Number((await q(`select count(*)::int as n from idempotency_keys`)).n),
+    tombstones: Number((await q(`select count(*)::int as n from idempotency_keys where status = 'tombstone'`)).n),
+  };
 }

@@ -146,7 +146,10 @@ export async function claimIdempotency(q: Queryable, scope: IdemScope, fingerpri
     [scope.accountId, scope.operation, scope.familyId, scope.key],
   );
   const r = row.rows[0];
-  if (!r || r.status !== 'completed') throw ApiError.idempotencyInProgress();
+  if (!r) throw ApiError.idempotencyInProgress();
+  // 墓碑：所建资源已清除，同键请求一律 404、不重建（x-idempotency.deletion）
+  if (r.status === 'tombstone') throw ApiError.notFound();
+  if (r.status !== 'completed') throw ApiError.idempotencyInProgress();
   if (r.fp !== fingerprint) throw ApiError.idempotencyConflict();
   return { type: 'replay', status: r.response_status, body: r.body };
 }
@@ -156,5 +159,16 @@ export async function completeIdempotency(q: Queryable, scope: IdemScope, status
     `update idempotency_keys set status = 'completed', response_status = $5, response_body = $6::jsonb
      where account_id = $1 and operation = $2 and family_id = $3 and key = $4`,
     [scope.accountId, scope.operation, scope.familyId, scope.key, status, JSON.stringify(body)],
+  );
+}
+
+export type IdemResourceType = 'document' | 'upload_session';
+
+/** 把已完成的幂等键链接到所创建的资源：资源清除时据此把键记录墓碑化或一并清除。 */
+export async function linkIdempotencyResource(q: Queryable, scope: IdemScope, resourceType: IdemResourceType, resourceId: string): Promise<void> {
+  await q.query(
+    `insert into resource_idempotency (account_id, operation, family_id, key, resource_type, resource_id) values ($1, $2, $3, $4, $5, $6)
+     on conflict (account_id, operation, family_id, key) do update set resource_type = excluded.resource_type, resource_id = excluded.resource_id`,
+    [scope.accountId, scope.operation, scope.familyId, scope.key, resourceType, resourceId],
   );
 }

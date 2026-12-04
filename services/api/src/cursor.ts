@@ -1,8 +1,9 @@
-// 不透明游标：HMAC-SHA256 签名，绑定 accountId、familyId、pageSize、排序键与首屏快照上界。
+// 不透明游标：HMAC-SHA-256 签名，绑定 accountId、familyId、pageSize、排序键与首屏快照上界。
 // 篡改、跨账号/家庭、页大小不一致、过期均由调用方映射为 422 cursor invalid；游标内不含业务数据。
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
-export interface CursorPayload {
+/** v1：listPatients，排序键 (createdAt, id)。 */
+export interface CursorPayloadV1 {
   v: 1;
   accountId: string;
   familyId: string;
@@ -14,6 +15,22 @@ export interface CursorPayload {
   /** 过期时间（epoch ms）。 */
   exp: number;
 }
+
+/** v2：listDocuments，额外绑定全部过滤条件；排序键为单个时间字段（在档 createdAt / 回收站 purgeAt）+ id。 */
+export interface CursorPayloadV2 {
+  v: 2;
+  accountId: string;
+  familyId: string;
+  pageSize: number;
+  /** 过滤条件的规范化摘要（sha256 十六进制）：status/patientId/unassigned/documentType/needsReview/includeDuplicates。 */
+  filter: string;
+  upperBound: string;
+  /** 最后一项的排序键 (k=时间字段 ISO, id)。 */
+  last: { k: string; id: string };
+  exp: number;
+}
+
+export type CursorPayload = CursorPayloadV1 | CursorPayloadV2;
 
 /** 工程选择：契约只要求"过期游标返回 422"，未规定时长。 */
 export const CURSOR_TTL_MS = 24 * 60 * 60 * 1000;
@@ -50,17 +67,20 @@ export function decodeCursor(secret: string, token: string): CursorPayload | nul
 function isCursorPayload(p: unknown): p is CursorPayload {
   if (typeof p !== 'object' || p === null) return false;
   const c = p as Record<string, unknown>;
-  return (
-    c.v === 1 &&
-    typeof c.accountId === 'string' &&
-    typeof c.familyId === 'string' &&
-    typeof c.pageSize === 'number' &&
-    Number.isInteger(c.pageSize) &&
-    typeof c.upperBound === 'string' &&
-    typeof c.exp === 'number' &&
-    typeof c.last === 'object' &&
-    c.last !== null &&
-    typeof (c.last as Record<string, unknown>).createdAt === 'string' &&
-    typeof (c.last as Record<string, unknown>).id === 'string'
-  );
+  if (
+    typeof c.accountId !== 'string' ||
+    typeof c.familyId !== 'string' ||
+    typeof c.pageSize !== 'number' ||
+    !Number.isInteger(c.pageSize) ||
+    typeof c.upperBound !== 'string' ||
+    typeof c.exp !== 'number' ||
+    typeof c.last !== 'object' ||
+    c.last === null
+  ) {
+    return false;
+  }
+  const last = c.last as Record<string, unknown>;
+  if (c.v === 1) return typeof last.createdAt === 'string' && typeof last.id === 'string';
+  if (c.v === 2) return typeof c.filter === 'string' && /^[0-9a-f]{64}$/.test(c.filter) && typeof last.k === 'string' && typeof last.id === 'string';
+  return false;
 }

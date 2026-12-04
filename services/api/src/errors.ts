@@ -11,7 +11,10 @@ export type ErrorCode =
   | 'VALIDATION_FAILED'
   | 'IDEMPOTENCY_CONFLICT'
   | 'IDEMPOTENCY_IN_PROGRESS'
-  | 'SERVICE_UNAVAILABLE';
+  | 'SERVICE_UNAVAILABLE'
+  | 'PAYLOAD_TOO_LARGE'
+  | 'VERSION_CONFLICT'
+  | 'STATE_CONFLICT';
 
 export const MESSAGES: Record<ErrorCode, string> = {
   BAD_REQUEST: '请求格式无效。',
@@ -21,7 +24,18 @@ export const MESSAGES: Record<ErrorCode, string> = {
   IDEMPOTENCY_CONFLICT: '该请求标识已用于其他内容。',
   IDEMPOTENCY_IN_PROGRESS: '请求仍在处理中，请稍后重试。',
   SERVICE_UNAVAILABLE: '服务暂时不可用，请稍后重试。',
+  PAYLOAD_TOO_LARGE: '文件超过允许的大小。',
+  VERSION_CONFLICT: '资料已被他人修改，请刷新后重试。',
+  STATE_CONFLICT: '当前状态不允许该操作。',
 };
+
+/** VersionConflictDetail：资源、ID、请求版本与当前版本；不含其他数据。 */
+export interface ConflictDetail {
+  resource: 'document' | 'observation' | 'upload_session' | 'duplicate_link';
+  id: string;
+  expectedVersion: number;
+  currentVersion: number;
+}
 
 export class ApiError extends Error {
   constructor(
@@ -29,6 +43,7 @@ export class ApiError extends Error {
     readonly code: ErrorCode,
     readonly violations?: Violation[],
     readonly headers: Record<string, string> = {},
+    readonly conflict?: ConflictDetail,
   ) {
     super(code);
   }
@@ -52,6 +67,15 @@ export class ApiError extends Error {
   }
   static unavailable(): ApiError {
     return new ApiError(503, 'SERVICE_UNAVAILABLE');
+  }
+  static payloadTooLarge(): ApiError {
+    return new ApiError(413, 'PAYLOAD_TOO_LARGE', [{ field: 'content', reason: 'out_of_range' }]);
+  }
+  static versionConflict(detail: ConflictDetail): ApiError {
+    return new ApiError(409, 'VERSION_CONFLICT', undefined, {}, detail);
+  }
+  static stateConflict(): ApiError {
+    return new ApiError(409, 'STATE_CONFLICT');
   }
 }
 

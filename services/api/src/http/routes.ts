@@ -4,7 +4,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
 import { ApiError, isUuid, NIL_UUID, type Violation } from '../errors.js';
-import { operation, parameter, validateBody, validateParam } from '../contract.js';
+import { operation, parameter, validateParam } from '../contract.js';
 import { CURSOR_TTL_MS, decodeCursor, encodeCursor } from '../cursor.js';
 import { fingerprint } from '../fingerprint.js';
 import { withTransaction } from '../db/tx.js';
@@ -19,32 +19,15 @@ import {
   toPatient,
   type IdemScope,
 } from '../db/repository.js';
+import { fastifyPath, single, validateIdempotentWrite } from './validate.js';
 
 interface Deps {
   pool: Pool;
   cursorSecret: string;
 }
-type CreateOp = 'createFamily' | 'createPatient';
 
-/** OpenAPI 路径模板 `{id}` → Fastify 路径 `:id`。 */
-const fastifyPath = (openapiPath: string): string => openapiPath.replace(/\{([^/}]+)\}/g, ':$1');
-const single = (raw: unknown): string | undefined => (typeof raw === 'string' ? raw : undefined);
 const paramSchema = (op: 'createFamily' | 'createPatient' | 'listPatients', location: 'header' | 'query', name: string) =>
   parameter(op, location)[name]!.schema;
-
-/** 幂等键头 + 请求体校验，聚合为一次 422。未知字段由 additionalProperties:false 拒绝。 */
-function validateWrite(op: CreateOp, req: FastifyRequest): { key: string; body: Record<string, unknown> } {
-  // 空请求体（Content-Type 为 JSON 却无内容）无法解析为 JSON → 400，与语法错误同等对待
-  if (req.body === undefined) throw ApiError.badRequest();
-  const violations: Violation[] = [];
-  const raw = req.headers['idempotency-key'];
-  if (raw === undefined) violations.push({ field: 'Idempotency-Key', reason: 'required' });
-  else if (Array.isArray(raw)) violations.push({ field: 'Idempotency-Key', reason: 'invalid' });
-  else violations.push(...validateParam(op, 'header', 'Idempotency-Key', raw));
-  violations.push(...validateBody(op, req.body));
-  if (violations.length) throw ApiError.validation(violations);
-  return { key: raw as string, body: req.body as Record<string, unknown> };
-}
 
 const todayUtc = () => new Date().toISOString().slice(0, 10);
 
@@ -71,7 +54,7 @@ function sendCreated(reply: FastifyReply, replayed: boolean, status: number, bod
 export function registerRoutes(app: FastifyInstance, deps: Deps): void {
   app.post(fastifyPath(operation('createFamily').path), async (req, reply) => {
     const { accountId } = req.identity;
-    const { key, body } = validateWrite('createFamily', req);
+    const { key, body } = validateIdempotentWrite('createFamily', req);
     const scope: IdemScope = { accountId, operation: 'createFamily', familyId: NIL_UUID, key };
     const fp = fingerprint(body);
     const result = await withTransaction(deps.pool, async client => {
@@ -94,7 +77,7 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     const familyId = single((req.params as Record<string, unknown>).familyId) ?? '';
     const result = await withTransaction(deps.pool, async client => {
       if (!(await hasActiveMembership(client, familyId, accountId))) throw ApiError.notFound(); // 404 先于 422/409
-      const { key, body } = validateWrite('createPatient', req);
+      const { key, body } = validateIdempotentWrite('createPatient', req);
       const violations = birthDateViolations(body);
       if (violations.length) throw ApiError.validation(violations);
       const scope: IdemScope = { accountId, operation: 'createPatient', familyId, key };
@@ -120,7 +103,9 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
       if (q.cursor !== undefined && cursorRaw === undefined) violations.push({ field: 'cursor', reason: 'invalid' });
       const pageSize = pageSizeRaw === undefined ? 20 : pageSizeRaw && /^(0|[1-9]\d*)$/.test(pageSizeRaw) ? Number(pageSizeRaw) : Number.NaN;
       // 游标签名、绑定（账号/家庭/页大小）与有效期任一不符 → 统一 cursor invalid；与 pageSize 的错误聚合为一次 422
-      const c = cursorRaw === undefined ? null : decodeCursor(deps.cursorSecret, cursorRaw);
+      const decoded = cursorRaw === undefined ? null : decodeCursor(deps.cursorSecret, cursorRaw);
+      // 只接受本操作的 v1 游标（listPatients）；其他版本的游标一律 invalid
+      const c = decoded !== null && decoded.v === 1 ? decoded : null;
       const cursorOk =
         c !== null && !Number.isNaN(Date.parse(c.upperBound)) && !Number.isNaN(Date.parse(c.last.createdAt)) &&
         c.accountId === accountId && c.familyId === familyId && c.pageSize === pageSize && c.exp >= Date.now();

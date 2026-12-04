@@ -36,7 +36,12 @@ function fieldName(e: ErrorObject): string {
 /** Ajv 错误 → 契约 Violation。只暴露字段路径，不暴露值。 */
 export function toViolations(errors: ErrorObject[] | null | undefined): Violation[] {
   const out: Violation[] = [];
-  for (const e of errors ?? []) {
+  // anyOf/oneOf（DocumentPatch 的字段动作、PartialDate 等）：各分支的子错误只保留合成错误本身，
+  // 字段名定位到该字段并统一 invalid；否则会把每个分支的 required 都报出来，既误导又可能暴露结构。
+  const list = errors ?? [];
+  const composite = list.some(e => e.keyword === 'anyOf' || e.keyword === 'oneOf');
+  const visible = composite ? list.filter(e => !/\/(anyOf|oneOf)\/\d+\//.test(e.schemaPath ?? '')) : list;
+  for (const e of visible) {
     const field = fieldName(e);
     let reason: ViolationReason;
     switch (e.keyword) {
@@ -101,6 +106,12 @@ export function validateParam(id: OperationId, location: 'header' | 'query' | 'p
   if (schema.type === 'integer') {
     if (!/^(0|-?[1-9]\d*)$/.test(raw)) return [{ field, reason: 'invalid' }];
     value = Number(raw);
+  }
+  // 查询串里只有字符串：布尔参数只接受 true/false 的字面拼写，其余 invalid
+  if (schema.type === 'boolean') {
+    if (raw === 'true') value = true;
+    else if (raw === 'false') value = false;
+    else return [{ field, reason: 'invalid' }];
   }
   return v(value) ? [] : toViolations(v.errors).map(x => ({ ...x, field }));
 }

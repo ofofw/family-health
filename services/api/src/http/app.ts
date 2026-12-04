@@ -2,9 +2,11 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
-import { ApiError, MESSAGES, type ErrorCode, type Violation } from '../errors.js';
+import { ApiError, MESSAGES, type ErrorCode, type Violation, type ConflictDetail } from '../errors.js';
 import { bearerToken, type AuthAdapter, type VerifiedIdentity } from '../auth.js';
 import { registerRoutes } from './routes.js';
+import { documentRoutes } from './documents.js';
+import type { StoragePort } from '../storage/port.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -17,12 +19,16 @@ export interface AppDeps {
   auth: AuthAdapter;
   /** 游标签名密钥；长度不足拒绝启动，避免可猜测密钥。 */
   cursorSecret: string;
+  /** 原件存储端口（DEC-013）。 */
+  storage: StoragePort;
   logger?: boolean;
 }
 
-function errorBody(code: ErrorCode, requestId: string, violations?: Violation[]) {
-  const body: { code: ErrorCode; message: string; requestId: string; violations?: Violation[] } = { code, message: MESSAGES[code], requestId };
+function errorBody(code: ErrorCode, requestId: string, violations?: Violation[], conflict?: ConflictDetail) {
+  const body: { code: ErrorCode; message: string; requestId: string; violations?: Violation[]; conflict?: ConflictDetail } = { code, message: MESSAGES[code], requestId };
   if (violations && violations.length) body.violations = violations;
+  // conflict 只随 VERSION_CONFLICT 返回（契约 Error.conflict）
+  if (conflict && code === 'VERSION_CONFLICT') body.conflict = conflict;
   return body;
 }
 
@@ -53,9 +59,14 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   app.setErrorHandler((err, req, reply) => {
     if (err instanceof ApiError) {
       for (const [k, v] of Object.entries(err.headers)) reply.header(k, v);
-      return reply.status(err.status).send(errorBody(err.code, req.id, err.violations));
+      return reply.status(err.status).send(errorBody(err.code, req.id, err.violations, err.conflict));
     }
     const code = (err as { code?: unknown }).code;
+    if (code === 'FST_ERR_CTP_BODY_TOO_LARGE') {
+      // 路由级 bodyLimit 兜底（会话声明上限先于它生效）：413 + 关闭连接，让客户端停止发送
+      reply.header('connection', 'close');
+      return reply.status(413).send(errorBody('PAYLOAD_TOO_LARGE', req.id, [{ field: 'content', reason: 'out_of_range' }]));
+    }
     if (typeof code === 'string' && code.startsWith('FST_ERR_CTP')) {
       return reply.status(400).send(errorBody('BAD_REQUEST', req.id));
     }
@@ -66,5 +77,6 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   app.setNotFoundHandler((req, reply) => reply.status(404).send(errorBody('NOT_FOUND', req.id)));
 
   registerRoutes(app, { pool: deps.pool, cursorSecret: deps.cursorSecret });
+  await app.register(documentRoutes, { pool: deps.pool, cursorSecret: deps.cursorSecret, storage: deps.storage });
   return app;
 }
