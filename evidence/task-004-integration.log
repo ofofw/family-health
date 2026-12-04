@@ -5,6 +5,80 @@
 [pg] The files belonging to this database system will be owned by user "t3dev".
 This user must also own the server process.
 
+[pg] The database cluster will be initialized with this locale configuration:
+  locale provider:   libc
+  LC_COLLATE:  en_US.UTF-8
+  LC_CTYPE:    en_US.UTF-8
+  LC_MESSAGES: en_US.utf8
+  LC_MONETARY: en_US.UTF-8
+  LC_NUMERIC:  en_US.UTF-8
+  LC_TIME:     en_US.UTF-8
+The default database encoding has accordingly been set to "UTF8".
+The default text search configuration will be set to "english".
+
+Data page checksums are enabled.
+
+fixing permissions on existing directory /tmp/fh-pg-QQApo2 ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... [pg] posix
+selecting default "max_connections" ... [pg] 100
+[pg] selecting default "shared_buffers" ... [pg] 128MB
+[pg] selecting default time zone ... [pg] Asia/Shanghai
+creating configuration files ... [pg] ok
+running bootstrap script ... [pg] ok
+performing post-bootstrap initialization ... [pg] ok
+syncing data to disk ... [pg] ok
+[pg] 
+Success. You can now start the database server using:
+
+    '/tmp/fh-clean/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl' -D /tmp/fh-pg-QQApo2 -l logfile start
+
+[pg] 2026-12-05 00:33:44.677 CST [426015] LOG:  starting PostgreSQL 19.0 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
+[pg] 2026-12-05 00:33:44.681 CST [426015] LOG:  listening on IPv6 address "::1", port 56101
+2026-12-05 00:33:44.681 CST [426015] LOG:  listening on IPv4 address "127.0.0.1", port 56101
+[pg] 2026-12-05 00:33:44.683 CST [426015] LOG:  listening on Unix socket "/tmp/fh-pg-QQApo2/.s.PGSQL.56101"
+[pg] 2026-12-05 00:33:44.691 CST [426020] LOG:  database system was shut down at 2026-12-05 00:33:44 CST
+[pg] 2026-12-05 00:33:44.696 CST [426015] LOG:  database system is ready to accept connections
+✔ AC-001 家庭与管理员同事务：201 且家庭与当前账号 active/admin 资格同时可见 (2535.20362ms)
+✔ AC-002 缺失或失效身份：任何操作 401、不写数据、不回显其他家庭信息 (354.613709ms)
+✔ AC-003 患者不依赖账号：普通成员仅提供称呼即可创建并读取；同名不合并不 (264.318236ms)
+✔ AC-004 隔离列表与空列表：全部 items 属路径家庭；空家庭为空数组与 null 游标 (280.947646ms)
+✔ AC-005 跨家庭路径和混搭 ID：统一 404，与不存在对象不可区分，无写入 (264.698612ms)
+✔ AC-006 资格撤销优先于重放：同键重放与再次读写均 404，不回放缓存 (134.608394ms)
+✔ AC-007 同键同载荷重放：201 原对象与原响应，数量不增加，授权重新验证 (75.706969ms)
+✔ AC-008 同键不同载荷：409 IDEMPOTENCY_CONFLICT，原对象不变 (300.723459ms)
+✔ AC-009 游标不能跨上下文：他人/篡改/页大小不一致 → 422；无家庭权限先 404 (208.974046ms)
+✔ AC-010 请求字段不能提升权限：未知只读字段/非法日期/空白称呼 → 422；格式错误 JSON → 400 (354.718181ms)
+✔ 请求体解析口径：非 JSON 类型的 Content-Type 只要请求体是合法 JSON 就按 JSON 解析；语法错误 400、非对象 422、空体按无请求体 400 (124.68585ms)
+[pg] 2026-12-05 00:33:49.164 CST [426027] LOG:  process 426027 still waiting for ShareLock on transaction 747 after 1000.160 ms
+2026-12-05 00:33:49.164 CST [426027] DETAIL:  Process holding the lock: 426035. Wait queue: 426027.
+2026-12-05 00:33:49.164 CST [426027] CONTEXT:  waiting for ShareLock on transaction 747
+	while inserting index tuple (0,27) in relation "idempotency_keys"
+2026-12-05 00:33:49.164 CST [426027] STATEMENT:  insert into idempotency_keys (account_id, operation, family_id, key, payload_fingerprint, status)
+	       values ($1, $2, $3, $4, $5, 'in_progress') on conflict do nothing
+[pg] 2026-12-05 00:33:51.164 CST [426027] ERROR:  canceling statement due to lock timeout
+2026-12-05 00:33:51.164 CST [426027] CONTEXT:  waiting for ShareLock on transaction 747
+	while inserting index tuple (0,27) in relation "idempotency_keys"
+2026-12-05 00:33:51.164 CST [426027] STATEMENT:  insert into idempotency_keys (account_id, operation, family_id, key, payload_fingerprint, status)
+	       values ($1, $2, $3, $4, $5, 'in_progress') on conflict do nothing
+✔ AC-011 幂等并发：同键同载荷同时请求最终只有一个对象 (3379.853897ms)
+[pg] 2026-12-05 00:33:51.228 CST [426027] ERROR:  INJECTED-SECRET memberships failure
+2026-12-05 00:33:51.228 CST [426027] CONTEXT:  PL/pgSQL function fh_fail_admin() line 1 at RAISE
+2026-12-05 00:33:51.228 CST [426027] STATEMENT:  insert into memberships (family_id, account_id, role, status) values ($1, $2, 'admin', 'active')
+	     returning family_id as "familyId", account_id as "accountId", role, status, version
+✔ AC-012 创建事务失败：503 不暴露底层信息，无残留；恢复后仅创建一份 (92.678396ms)
+✔ AC-013 不同账号键不串用：各自独立对象与管理员资格，不能回放对方结果 (86.40787ms)
+✔ AC-014 稳定分页：首屏快照上界内按 (createdAt, id) 升序不重不漏；新增项只在新首屏出现 (74.293434ms)
+[pg] 2026-12-05 00:33:51.463 CST [426015] LOG:  received fast shutdown request
+2026-12-05 00:33:51.474 CST [426015] LOG:  aborting any active transactions
+2026-12-05 00:33:51.490 CST [426015] LOG:  background worker "logical replication launcher" (PID 426023) exited with exit code 1
+2026-12-05 00:33:51.490 CST [426018] LOG:  shutting down
+[pg] 2026-12-05 00:33:51.493 CST [426018] LOG:  checkpoint starting: shutdown fast
+[pg] 2026-12-05 00:33:51.565 CST [426018] LOG:  checkpoint complete: shutdown fast: wrote 1022 buffers (6.2%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.029 s, sync=0.042 s, total=0.075 s; sync files=374, longest=0.003 s, average=0.001 s; distance=5164 kB, estimate=5164 kB; lsn=0/01C688D0, redo lsn=0/01C688D0
+[pg] 2026-12-05 00:33:51.583 CST [426015] LOG:  database system is shut down
+[pg] The files belonging to this database system will be owned by user "t3dev".
+This user must also own the server process.
+
 The database cluster will be initialized with this locale configuration:
   locale provider:   libc
   LC_COLLATE:  en_US.UTF-8
@@ -18,12 +92,99 @@ The default text search configuration will be set to "english".
 
 Data page checksums are enabled.
 
-fixing permissions on existing directory /tmp/fh-pg-dwckyn ... ok
+fixing permissions on existing directory /tmp/fh-pg-vwbS6s ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... [pg] 100
+selecting default "shared_buffers" ... [pg] 128MB
+selecting default time zone ... [pg] Asia/Shanghai
+[pg] creating configuration files ... [pg] ok
+running bootstrap script ... [pg] ok
+[pg] performing post-bootstrap initialization ... [pg] ok
+syncing data to disk ... [pg] ok
+
+Success. You can now start the database server using:
+
+    '/tmp/fh-clean/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl' -D /tmp/fh-pg-vwbS6s -l logfile start
+
+[pg] 2026-12-05 00:33:58.547 CST [426065] LOG:  starting PostgreSQL 19.0 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
+[pg] 2026-12-05 00:33:58.548 CST [426065] LOG:  listening on IPv6 address "::1", port 55438
+2026-12-05 00:33:58.548 CST [426065] LOG:  listening on IPv4 address "127.0.0.1", port 55438
+[pg] 2026-12-05 00:33:58.551 CST [426065] LOG:  listening on Unix socket "/tmp/fh-pg-vwbS6s/.s.PGSQL.55438"
+[pg] 2026-12-05 00:33:58.559 CST [426070] LOG:  database system was shut down at 2026-12-05 00:33:58 CST
+[pg] 2026-12-05 00:33:58.564 CST [426065] LOG:  database system is ready to accept connections
+(node:426036) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ AC-102 部分确认：只确认成员后原件可在该成员下找到；未确认数值保持 pending，不属于已确认范围 (3438.918941ms)
+✔ AC-109 人工值优先：set/accept 字段、批量确认（含人工更正）、补录；记确认人与时间；资料 version 只因人工写入前进 (472.952002ms)
+✔ AC-110 后台不覆盖人工值：重跑识别后 confirmed/dismissed 一字不变、pending 候选被替换、dismissed 不出现在任何结果集、资料 version 不变 (315.726588ms)
+[pg] The files belonging to this database system will be owned by user "t3dev".
+This user must also own the server process.
+
+The database cluster will be initialized with this locale configuration:
+  locale provider:   libc
+  LC_COLLATE:  en_US.UTF-8
+  LC_CTYPE:    en_US.UTF-8
+  LC_MESSAGES: en_US.utf8
+  LC_MONETARY: en_US.UTF-8
+  LC_NUMERIC:  en_US.UTF-8
+  LC_TIME:     en_US.UTF-8
+The default database encoding has accordingly been set to "UTF8".
+The default text search configuration will be set to "english".
+
+Data page checksums are enabled.
+
+fixing permissions on existing directory /tmp/fh-pg-32gUtp ... ok
 creating subdirectories ... [pg] ok
-selecting dynamic shared memory implementation ... [pg] posix
-[pg] selecting default "max_connections" ... [pg] 100
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... [pg] 100
 [pg] selecting default "shared_buffers" ... [pg] 128MB
-[pg] selecting default time zone ... [pg] Asia/Shanghai
+selecting default time zone ... [pg] Asia/Shanghai
+[pg] creating configuration files ... [pg] ok
+[pg] running bootstrap script ... [pg] ok
+[pg] performing post-bootstrap initialization ... [pg] ok
+[pg] syncing data to disk ... [pg] ok
+[pg] 
+Success. You can now start the database server using:
+
+    '/tmp/fh-clean/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl' -D /tmp/fh-pg-32gUtp -l logfile start
+
+[pg] 2026-12-05 00:34:02.746 CST [426094] LOG:  starting PostgreSQL 19.0 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
+[pg] 2026-12-05 00:34:02.748 CST [426094] LOG:  listening on IPv6 address "::1", port 57243
+2026-12-05 00:34:02.748 CST [426094] LOG:  listening on IPv4 address "127.0.0.1", port 57243
+[pg] 2026-12-05 00:34:02.750 CST [426094] LOG:  listening on Unix socket "/tmp/fh-pg-32gUtp/.s.PGSQL.57243"
+[pg] 2026-12-05 00:34:02.761 CST [426099] LOG:  database system was shut down at 2026-12-05 00:34:02 CST
+[pg] 2026-12-05 00:34:02.768 CST [426094] LOG:  database system is ready to accept connections
+[pg] 2026-12-05 00:34:03.605 CST [426094] LOG:  received fast shutdown request
+[pg] 2026-12-05 00:34:03.608 CST [426094] LOG:  aborting any active transactions
+[pg] 2026-12-05 00:34:03.616 CST [426094] LOG:  background worker "logical replication launcher" (PID 426102) exited with exit code 1
+2026-12-05 00:34:03.616 CST [426097] LOG:  shutting down
+[pg] 2026-12-05 00:34:03.618 CST [426097] LOG:  checkpoint starting: shutdown fast
+[pg] 2026-12-05 00:34:03.685 CST [426097] LOG:  checkpoint complete: shutdown fast: wrote 1065 buffers (6.5%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.034 s, sync=0.032 s, total=0.070 s; sync files=372, longest=0.001 s, average=0.001 s; distance=5135 kB, estimate=5135 kB; lsn=0/01C616A8, redo lsn=0/01C616A8
+[pg] 2026-12-05 00:34:03.703 CST [426094] LOG:  database system is shut down
+✔ requestRecognition：同版本进行中 → 409 STATE_CONFLICT；版本前进后可再发起且同资料串行；同键重放原 201；空体与带 Content-Type 的空体都受理；输出校验与失败映射 (2648.181213ms)
+[pg] The files belonging to this database system will be owned by user "t3dev".
+This user must also own the server process.
+
+The database cluster will be initialized with this locale configuration:
+  locale provider:   libc
+  LC_COLLATE:  en_US.UTF-8
+  LC_CTYPE:    en_US.UTF-8
+  LC_MESSAGES: en_US.utf8
+  LC_MONETARY: en_US.UTF-8
+  LC_NUMERIC:  en_US.UTF-8
+  LC_TIME:     en_US.UTF-8
+The default database encoding has accordingly been set to "UTF8".
+The default text search configuration will be set to "english".
+
+Data page checksums are enabled.
+
+fixing permissions on existing directory /tmp/fh-pg-1KUGLc ... ok
+creating subdirectories ... [pg] ok
+[pg] selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... [pg] 100
+[pg] selecting default "shared_buffers" ... [pg] 128MB
+selecting default time zone ... [pg] Asia/Shanghai
 creating configuration files ... [pg] ok
 running bootstrap script ... [pg] ok
 [pg] performing post-bootstrap initialization ... [pg] ok
@@ -31,92 +192,22 @@ running bootstrap script ... [pg] ok
 [pg] 
 Success. You can now start the database server using:
 
-    '/tmp/fh-clean/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl' -D /tmp/fh-pg-dwckyn -l logfile start
+    '/tmp/fh-clean/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl' -D /tmp/fh-pg-1KUGLc -l logfile start
 
-[pg] 2026-12-04 21:08:50.631 CST [416372] LOG:  starting PostgreSQL 19.0 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
-[pg] 2026-12-04 21:08:50.633 CST [416372] LOG:  listening on IPv6 address "::1", port 55096
-2026-12-04 21:08:50.633 CST [416372] LOG:  listening on IPv4 address "127.0.0.1", port 55096
-[pg] 2026-12-04 21:08:50.636 CST [416372] LOG:  listening on Unix socket "/tmp/fh-pg-dwckyn/.s.PGSQL.55096"
-[pg] 2026-12-04 21:08:50.658 CST [416377] LOG:  database system was shut down at 2026-12-04 21:08:50 CST
-[pg] 2026-12-04 21:08:50.666 CST [416372] LOG:  database system is ready to accept connections
-✔ AC-001 家庭与管理员同事务：201 且家庭与当前账号 active/admin 资格同时可见 (2633.648602ms)
-✔ AC-002 缺失或失效身份：任何操作 401、不写数据、不回显其他家庭信息 (368.95369ms)
-✔ AC-003 患者不依赖账号：普通成员仅提供称呼即可创建并读取；同名不合并不 (296.844312ms)
-✔ AC-004 隔离列表与空列表：全部 items 属路径家庭；空家庭为空数组与 null 游标 (348.16804ms)
-✔ AC-005 跨家庭路径和混搭 ID：统一 404，与不存在对象不可区分，无写入 (291.70956ms)
-✔ AC-006 资格撤销优先于重放：同键重放与再次读写均 404，不回放缓存 (170.324356ms)
-✔ AC-007 同键同载荷重放：201 原对象与原响应，数量不增加，授权重新验证 (83.713104ms)
-✔ AC-008 同键不同载荷：409 IDEMPOTENCY_CONFLICT，原对象不变 (206.005778ms)
-✔ AC-009 游标不能跨上下文：他人/篡改/页大小不一致 → 422；无家庭权限先 404 (192.069407ms)
-✔ AC-010 请求字段不能提升权限：未知只读字段/非法日期/空白称呼 → 422；格式错误 JSON → 400 (373.661461ms)
-[pg] 2026-12-04 21:08:55.143 CST [416383] LOG:  process 416383 still waiting for ShareLock on transaction 743 after 1000.120 ms
-2026-12-04 21:08:55.143 CST [416383] DETAIL:  Process holding the lock: 416392. Wait queue: 416383.
-2026-12-04 21:08:55.143 CST [416383] CONTEXT:  waiting for ShareLock on transaction 743
-	while inserting index tuple (0,25) in relation "idempotency_keys"
-2026-12-04 21:08:55.143 CST [416383] STATEMENT:  insert into idempotency_keys (account_id, operation, family_id, key, payload_fingerprint, status)
-	       values ($1, $2, $3, $4, $5, 'in_progress') on conflict do nothing
-[pg] 2026-12-04 21:08:57.143 CST [416383] ERROR:  canceling statement due to lock timeout
-2026-12-04 21:08:57.143 CST [416383] CONTEXT:  waiting for ShareLock on transaction 743
-	while inserting index tuple (0,25) in relation "idempotency_keys"
-2026-12-04 21:08:57.143 CST [416383] STATEMENT:  insert into idempotency_keys (account_id, operation, family_id, key, payload_fingerprint, status)
-	       values ($1, $2, $3, $4, $5, 'in_progress') on conflict do nothing
-✔ AC-011 幂等并发：同键同载荷同时请求最终只有一个对象 (3390.31251ms)
-[pg] 2026-12-04 21:08:57.277 CST [416383] ERROR:  INJECTED-SECRET memberships failure
-2026-12-04 21:08:57.277 CST [416383] CONTEXT:  PL/pgSQL function fh_fail_admin() line 1 at RAISE
-2026-12-04 21:08:57.277 CST [416383] STATEMENT:  insert into memberships (family_id, account_id, role, status) values ($1, $2, 'admin', 'active')
-	     returning family_id as "familyId", account_id as "accountId", role, status, version
-✔ AC-012 创建事务失败：503 不暴露底层信息，无残留；恢复后仅创建一份 (178.428949ms)
-✔ AC-013 不同账号键不串用：各自独立对象与管理员资格，不能回放对方结果 (106.12267ms)
-✔ AC-014 稳定分页：首屏快照上界内按 (createdAt, id) 升序不重不漏；新增项只在新首屏出现 (80.736846ms)
-[pg] 2026-12-04 21:08:57.587 CST [416372] LOG:  received fast shutdown request
-2026-12-04 21:08:57.591 CST [416372] LOG:  aborting any active transactions
-[pg] 2026-12-04 21:08:57.604 CST [416372] LOG:  background worker "logical replication launcher" (PID 416380) exited with exit code 1
-2026-12-04 21:08:57.606 CST [416375] LOG:  shutting down
-[pg] 2026-12-04 21:08:57.609 CST [416375] LOG:  checkpoint starting: shutdown fast
-[pg] 2026-12-04 21:08:57.698 CST [416375] LOG:  checkpoint complete: shutdown fast: wrote 1023 buffers (6.2%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.043 s, sync=0.044 s, total=0.092 s; sync files=374, longest=0.001 s, average=0.001 s; distance=5170 kB, estimate=5170 kB; lsn=0/01C6A2C8, redo lsn=0/01C6A2C8
-[pg] 2026-12-04 21:08:57.717 CST [416372] LOG:  database system is shut down
-[pg] The files belonging to this database system will be owned by user "t3dev".
-[pg] This user must also own the server process.
-
-The database cluster will be initialized with this locale configuration:
-  locale provider:   libc
-  LC_COLLATE:  en_US.UTF-8
-  LC_CTYPE:    en_US.UTF-8
-  LC_MESSAGES: en_US.utf8
-  LC_MONETARY: en_US.UTF-8
-  LC_NUMERIC:  en_US.UTF-8
-  LC_TIME:     en_US.UTF-8
-The default database encoding has accordingly been set to "UTF8".
-The default text search configuration will be set to "english".
-
-Data page checksums are enabled.
-
-fixing permissions on existing directory /tmp/fh-pg-w6bvvP ... ok
-creating subdirectories ... [pg] ok
-selecting dynamic shared memory implementation ... posix
-selecting default "max_connections" ... [pg] 100
-selecting default "shared_buffers" ... [pg] 128MB
-[pg] selecting default time zone ... [pg] Asia/Shanghai
-[pg] creating configuration files ... [pg] ok
-[pg] running bootstrap script ... [pg] ok
-[pg] performing post-bootstrap initialization ... [pg] ok
-[pg] syncing data to disk ... [pg] ok
-
-Success. You can now start the database server using:
-
-    '/tmp/fh-clean/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl' -D /tmp/fh-pg-w6bvvP -l logfile start
-
-[pg] 2026-12-04 21:09:05.258 CST [416422] LOG:  starting PostgreSQL 19.0 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
-[pg] 2026-12-04 21:09:05.260 CST [416422] LOG:  listening on IPv6 address "::1", port 58946
-2026-12-04 21:09:05.260 CST [416422] LOG:  listening on IPv4 address "127.0.0.1", port 58946
-[pg] 2026-12-04 21:09:05.263 CST [416422] LOG:  listening on Unix socket "/tmp/fh-pg-w6bvvP/.s.PGSQL.58946"
-[pg] 2026-12-04 21:09:05.274 CST [416427] LOG:  database system was shut down at 2026-12-04 21:09:05 CST
-[pg] 2026-12-04 21:09:05.281 CST [416422] LOG:  database system is ready to accept connections
-(node:416393) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
-(Use `node --trace-deprecation ...` to show where the warning was created)
-✔ AC-102 部分确认：只确认成员后原件可在该成员下找到；未确认数值保持 pending，不属于已确认范围 (4023.093708ms)
-✔ AC-109 人工值优先：set/accept 字段、批量确认（含人工更正）、补录；记确认人与时间；资料 version 只因人工写入前进 (507.74691ms)
-✔ AC-110 后台不覆盖人工值：重跑识别后 confirmed/dismissed 一字不变、pending 候选被替换、dismissed 不出现在任何结果集、资料 version 不变 (445.54383ms)
+[pg] 2026-12-05 00:34:05.528 CST [426123] LOG:  starting PostgreSQL 19.0 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
+[pg] 2026-12-05 00:34:05.531 CST [426123] LOG:  listening on IPv6 address "::1", port 58116
+2026-12-05 00:34:05.531 CST [426123] LOG:  listening on IPv4 address "127.0.0.1", port 58116
+[pg] 2026-12-05 00:34:05.532 CST [426123] LOG:  listening on Unix socket "/tmp/fh-pg-1KUGLc/.s.PGSQL.58116"
+[pg] 2026-12-05 00:34:05.541 CST [426128] LOG:  database system was shut down at 2026-12-05 00:34:05 CST
+[pg] 2026-12-05 00:34:05.547 CST [426123] LOG:  database system is ready to accept connections
+[pg] 2026-12-05 00:34:06.131 CST [426123] LOG:  received fast shutdown request
+[pg] 2026-12-05 00:34:06.135 CST [426123] LOG:  aborting any active transactions
+[pg] 2026-12-05 00:34:06.150 CST [426123] LOG:  background worker "logical replication launcher" (PID 426131) exited with exit code 1
+[pg] 2026-12-05 00:34:06.152 CST [426126] LOG:  shutting down
+[pg] 2026-12-05 00:34:06.154 CST [426126] LOG:  checkpoint starting: shutdown fast
+[pg] 2026-12-05 00:34:06.232 CST [426126] LOG:  checkpoint complete: shutdown fast: wrote 1065 buffers (6.5%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.041 s, sync=0.036 s, total=0.079 s; sync files=372, longest=0.001 s, average=0.001 s; distance=5122 kB, estimate=5122 kB; lsn=0/01C5E150, redo lsn=0/01C5E150
+[pg] 2026-12-05 00:34:06.250 CST [426123] LOG:  database system is shut down
+✔ AC-103 版本冲突：旧版本保存 → 409 VERSION_CONFLICT 带 conflict 且不写入；旧识别任务随后完成只补仍 pending 的字段，不覆盖人工值 (2536.948489ms)
 [pg] The files belonging to this database system will be owned by user "t3dev".
 This user must also own the server process.
 
@@ -133,54 +224,9 @@ The default text search configuration will be set to "english".
 
 Data page checksums are enabled.
 
-fixing permissions on existing directory /tmp/fh-pg-CoMr3x ... ok
-[pg] creating subdirectories ... ok
-[pg] selecting dynamic shared memory implementation ... posix
-selecting default "max_connections" ... [pg] 100
-[pg] selecting default "shared_buffers" ... [pg] 128MB
-[pg] selecting default time zone ... [pg] Asia/Shanghai
-[pg] creating configuration files ... [pg] ok
-[pg] running bootstrap script ... [pg] ok
-[pg] performing post-bootstrap initialization ... [pg] ok
-[pg] syncing data to disk ... [pg] ok
-[pg] 
-Success. You can now start the database server using:
-
-    '/tmp/fh-clean/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl' -D /tmp/fh-pg-CoMr3x -l logfile start
-
-[pg] 2026-12-04 21:09:10.725 CST [416451] LOG:  starting PostgreSQL 19.0 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
-[pg] 2026-12-04 21:09:10.727 CST [416451] LOG:  listening on IPv6 address "::1", port 55488
-[pg] 2026-12-04 21:09:10.728 CST [416451] LOG:  listening on IPv4 address "127.0.0.1", port 55488
-[pg] 2026-12-04 21:09:10.731 CST [416451] LOG:  listening on Unix socket "/tmp/fh-pg-CoMr3x/.s.PGSQL.55488"
-[pg] 2026-12-04 21:09:10.742 CST [416456] LOG:  database system was shut down at 2026-12-04 21:09:10 CST
-[pg] 2026-12-04 21:09:10.747 CST [416451] LOG:  database system is ready to accept connections
-[pg] 2026-12-04 21:09:11.772 CST [416451] LOG:  received fast shutdown request
-[pg] 2026-12-04 21:09:11.777 CST [416451] LOG:  aborting any active transactions
-[pg] 2026-12-04 21:09:11.789 CST [416451] LOG:  background worker "logical replication launcher" (PID 416459) exited with exit code 1
-[pg] 2026-12-04 21:09:11.791 CST [416454] LOG:  shutting down
-[pg] 2026-12-04 21:09:11.793 CST [416454] LOG:  checkpoint starting: shutdown fast
-[pg] 2026-12-04 21:09:11.897 CST [416454] LOG:  checkpoint complete: shutdown fast: wrote 1065 buffers (6.5%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.055 s, sync=0.044 s, total=0.106 s; sync files=372, longest=0.001 s, average=0.001 s; distance=5135 kB, estimate=5135 kB; lsn=0/01C616A8, redo lsn=0/01C616A8
-[pg] 2026-12-04 21:09:11.925 CST [416451] LOG:  database system is shut down
-✔ requestRecognition：同版本进行中 → 409 STATE_CONFLICT；版本前进后可再发起且同资料串行；同键重放原 201；空体与带 Content-Type 的空体都受理；输出校验与失败映射 (3930.635159ms)
-[pg] The files belonging to this database system will be owned by user "t3dev".
-[pg] This user must also own the server process.
-
-The database cluster will be initialized with this locale configuration:
-  locale provider:   libc
-  LC_COLLATE:  en_US.UTF-8
-  LC_CTYPE:    en_US.UTF-8
-  LC_MESSAGES: en_US.utf8
-  LC_MONETARY: en_US.UTF-8
-  LC_NUMERIC:  en_US.UTF-8
-  LC_TIME:     en_US.UTF-8
-The default database encoding has accordingly been set to "UTF8".
-The default text search configuration will be set to "english".
-
-Data page checksums are enabled.
-[pg] 
-fixing permissions on existing directory /tmp/fh-pg-UBCVmz ... ok
+fixing permissions on existing directory /tmp/fh-pg-4aZptW ... ok
 creating subdirectories ... [pg] ok
-[pg] selecting dynamic shared memory implementation ... posix
+selecting dynamic shared memory implementation ... posix
 selecting default "max_connections" ... [pg] 100
 [pg] selecting default "shared_buffers" ... [pg] 128MB
 [pg] selecting default time zone ... [pg] Asia/Shanghai
@@ -191,22 +237,76 @@ syncing data to disk ... [pg] ok
 
 Success. You can now start the database server using:
 
-    '/tmp/fh-clean/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl' -D /tmp/fh-pg-UBCVmz -l logfile start
+    '/tmp/fh-clean/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl' -D /tmp/fh-pg-4aZptW -l logfile start
 
-[pg] 2026-12-04 21:09:14.189 CST [416480] LOG:  starting PostgreSQL 19.0 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
-[pg] 2026-12-04 21:09:14.191 CST [416480] LOG:  listening on IPv6 address "::1", port 55084
-2026-12-04 21:09:14.191 CST [416480] LOG:  listening on IPv4 address "127.0.0.1", port 55084
-[pg] 2026-12-04 21:09:14.194 CST [416480] LOG:  listening on Unix socket "/tmp/fh-pg-UBCVmz/.s.PGSQL.55084"
-[pg] 2026-12-04 21:09:14.204 CST [416485] LOG:  database system was shut down at 2026-12-04 21:09:13 CST
-[pg] 2026-12-04 21:09:14.211 CST [416480] LOG:  database system is ready to accept connections
-[pg] 2026-12-04 21:09:14.725 CST [416480] LOG:  received fast shutdown request
-[pg] 2026-12-04 21:09:14.728 CST [416480] LOG:  aborting any active transactions
-[pg] 2026-12-04 21:09:14.737 CST [416480] LOG:  background worker "logical replication launcher" (PID 416488) exited with exit code 1
-[pg] 2026-12-04 21:09:14.738 CST [416483] LOG:  shutting down
-[pg] 2026-12-04 21:09:14.739 CST [416483] LOG:  checkpoint starting: shutdown fast
-[pg] 2026-12-04 21:09:14.827 CST [416483] LOG:  checkpoint complete: shutdown fast: wrote 1065 buffers (6.5%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.039 s, sync=0.045 s, total=0.089 s; sync files=372, longest=0.001 s, average=0.001 s; distance=5122 kB, estimate=5122 kB; lsn=0/01C5E150, redo lsn=0/01C5E150
-[pg] 2026-12-04 21:09:14.847 CST [416480] LOG:  database system is shut down
-✔ AC-103 版本冲突：旧版本保存 → 409 VERSION_CONFLICT 带 conflict 且不写入；旧识别任务随后完成只补仍 pending 的字段，不覆盖人工值 (2888.017288ms)
+[pg] 2026-12-05 00:34:08.041 CST [426154] LOG:  starting PostgreSQL 19.0 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
+[pg] 2026-12-05 00:34:08.044 CST [426154] LOG:  listening on IPv6 address "::1", port 56683
+2026-12-05 00:34:08.044 CST [426154] LOG:  listening on IPv4 address "127.0.0.1", port 56683
+[pg] 2026-12-05 00:34:08.046 CST [426154] LOG:  listening on Unix socket "/tmp/fh-pg-4aZptW/.s.PGSQL.56683"
+[pg] 2026-12-05 00:34:08.057 CST [426159] LOG:  database system was shut down at 2026-12-05 00:34:07 CST
+[pg] 2026-12-05 00:34:08.063 CST [426154] LOG:  database system is ready to accept connections
+[pg] 2026-12-05 00:34:08.727 CST [426154] LOG:  received fast shutdown request
+[pg] 2026-12-05 00:34:08.732 CST [426154] LOG:  aborting any active transactions
+[pg] 2026-12-05 00:34:08.740 CST [426154] LOG:  background worker "logical replication launcher" (PID 426162) exited with exit code 1
+2026-12-05 00:34:08.741 CST [426157] LOG:  shutting down
+[pg] 2026-12-05 00:34:08.741 CST [426157] LOG:  checkpoint starting: shutdown fast
+[pg] 2026-12-05 00:34:08.845 CST [426157] LOG:  checkpoint complete: shutdown fast: wrote 1055 buffers (6.4%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.048 s, sync=0.051 s, total=0.105 s; sync files=372, longest=0.001 s, average=0.001 s; distance=5125 kB, estimate=5125 kB; lsn=0/01C5ED28, redo lsn=0/01C5ED28
+[pg] 2026-12-05 00:34:08.864 CST [426154] LOG:  database system is shut down
+✔ AC-121 删除后旧任务不复活：资料删除后完成的任务丢弃结果（failed/document_deleted）；恢复后不出现晚到候选，识别状态如实为失败 (2588.436805ms)
+[pg] The files belonging to this database system will be owned by user "t3dev".
+[pg] This user must also own the server process.
+
+The database cluster will be initialized with this locale configuration:
+  locale provider:   libc
+  LC_COLLATE:  en_US.UTF-8
+  LC_CTYPE:    en_US.UTF-8
+  LC_MESSAGES: en_US.utf8
+  LC_MONETARY: en_US.UTF-8
+  LC_NUMERIC:  en_US.UTF-8
+  LC_TIME:     en_US.UTF-8
+The default database encoding has accordingly been set to "UTF8".
+The default text search configuration will be set to "english".
+
+Data page checksums are enabled.
+
+fixing permissions on existing directory /tmp/fh-pg-ozejPj ... ok
+creating subdirectories ... [pg] ok
+[pg] selecting dynamic shared memory implementation ... [pg] posix
+selecting default "max_connections" ... [pg] 100
+[pg] selecting default "shared_buffers" ... [pg] 128MB
+[pg] selecting default time zone ... [pg] Asia/Shanghai
+[pg] creating configuration files ... [pg] ok
+[pg] running bootstrap script ... [pg] ok
+[pg] performing post-bootstrap initialization ... [pg] ok
+syncing data to disk ... [pg] ok
+[pg] 
+Success. You can now start the database server using:
+
+    '/tmp/fh-clean/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl' -D /tmp/fh-pg-ozejPj -l logfile start
+
+[pg] 2026-12-05 00:34:10.514 CST [426183] LOG:  starting PostgreSQL 19.0 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
+[pg] 2026-12-05 00:34:10.516 CST [426183] LOG:  listening on IPv6 address "::1", port 57337
+[pg] 2026-12-05 00:34:10.517 CST [426183] LOG:  listening on IPv4 address "127.0.0.1", port 57337
+[pg] 2026-12-05 00:34:10.518 CST [426183] LOG:  listening on Unix socket "/tmp/fh-pg-ozejPj/.s.PGSQL.57337"
+[pg] 2026-12-05 00:34:10.526 CST [426188] LOG:  database system was shut down at 2026-12-05 00:34:10 CST
+[pg] 2026-12-05 00:34:10.530 CST [426183] LOG:  database system is ready to accept connections
+[pg] 2026-12-05 00:34:11.083 CST [426183] LOG:  received fast shutdown request
+[pg] 2026-12-05 00:34:11.086 CST [426183] LOG:  aborting any active transactions
+[pg] 2026-12-05 00:34:11.094 CST [426183] LOG:  background worker "logical replication launcher" (PID 426191) exited with exit code 1
+[pg] 2026-12-05 00:34:11.096 CST [426186] LOG:  shutting down
+[pg] 2026-12-05 00:34:11.098 CST [426186] LOG:  checkpoint starting: shutdown fast
+[pg] 2026-12-05 00:34:11.189 CST [426186] LOG:  checkpoint complete: shutdown fast: wrote 1053 buffers (6.4%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.040 s, sync=0.049 s, total=0.093 s; sync files=373, longest=0.003 s, average=0.001 s; distance=5147 kB, estimate=5147 kB; lsn=0/01C646C8, redo lsn=0/01C646C8
+[pg] 2026-12-05 00:34:11.209 CST [426183] LOG:  database system is shut down
+✔ 识别失败映射：端口抛 source_unreadable / 任意异常 / 输出不合规 → 任务 failed、资料状态同步、不写一行候选；partial → 任务与资料记 partial (2350.173943ms)
+[pg] 2026-12-05 00:34:11.420 CST [426195] ERROR:  duplicate key value violates unique constraint "recognition_tasks_active"
+2026-12-05 00:34:11.420 CST [426195] DETAIL:  Key (document_id, document_version)=(a9c30064-139f-4a0e-a7f6-25f0376f7e20, 1) already exists.
+2026-12-05 00:34:11.420 CST [426195] STATEMENT:  insert into recognition_tasks (family_id, document_id, document_version, status, requested_by) values ($1, $2, 1, 'queued', $3)
+✔ 进程重启恢复：中断在 processing 的任务在启动时重新入队并完成；多实例互斥由 partial 唯一索引兜底 (108.974253ms)
+✔ AC-111 乐观并发：后者刷新后携带新版本（修改、批量确认、重复确认、撤销）两次都成功、version 依次前进、各记操作人 (479.696504ms)
+✔ AC-112 版本冲突不写入：旧版本的修改/批量确认（任一项不符）/驳回/重复确认/撤销 → 409 VERSION_CONFLICT 带 conflict，无任何写入；批量确认整批不写 (331.834668ms)
+✔ AC-115 重复折叠：字节相同的两份 → identical_sha256；确认后重复资料在列表与核对队列折叠到主资料；撤销后恢复独立且字段状态不变 (346.748131ms)
+✔ INV-007 删除解除重复关联：删除重复资料或主资料后关联行消失、对方恢复独立且 version+1；恢复后不复活关联（IR4T-01） (200.095734ms)
+✔ AC-116 未确认不合并：仅有候选时各自独立、不折叠、不合并任何值；已删除或已关联的资料不出现在候选中 (249.169814ms)
 [pg] The files belonging to this database system will be owned by user "t3dev".
 This user must also own the server process.
 
@@ -223,91 +323,46 @@ The default text search configuration will be set to "english".
 
 Data page checksums are enabled.
 
-fixing permissions on existing directory /tmp/fh-pg-YrS0LH ... ok
+fixing permissions on existing directory /tmp/fh-pg-NboBNk ... ok
 creating subdirectories ... [pg] ok
 [pg] selecting dynamic shared memory implementation ... posix
 selecting default "max_connections" ... [pg] 100
 [pg] selecting default "shared_buffers" ... [pg] 128MB
 [pg] selecting default time zone ... [pg] Asia/Shanghai
-creating configuration files ... [pg] ok
-[pg] running bootstrap script ... [pg] ok
-[pg] performing post-bootstrap initialization ... [pg] ok
-[pg] syncing data to disk ... [pg] ok
-[pg] 
-Success. You can now start the database server using:
-
-    '/tmp/fh-clean/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl' -D /tmp/fh-pg-YrS0LH -l logfile start
-
-[pg] 2026-12-04 21:09:16.832 CST [416509] LOG:  starting PostgreSQL 19.0 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
-[pg] 2026-12-04 21:09:16.833 CST [416509] LOG:  listening on IPv6 address "::1", port 58228
-2026-12-04 21:09:16.833 CST [416509] LOG:  listening on IPv4 address "127.0.0.1", port 58228
-[pg] 2026-12-04 21:09:16.836 CST [416509] LOG:  listening on Unix socket "/tmp/fh-pg-YrS0LH/.s.PGSQL.58228"
-[pg] 2026-12-04 21:09:16.847 CST [416514] LOG:  database system was shut down at 2026-12-04 21:09:16 CST
-[pg] 2026-12-04 21:09:16.852 CST [416509] LOG:  database system is ready to accept connections
-[pg] 2026-12-04 21:09:17.611 CST [416509] LOG:  received fast shutdown request
-[pg] 2026-12-04 21:09:17.616 CST [416509] LOG:  aborting any active transactions
-[pg] 2026-12-04 21:09:17.629 CST [416509] LOG:  background worker "logical replication launcher" (PID 416517) exited with exit code 1
-2026-12-04 21:09:17.629 CST [416512] LOG:  shutting down
-[pg] 2026-12-04 21:09:17.632 CST [416512] LOG:  checkpoint starting: shutdown fast
-[pg] 2026-12-04 21:09:17.726 CST [416512] LOG:  checkpoint complete: shutdown fast: wrote 1055 buffers (6.4%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.041 s, sync=0.049 s, total=0.097 s; sync files=372, longest=0.002 s, average=0.001 s; distance=5125 kB, estimate=5125 kB; lsn=0/01C5ED28, redo lsn=0/01C5ED28
-[pg] 2026-12-04 21:09:17.749 CST [416509] LOG:  database system is shut down
-✔ AC-121 删除后旧任务不复活：资料删除后完成的任务丢弃结果（failed/document_deleted）；恢复后不出现晚到候选，识别状态如实为失败 (2849.236192ms)
-[pg] The files belonging to this database system will be owned by user "t3dev".
-This user must also own the server process.
-
-The database cluster will be initialized with this locale configuration:
-  locale provider:   libc
-  LC_COLLATE:  en_US.UTF-8
-  LC_CTYPE:    en_US.UTF-8
-  LC_MESSAGES: en_US.utf8
-  LC_MONETARY: en_US.UTF-8
-  LC_NUMERIC:  en_US.UTF-8
-  LC_TIME:     en_US.UTF-8
-The default database encoding has accordingly been set to "UTF8".
-The default text search configuration will be set to "english".
-
-Data page checksums are enabled.
-
-fixing permissions on existing directory /tmp/fh-pg-9iLZ0X ... ok
-creating subdirectories ... [pg] ok
-[pg] selecting dynamic shared memory implementation ... posix
-selecting default "max_connections" ... [pg] 100
-[pg] selecting default "shared_buffers" ... [pg] 128MB
-selecting default time zone ... [pg] Asia/Shanghai
-creating configuration files ... [pg] ok
+[pg] creating configuration files ... [pg] ok
 [pg] running bootstrap script ... [pg] ok
 performing post-bootstrap initialization ... [pg] ok
 [pg] syncing data to disk ... [pg] ok
 [pg] 
 Success. You can now start the database server using:
 
-    '/tmp/fh-clean/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl' -D /tmp/fh-pg-9iLZ0X -l logfile start
+    '/tmp/fh-clean/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl' -D /tmp/fh-pg-NboBNk -l logfile start
 
-[pg] 2026-12-04 21:09:19.687 CST [416538] LOG:  starting PostgreSQL 19.0 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
-[pg] 2026-12-04 21:09:19.688 CST [416538] LOG:  listening on IPv6 address "::1", port 57467
-[pg] 2026-12-04 21:09:19.689 CST [416538] LOG:  listening on IPv4 address "127.0.0.1", port 57467
-[pg] 2026-12-04 21:09:19.691 CST [416538] LOG:  listening on Unix socket "/tmp/fh-pg-9iLZ0X/.s.PGSQL.57467"
-[pg] 2026-12-04 21:09:19.701 CST [416543] LOG:  database system was shut down at 2026-12-04 21:09:19 CST
-[pg] 2026-12-04 21:09:19.707 CST [416538] LOG:  database system is ready to accept connections
-[pg] 2026-12-04 21:09:20.395 CST [416538] LOG:  received fast shutdown request
-[pg] 2026-12-04 21:09:20.403 CST [416538] LOG:  aborting any active transactions
-[pg] 2026-12-04 21:09:20.412 CST [416538] LOG:  background worker "logical replication launcher" (PID 416546) exited with exit code 1
-[pg] 2026-12-04 21:09:20.413 CST [416541] LOG:  shutting down
-[pg] 2026-12-04 21:09:20.414 CST [416541] LOG:  checkpoint starting: shutdown fast
-[pg] 2026-12-04 21:09:20.500 CST [416541] LOG:  checkpoint complete: shutdown fast: wrote 1053 buffers (6.4%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.040 s, sync=0.044 s, total=0.088 s; sync files=373, longest=0.001 s, average=0.001 s; distance=5147 kB, estimate=5147 kB; lsn=0/01C646C8, redo lsn=0/01C646C8
-[pg] 2026-12-04 21:09:20.521 CST [416538] LOG:  database system is shut down
-✔ 识别失败映射：端口抛 source_unreadable / 任意异常 / 输出不合规 → 任务 failed、资料状态同步、不写一行候选；partial → 任务与资料记 partial (2793.292177ms)
-[pg] 2026-12-04 21:09:20.802 CST [416550] ERROR:  duplicate key value violates unique constraint "recognition_tasks_active"
-2026-12-04 21:09:20.802 CST [416550] DETAIL:  Key (document_id, document_version)=(84e2ebee-27ab-4303-85ce-d49664d5f0b9, 1) already exists.
-2026-12-04 21:09:20.802 CST [416550] STATEMENT:  insert into recognition_tasks (family_id, document_id, document_version, status, requested_by) values ($1, $2, 1, 'queued', $3)
-✔ 进程重启恢复：中断在 processing 的任务在启动时重新入队并完成；多实例互斥由 partial 唯一索引兜底 (142.901507ms)
-✔ AC-111 乐观并发：后者刷新后携带新版本（修改、批量确认、重复确认、撤销）两次都成功、version 依次前进、各记操作人 (636.885393ms)
-✔ AC-112 版本冲突不写入：旧版本的修改/批量确认（任一项不符）/驳回/重复确认/撤销 → 409 VERSION_CONFLICT 带 conflict，无任何写入；批量确认整批不写 (469.027791ms)
-✔ AC-115 重复折叠：字节相同的两份 → identical_sha256；确认后重复资料在列表与核对队列折叠到主资料；撤销后恢复独立且字段状态不变 (532.003063ms)
-✔ INV-007 删除解除重复关联：删除重复资料或主资料后关联行消失、对方恢复独立且 version+1；恢复后不复活关联（IR4T-01） (254.855339ms)
-✔ AC-116 未确认不合并：仅有候选时各自独立、不折叠、不合并任何值；已删除或已关联的资料不出现在候选中 (305.688272ms)
+[pg] 2026-12-05 00:34:14.352 CST [426215] LOG:  starting PostgreSQL 19.0 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
+2026-12-05 00:34:14.353 CST [426215] LOG:  listening on IPv6 address "::1", port 55372
+2026-12-05 00:34:14.353 CST [426215] LOG:  listening on IPv4 address "127.0.0.1", port 55372
+[pg] 2026-12-05 00:34:14.358 CST [426215] LOG:  listening on Unix socket "/tmp/fh-pg-NboBNk/.s.PGSQL.55372"
+[pg] 2026-12-05 00:34:14.373 CST [426220] LOG:  database system was shut down at 2026-12-05 00:34:14 CST
+[pg] 2026-12-05 00:34:14.378 CST [426215] LOG:  database system is ready to accept connections
+[pg] 2026-12-05 00:34:14.716 CST [426215] LOG:  received fast shutdown request
+[pg] 2026-12-05 00:34:14.718 CST [426215] LOG:  aborting any active transactions
+[pg] 2026-12-05 00:34:14.723 CST [426215] LOG:  background worker "logical replication launcher" (PID 426223) exited with exit code 1
+[pg] 2026-12-05 00:34:14.725 CST [426218] LOG:  shutting down
+[pg] 2026-12-05 00:34:14.725 CST [426218] LOG:  checkpoint starting: shutdown fast
+[pg] 2026-12-05 00:34:14.788 CST [426218] LOG:  checkpoint complete: shutdown fast: wrote 1056 buffers (6.4%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.030 s, sync=0.031 s, total=0.064 s; sync files=372, longest=0.001 s, average=0.001 s; distance=5128 kB, estimate=5128 kB; lsn=0/01C5F838, redo lsn=0/01C5F838
+[pg] 2026-12-05 00:34:14.805 CST [426215] LOG:  database system is shut down
+✔ AC-105 重复报告：同报告照片与截图（similar_content）与同日同值独立报告并存：确认后同报告计一次、独立报告保留；撤销可恢复来源 (1862.949734ms)
+✔ 操作 11–17 处理顺序：401 先于一切；他家庭/无资格/回收站 → 404；字段与查询校验 422；JSON 语法 400；同键异 payload 409；状态冲突 409 (1221.604876ms)
+✔ 幂等重放不因资料进入回收站而改判：带幂等键的写入在资料已删除时同键回放原响应且无新写入；清除后同键 404（IR4-02） (372.982594ms)
+[pg] 2026-12-05 00:34:16.495 CST [426065] LOG:  received fast shutdown request
+[pg] 2026-12-05 00:34:16.503 CST [426065] LOG:  aborting any active transactions
+[pg] 2026-12-05 00:34:16.512 CST [426065] LOG:  background worker "logical replication launcher" (PID 426073) exited with exit code 1
+[pg] 2026-12-05 00:34:16.513 CST [426068] LOG:  shutting down
+[pg] 2026-12-05 00:34:16.514 CST [426068] LOG:  checkpoint starting: shutdown fast
+[pg] 2026-12-05 00:34:16.583 CST [426068] LOG:  checkpoint complete: shutdown fast: wrote 1084 buffers (6.6%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.040 s, sync=0.028 s, total=0.071 s; sync files=380, longest=0.002 s, average=0.001 s; distance=5387 kB, estimate=5387 kB; lsn=0/01CA04B0, redo lsn=0/01CA04B0
+[pg] 2026-12-05 00:34:16.601 CST [426065] LOG:  database system is shut down
 [pg] The files belonging to this database system will be owned by user "t3dev".
-This user must also own the server process.
+[pg] This user must also own the server process.
 
 The database cluster will be initialized with this locale configuration:
   locale provider:   libc
@@ -322,7 +377,7 @@ The default text search configuration will be set to "english".
 
 Data page checksums are enabled.
 
-fixing permissions on existing directory /tmp/fh-pg-USmhx8 ... ok
+fixing permissions on existing directory /tmp/fh-pg-mvkj4u ... ok
 creating subdirectories ... [pg] ok
 [pg] selecting dynamic shared memory implementation ... posix
 selecting default "max_connections" ... [pg] 100
@@ -331,96 +386,44 @@ selecting default "max_connections" ... [pg] 100
 [pg] creating configuration files ... [pg] ok
 [pg] running bootstrap script ... [pg] ok
 [pg] performing post-bootstrap initialization ... [pg] ok
-[pg] syncing data to disk ... [pg] ok
-[pg] 
-Success. You can now start the database server using:
-
-    '/tmp/fh-clean/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl' -D /tmp/fh-pg-USmhx8 -l logfile start
-
-[pg] 2026-12-04 21:09:24.623 CST [416570] LOG:  starting PostgreSQL 19.0 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
-[pg] 2026-12-04 21:09:24.625 CST [416570] LOG:  listening on IPv6 address "::1", port 56035
-[pg] 2026-12-04 21:09:24.625 CST [416570] LOG:  listening on IPv4 address "127.0.0.1", port 56035
-[pg] 2026-12-04 21:09:24.627 CST [416570] LOG:  listening on Unix socket "/tmp/fh-pg-USmhx8/.s.PGSQL.56035"
-[pg] 2026-12-04 21:09:24.637 CST [416575] LOG:  database system was shut down at 2026-12-04 21:09:24 CST
-[pg] 2026-12-04 21:09:24.641 CST [416570] LOG:  database system is ready to accept connections
-[pg] 2026-12-04 21:09:25.159 CST [416570] LOG:  received fast shutdown request
-[pg] 2026-12-04 21:09:25.160 CST [416570] LOG:  aborting any active transactions
-[pg] 2026-12-04 21:09:25.167 CST [416570] LOG:  background worker "logical replication launcher" (PID 416578) exited with exit code 1
-[pg] 2026-12-04 21:09:25.171 CST [416573] LOG:  shutting down
-[pg] 2026-12-04 21:09:25.172 CST [416573] LOG:  checkpoint starting: shutdown fast
-[pg] 2026-12-04 21:09:25.252 CST [416573] LOG:  checkpoint complete: shutdown fast: wrote 1056 buffers (6.4%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.037 s, sync=0.040 s, total=0.081 s; sync files=372, longest=0.001 s, average=0.001 s; distance=5128 kB, estimate=5128 kB; lsn=0/01C5F838, redo lsn=0/01C5F838
-[pg] 2026-12-04 21:09:25.272 CST [416570] LOG:  database system is shut down
-✔ AC-105 重复报告：同报告照片与截图（similar_content）与同日同值独立报告并存：确认后同报告计一次、独立报告保留；撤销可恢复来源 (2372.268081ms)
-✔ 操作 11–17 处理顺序：401 先于一切；他家庭/无资格/回收站 → 404；字段与查询校验 422；JSON 语法 400；同键异 payload 409；状态冲突 409 (1324.243557ms)
-[pg] 2026-12-04 21:09:26.709 CST [416422] LOG:  received fast shutdown request
-[pg] 2026-12-04 21:09:26.712 CST [416422] LOG:  aborting any active transactions
-[pg] 2026-12-04 21:09:26.721 CST [416422] LOG:  background worker "logical replication launcher" (PID 416430) exited with exit code 1
-[pg] 2026-12-04 21:09:26.722 CST [416425] LOG:  shutting down
-[pg] 2026-12-04 21:09:26.723 CST [416425] LOG:  checkpoint starting: shutdown fast
-[pg] 2026-12-04 21:09:26.800 CST [416425] LOG:  checkpoint complete: shutdown fast: wrote 1079 buffers (6.6%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.048 s, sync=0.027 s, total=0.078 s; sync files=378, longest=0.001 s, average=0.001 s; distance=5351 kB, estimate=5351 kB; lsn=0/01C975A8, redo lsn=0/01C975A8
-[pg] 2026-12-04 21:09:26.819 CST [416422] LOG:  database system is shut down
-[pg] The files belonging to this database system will be owned by user "t3dev".
-This user must also own the server process.
-
-The database cluster will be initialized with this locale configuration:
-  locale provider:   libc
-  LC_COLLATE:  en_US.UTF-8
-  LC_CTYPE:    en_US.UTF-8
-  LC_MESSAGES: en_US.utf8
-  LC_MONETARY: en_US.UTF-8
-  LC_NUMERIC:  en_US.UTF-8
-  LC_TIME:     en_US.UTF-8
-The default database encoding has accordingly been set to "UTF8".
-The default text search configuration will be set to "english".
-
-Data page checksums are enabled.
-
-fixing permissions on existing directory /tmp/fh-pg-ElWbgH ... ok
-creating subdirectories ... [pg] ok
-selecting dynamic shared memory implementation ... posix
-selecting default "max_connections" ... [pg] 100
-selecting default "shared_buffers" ... [pg] 128MB
-selecting default time zone ... [pg] Asia/Shanghai
-[pg] creating configuration files ... [pg] ok
-[pg] running bootstrap script ... [pg] ok
-[pg] performing post-bootstrap initialization ... [pg] ok
 syncing data to disk ... [pg] ok
 
 Success. You can now start the database server using:
 
-    '/tmp/fh-clean/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl' -D /tmp/fh-pg-ElWbgH -l logfile start
+    '/tmp/fh-clean/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl' -D /tmp/fh-pg-mvkj4u -l logfile start
 
-[pg] 2026-12-04 21:09:33.917 CST [416610] LOG:  starting PostgreSQL 19.0 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
-[pg] 2026-12-04 21:09:33.921 CST [416610] LOG:  listening on IPv6 address "::1", port 57732
-[pg] 2026-12-04 21:09:33.921 CST [416610] LOG:  listening on IPv4 address "127.0.0.1", port 57732
-[pg] 2026-12-04 21:09:33.923 CST [416610] LOG:  listening on Unix socket "/tmp/fh-pg-ElWbgH/.s.PGSQL.57732"
-[pg] 2026-12-04 21:09:33.935 CST [416615] LOG:  database system was shut down at 2026-12-04 21:09:33 CST
-[pg] 2026-12-04 21:09:33.941 CST [416610] LOG:  database system is ready to accept connections
-(node:416581) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+[pg] 2026-12-05 00:34:23.893 CST [426258] LOG:  starting PostgreSQL 19.0 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
+2026-12-05 00:34:23.894 CST [426258] LOG:  listening on IPv6 address "::1", port 57697
+2026-12-05 00:34:23.894 CST [426258] LOG:  listening on IPv4 address "127.0.0.1", port 57697
+[pg] 2026-12-05 00:34:23.896 CST [426258] LOG:  listening on Unix socket "/tmp/fh-pg-mvkj4u/.s.PGSQL.57697"
+[pg] 2026-12-05 00:34:23.905 CST [426263] LOG:  database system was shut down at 2026-12-05 00:34:23 CST
+[pg] 2026-12-05 00:34:23.911 CST [426258] LOG:  database system is ready to accept connections
+(node:426229) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
 (Use `node --trace-deprecation ...` to show where the warning was created)
-✔ AC-107 原件可靠保存：声明→上传 200；大小/摘要/页数/尺寸与真实字节一致；原件可逐字节取回；同字节重放不重复落库 (3278.774155ms)
-✔ AC-107 PDF 原件：页数按页对象计数写入；多页 PDF 一次上传整份引用 (67.635607ms)
-✔ AC-108 字节不符不落库：长度/摘要/类型/不可解码/超限/超页 各自 413/422，会话 failed 带原因，无残留字节与资料；修正后同会话可重试成功 (1129.289329ms)
-✔ AC-108 Content-Type 与声明不符：422 + failed(media_type_mismatch)，字节不落盘；会话 saved 后同字节重放、异字节 409，不再改变会话 (526.076657ms)
-✔ AC-101 可靠保存：上传响应丢失后重试只得到一份可读原件；识别未接入不影响保存；校验不通过绝不报已保存 (150.121299ms)
-✔ AC-113 改归属：clear→待归档、set→成员丙，列表按归属随之变化；改到他家庭患者 404 且不变更；版本不符 409 VERSION_CONFLICT (813.181085ms)
-✔ AC-114 删除后不可见：读详情/下载/列表统一 404 或不列出；30 天内恢复原样回到在档 version+1；已清除不可恢复 404 (920.463804ms)
-✔ AC-117 家庭共同可见：甲上传的资料，乙可读、改、删、恢复并各记录操作人；同家庭没有只对上传者可见的资料 (222.485578ms)
-✔ AC-118 跨家庭隔离：家庭乙用甲的会话/资料/原件 ID 访问统一 404 且不可区分；撤销资格后旧会话不能再提交；异账号同键重放不泄密 (587.920785ms)
-✔ 上传会话状态机：cancel 后提交 409、saved 后 cancel 409、到期 expired；过期会话清除后同键为新会话；存储不可用 503 且可用同会话重试 (631.08301ms)
-✔ listDocuments 游标：翻页无重复无遗漏；篡改/跨账号/跨家庭/换过滤条件/换页大小的游标一律 422 cursor invalid (435.484189ms)
-[pg] 2026-12-04 21:09:41.054 CST [416610] LOG:  received fast shutdown request
-[pg] 2026-12-04 21:09:41.055 CST [416610] LOG:  aborting any active transactions
-[pg] 2026-12-04 21:09:41.063 CST [416610] LOG:  background worker "logical replication launcher" (PID 416618) exited with exit code 1
-[pg] 2026-12-04 21:09:41.066 CST [416613] LOG:  shutting down
-[pg] 2026-12-04 21:09:41.067 CST [416613] LOG:  checkpoint starting: shutdown fast
-[pg] 2026-12-04 21:09:41.143 CST [416613] LOG:  checkpoint complete: shutdown fast: wrote 1060 buffers (6.5%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.035 s, sync=0.038 s, total=0.078 s; sync files=377, longest=0.001 s, average=0.001 s; distance=5299 kB, estimate=5299 kB; lsn=0/01C8A428, redo lsn=0/01C8A428
-[pg] 2026-12-04 21:09:41.161 CST [416610] LOG:  database system is shut down
-ℹ tests 40
+✔ AC-107 原件可靠保存：声明→上传 200；大小/摘要/页数/尺寸与真实字节一致；原件可逐字节取回；同字节重放不重复落库 (3226.687041ms)
+✔ AC-107 PDF 原件：页数按页对象计数写入；多页 PDF 一次上传整份引用 (53.060276ms)
+✔ AC-108 字节不符不落库：长度/摘要/类型/不可解码/超限/超页 各自 413/422，会话 failed 带原因，无残留字节与资料；修正后同会话可重试成功 (843.402203ms)
+✔ AC-108 Content-Type 与声明不符：422 + failed(media_type_mismatch)，字节不落盘；会话 saved 后同字节重放、异字节 409，不再改变会话 (457.571944ms)
+✔ AC-101 可靠保存：上传响应丢失后重试只得到一份可读原件；识别未接入不影响保存；校验不通过绝不报已保存 (118.141223ms)
+✔ AC-113 改归属：clear→待归档、set→成员丙，列表按归属随之变化；改到他家庭患者 404 且不变更；版本不符 409 VERSION_CONFLICT (648.415889ms)
+✔ AC-114 删除后不可见：读详情/下载/列表统一 404 或不列出；30 天内恢复原样回到在档 version+1；已清除不可恢复 404 (672.790416ms)
+✔ 请求体解析口径：无请求体的操作（deleteDocument）带 Content-Type: application/json 的空体照常受理，不因类型报 400 (66.910485ms)
+✔ AC-117 家庭共同可见：甲上传的资料，乙可读、改、删、恢复并各记录操作人；同家庭没有只对上传者可见的资料 (181.603616ms)
+✔ AC-118 跨家庭隔离：家庭乙用甲的会话/资料/原件 ID 访问统一 404 且不可区分；撤销资格后旧会话不能再提交；异账号同键重放不泄密 (477.301003ms)
+✔ 上传会话状态机：cancel 后提交 409、saved 后 cancel 409、到期 expired；过期会话清除后同键为新会话；存储不可用 503 且可用同会话重试 (499.881294ms)
+✔ listDocuments 游标：翻页无重复无遗漏；篡改/跨账号/跨家庭/换过滤条件/换页大小的游标一律 422 cursor invalid (487.389511ms)
+[pg] 2026-12-05 00:34:29.940 CST [426258] LOG:  received fast shutdown request
+[pg] 2026-12-05 00:34:29.941 CST [426258] LOG:  aborting any active transactions
+[pg] 2026-12-05 00:34:29.950 CST [426258] LOG:  background worker "logical replication launcher" (PID 426266) exited with exit code 1
+2026-12-05 00:34:29.951 CST [426261] LOG:  shutting down
+[pg] 2026-12-05 00:34:29.953 CST [426261] LOG:  checkpoint starting: shutdown fast
+[pg] 2026-12-05 00:34:30.044 CST [426261] LOG:  checkpoint complete: shutdown fast: wrote 1061 buffers (6.5%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.038 s, sync=0.050 s, total=0.094 s; sync files=377, longest=0.002 s, average=0.001 s; distance=5304 kB, estimate=5304 kB; lsn=0/01C8BB20, redo lsn=0/01C8BB20
+[pg] 2026-12-05 00:34:30.065 CST [426258] LOG:  database system is shut down
+ℹ tests 43
 ℹ suites 0
-ℹ pass 40
+ℹ pass 43
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 57926.873981
+ℹ duration_ms 52517.195018

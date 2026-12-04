@@ -2,7 +2,7 @@
   "slice": "SLC-001",
   "verdict": "ready",
   "reviewer": "CHG-007 重绑复核 claude-sonnet-5-5 (Claude Code)，verdict rebind_ready（reviews/007-readiness-rebind.md；SLC-001 四操作与引用组件逐字节未变，仅描述/版本号/去状态化措辞变化；TASKDEF 不变；重绑后契约 4/4、集成 14/14 经审查员独立复跑一致；4 项非阻断 IR7R-01~04）；CHG-006 重绑复核 claude-sonnet-5-5 (Claude Code)，verdict rebind_ready（reviews/002-slice-readiness.md §3；同批 SLC-002 就绪审查 ready、检查器变更 a–f 成立）；重绑审查 claude-sonnet-5-5 (Claude Code)，CHG-005 第五轮 verdict rebind_ready（IR4-03/IR3-05 加固成立；同批 TASK-001 第六轮复核 ready）；重绑审查 claude-sonnet-5-5 (Claude Code)，CHG-004 第四轮 verdict rebind_ready（阻断项 IR4-01 修复后经 TASK-001 第五轮实现复核 ready）；CHG-003 第二轮 rebind_ready / 第一轮 blocked（IR3-01，修复后重审）；CHG-002 rebind_ready；基线审查 独立AI审查 sdd_baseline_review",
-  "spec_digest": "6f0bffd4bd45d118c1b7da2808f1abaeb2dc5d902c21ece281ed0c59444f8fa7",
+  "spec_digest": "23993a920997f746f3c2fbb14809a311c8465945625226da19dd1a498f59f416",
   "scope": {
     "operations": [
       "createFamily",
@@ -325,9 +325,19 @@
       "summary": "CHG-007 重绑的独立复核：剥离 5 处已知描述变化后 openapi 新旧深度相等，SLC-001 四操作规范化 JSON 逐字节相同、引用组件仅 UploadSession.status.description 一处差异；两处澄清（verifying 保留态、restoreDocument 重放的「资料存在」= 记录未被清除）对照 x-idempotency.deletion、切片通用规则与 AC-114/117/118 无内部硬矛盾；生成物重新生成逐字节一致、sourceSha256=sha256(openapi.json)；35 份 JSON 落盘格式合规；检查器本体未改、夹具修正经两组变红演练证明承重；重绑证据与日志一致并由审查员独立复跑（契约 4/4、集成 25/25）；副本模拟换新三份旧审查记录后门禁 PASS、检查器自测 36/36。非阻断 IR7R-01（TASK-003 备注占位符未展开，主代理已修）、IR7R-02（TASK-002 timestamp 取服务器运行时刻，接受，与历次记录一致）、IR7R-03（EV-SPEC-007 待重跑）、IR7R-04（TASK-003 备注开头残留 in_progress，主代理已修）。",
       "evidence": "reviews/007-readiness-rebind.md；evidence/slc-readiness-review-chg007.log",
       "timestamp": "2026-12-04T17:19:05+08:00"
+    },
+    {
+      "spec_digest": "23993a920997f746f3c2fbb14809a311c8465945625226da19dd1a498f59f416",
+      "task_definitions_digest": "bddf222b5a9949393da1cd1f1cb3f71971baa286bab8eb49fc9349784252d43d",
+      "reviewer": "主代理（规约批次后重绑；独立复核结论见下一条）",
+      "change": "CHG-008",
+      "verdict": "rebind",
+      "timestamp": "2026-12-05T00:40:02+08:00",
+      "summary": "CHG-008（DEC-022：Android 设备验收与功能任务解绑）后的重绑。SLC-001 契约四操作与切片行为条款逐字节未变；变化在任务清单（TASK-002 去 device 门槛、新增 TASK-007）与切片首尾段的 device 口径说明；openapi.json 未改。重绑后契约 4/4、集成 43/43（本机干净检出 ff807f2）。",
+      "evidence": "changes/008-android-device-decoupling.md；evidence/task-001-contract.log；evidence/task-001-integration.log"
     }
   ],
   "resolution_owner": "主代理",
   "limitations": "基线：独立静态审查后由主代理修复并运行检查器测试。CHG-002：无 git 历史无法 diff。CHG-003 两轮：审查者只读未执行重绑，“重绑后 PASS + 26/26”系第二轮在 /tmp 副本上的模拟，由主代理实际重跑证实（evidence/baseline-check.log）；审查者未实际重跑 verify-toolchain.mjs（避免覆盖证据），靠 log/json/lockfile 三方一致性核实；自我认证旁路（IR3-07）无法被本地门禁阻止；畸形 tasks.json 使检查器崩溃而非输出 FAIL（响亮失败）；未重新评审基线语义质量与完整 OpenAPI 合规；无产品、集成、真机证据。 CHG-004：就绪审查与实现第四轮审查并行进行，审查期间主代理重生成过 contract/integration 证据并修 harness（mtime 序见 evidence/task-001-review-5.log），第五轮在最终树上复核；“重绑后 PASS + 28/28”系第四轮在 /tmp 副本上的模拟，由主代理实际重跑证实（evidence/baseline-check.json）；符号链接逃逸（IR4-03）仅在摘要层实证、未构造端到端利用链，排入 CHG-005；主代理曾出现“记录先行声称、改动未落盘”的事故（IR4-01），教训为改动后必须用 git diff 核实再写记录；三套集成测试并发于 1 CPU 时观察到一过性文件级单元失败（未复现），证据生成与审查均改为串行。 CHG-005：审查员只读、未执行重绑；“重绑后 PASS + 32/32”系在 /tmp/fh-rev6 副本上的模拟，由主代理实际重跑证实（evidence/baseline-check.log）；code_symlinks 扫描与摘要读取之间存在理论 TOCTOU 窗口（文件级攻击模型内不可消除，未做并发利用实验）；符号链接/排除面边界仅在摘要与门禁层面实证，未构造端到端“逃逸 + 重过集成测试”利用链；自我认证旁路（IR3-07）仍在。主代理在委托审查前于 /tmp 副本自做 7 组变红演练（M1–M7，其中 M7“进入链接目录”不变红——os.walk(followlinks=False) 本就不进入，属冗余条件，已删除）。 CHG-006：审查员只读、变红实验在 /tmp 副本；审查所审摘要为 74605d7（SPEC e686b778…），审查后主代理按其 IR6-03/04/05/08 建议做了规约澄清（updateDocument 前置状态矩阵、cancelUploadSession 无版本、completeUpload 重放 404、DEC-011 authority）并翻 SLC-002 ready，最终摘要 f0a03e04a2a8076d9c808a7d0cb9baaa0355f3abd4ba1a351c31f0f5cdb9bc15——这些澄清由主代理完成、未经审查员复核（changes/006 有记）。",
-  "task_definitions_digest": "762973e9db471aaf824cef17287613bf82a720cc4e10bba89beb52ee381bf8dd"
+  "task_definitions_digest": "bddf222b5a9949393da1cd1f1cb3f71971baa286bab8eb49fc9349784252d43d"
 }
