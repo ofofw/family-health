@@ -1,4 +1,4 @@
-// SLC-002 操作 1–10 的处理器（上传会话 ×4、资料 ×6）。每步的顺序就是契约：
+// SLC-002 操作 1–10 的处理器（上传会话 ×4、资料 ×6）；操作 11–17 见 review.ts。每步的顺序就是契约：
 // 鉴权 401（app.ts onRequest）→ JSON 语法 400 → 家庭资格 404 → 对象可见性 404 → 字段/查询校验 422
 // → 幂等占用/重放 409 或 201/200 → 版本/状态冲突 409 → 写入。鉴权永远先于重放与对象字段校验。
 import { createHash } from 'node:crypto';
@@ -7,13 +7,15 @@ import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { Pool } from 'pg';
-import { ApiError, isUuid, type ConflictDetail, type Violation } from '../errors.js';
+import { ApiError, isUuid, type Violation } from '../errors.js';
 import { operation, validateParam } from '../contract.js';
 import { CURSOR_TTL_MS, decodeCursor, encodeCursor } from '../cursor.js';
 import { fingerprint } from '../fingerprint.js';
 import { withTransaction } from '../db/tx.js';
-import { claimIdempotency, completeIdempotency, hasActiveMembership, linkIdempotencyResource, type IdemScope, type Queryable } from '../db/repository.js';
+import { claimIdempotency, completeIdempotency, linkIdempotencyResource, type IdemScope } from '../db/repository.js';
 import * as docs from '../db/documents.js';
+import * as obs from '../db/observations.js';
+import { documentDetail, isPartialDate, partialDateViolations, requireMembership, sendCreated, versionConflict } from './shared.js';
 import type { FailureReason, PartialDate } from '../db/documents.js';
 import { headerMediaType, inspect, isMediaType, maxBytes, MAX_PDF_BYTES, type MediaType } from '../media/inspect.js';
 import type { StoragePort } from '../storage/port.js';
@@ -30,36 +32,11 @@ const isRetryable = (s: docs.SessionStatus): boolean => RETRYABLE.includes(s);
 const CONTENT_INVALID: Violation[] = [{ field: 'content', reason: 'invalid' }];
 const CONTENT_RANGE: Violation[] = [{ field: 'content', reason: 'out_of_range' }];
 
-/** 部分日期的显式校验：day 精度必须是真实日历日期（不只依赖 Schema format 注解）。 */
-function partialDateViolations(field: string, v: unknown): Violation[] {
-  const p = typeof v === 'object' && v !== null ? (v as PartialDate) : null;
-  if (!p || typeof p.value !== 'string' || p.precision !== 'day') return [];
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(p.value);
-  if (!m) return [{ field, reason: 'invalid' }];
-  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  const dt = new Date(Date.UTC(y, mo - 1, d));
-  const real = dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d;
-  return real ? [] : [{ field, reason: 'invalid' }];
-}
-
-const isPartialDate = (v: unknown): v is PartialDate => typeof v === 'object' && v !== null && typeof (v as PartialDate).value === 'string';
-
 /** 默认标题 = 文件名去扩展名（契约 UploadSessionCreate.fileName 说明），超长截断到 200。 */
 export function defaultTitle(fileName: string): string {
   const base = fileName.replace(/\.[^.]+$/, '').trim();
   return (base.length > 0 ? base : fileName).slice(0, 200);
 }
-
-async function requireMembership(client: Queryable, familyId: string, accountId: string): Promise<void> {
-  if (!(await hasActiveMembership(client, familyId, accountId))) throw ApiError.notFound();
-}
-
-function sendCreated(reply: FastifyReply, replayed: boolean, status: number, body: unknown): FastifyReply {
-  return reply.header('Idempotency-Replayed', replayed ? 'true' : 'false').status(status).send(body);
-}
-
-const versionConflict = (id: string, expectedVersion: number, currentVersion: number): ApiError =>
-  ApiError.versionConflict({ resource: 'document', id, expectedVersion, currentVersion } satisfies ConflictDetail);
 
 /** 客户端中途断开（请求体未发完）：会话保持可重试，不置 failed。 */
 class ClientAbort extends Error {}
@@ -365,7 +342,7 @@ export async function documentRoutes(app: FastifyInstance, deps: DocumentDeps): 
       await requireMembership(client, familyId, accountId);
       const d = await docs.getVisibleDocument(client, familyId, documentId, accountId);
       if (!d || d.status !== 'active') throw ApiError.notFound(); // 回收站中的资料对读取统一 404
-      return docs.toDetail(d, await docs.listSourceRefs(client, d.id));
+      return documentDetail(client, d);
     });
     return reply.status(200).send(detail);
   });
@@ -426,7 +403,7 @@ export async function documentRoutes(app: FastifyInstance, deps: DocumentDeps): 
       }
       if (patch.expectedVersion !== doc.version) throw versionConflict(doc.id, patch.expectedVersion, doc.version);
       const updated = await docs.applyDocumentPatch(client, doc, patch);
-      return docs.toDetail(updated, await docs.listSourceRefs(client, updated.id));
+      return documentDetail(client, updated);
     });
     return reply.status(200).send(result);
   });
@@ -445,7 +422,16 @@ export async function documentRoutes(app: FastifyInstance, deps: DocumentDeps): 
       if (v.length) throw ApiError.validation(v);
       const expectedVersion = Number(raw);
       if (expectedVersion !== doc.version) throw versionConflict(doc.id, expectedVersion, doc.version);
-      return docs.toSummary(await docs.transitionDocument(client, doc, expectedVersion, accountId, 'deleted'));
+      const summary = docs.toSummary(await docs.transitionDocument(client, doc, expectedVersion, accountId, 'deleted'));
+      // 已确认的重复关联同时解除（INV-007）：作为主资料时其重复资料恢复独立，受影响资料的 version 前进
+      const link = await obs.dissolveDuplicateLink(client, doc.id);
+      if (link) {
+        await client.query(`update documents x set version = version + 1, updated_by = $2::uuid, updated_at = now() where x.id = $1`, [
+          link.primaryDocumentId === doc.id ? link.duplicateDocumentId : link.primaryDocumentId,
+          accountId,
+        ]);
+      }
+      return summary;
     });
     return reply.status(200).send(summary);
   });

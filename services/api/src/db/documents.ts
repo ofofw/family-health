@@ -4,6 +4,8 @@ import type { PoolClient } from 'pg';
 import type { Queryable } from './repository.js';
 import type { MediaType } from '../media/inspect.js';
 import { isUuid } from '../errors.js';
+import type { DuplicateLink, Observation } from './observations.js';
+import type { RecognitionTask } from './recognition.js';
 
 // ---------- 类型 ----------
 
@@ -74,6 +76,7 @@ export type DocumentRow = {
   recognitionStatus: RecognitionStatus;
   duplicateOfDocumentId: string | null;
   duplicateOfTitle: string | null;
+  duplicates: { documentId: string; title: string }[];
   deletedAt: Date | null;
   deletedBy: string | null;
   purgeAt: Date | null;
@@ -98,7 +101,8 @@ export interface DocumentSummary {
   needsReview: boolean;
   recognitionStatus: RecognitionStatus;
   duplicateOf: { documentId: string; title: string } | null;
-  duplicates: never[];
+  /** 折叠在本资料名下的重复资料（仅 active）。 */
+  duplicates: { documentId: string; title: string }[];
   version: number;
   createdAt: string;
   deletedAt: string | null;
@@ -146,16 +150,16 @@ export function toSession(r: UploadSessionRow): UploadSession {
   };
 }
 
-/** 待核对：归属未确认，或存在带候选的 pending 字段。 */
+/** 待核对：归属未确认，或存在带候选的 pending 字段，或存在 pending 观察值。 */
 const NEEDS_REVIEW_SQL = `(
   d.patient_status <> 'confirmed'
   or (d.date_status = 'pending' and d.date_candidate is not null)
   or (d.type_status = 'pending' and d.type_candidate is not null)
   or (d.institution_status = 'pending' and d.institution_candidate is not null)
-  -- TASK-004：or exists (select 1 from observations o where o.document_id = d.id and o.status = 'pending')
+  or exists (select 1 from observations o where o.document_id = d.id and o.status = 'pending')
 )`;
-/** 被折叠为重复的资料（TASK-004 写入 duplicate_links 后接入）；本切片没有任何折叠。 */
-const FOLDED_SQL = `false`;
+/** 被折叠为重复的资料：已确认关联的重复资料（镜像 duplicate_of_document_id 由处理器与 duplicate_links 同步写入）。 */
+const FOLDED_SQL = `d.duplicate_of_document_id is not null`;
 
 const FIELD_COLS = (f: string): string =>
   `d.${f}_value as "${f}Value", d.${f}_candidate as "${f}Candidate", d.${f}_status as "${f}Status", d.${f}_confirmed_by as "${f}ConfirmedBy", d.${f}_confirmed_at as "${f}ConfirmedAt"`;
@@ -163,13 +167,15 @@ const FIELD_COLS = (f: string): string =>
 const DOCUMENT_COLUMNS = `d.id, d.family_id as "familyId", d.title, d.status, d.recognition_status as "recognitionStatus",
   ${FIELD_COLS('patient')}, ${FIELD_COLS('date')}, ${FIELD_COLS('type')}, ${FIELD_COLS('institution')},
   d.duplicate_of_document_id as "duplicateOfDocumentId", p.title as "duplicateOfTitle",
+  (select coalesce(jsonb_agg(jsonb_build_object('documentId', x.id, 'title', x.title) order by x.created_at, x.id), '[]'::jsonb)
+     from documents x where x.duplicate_of_document_id = d.id and x.status = 'active') as "duplicates",
   d.deleted_at as "deletedAt", d.deleted_by as "deletedBy", d.purge_at as "purgeAt", d.restored_at as "restoredAt", d.restored_by as "restoredBy",
   d.version, d.created_by as "createdBy", d.created_at as "createdAt", d.updated_by as "updatedBy", d.updated_at as "updatedAt"`;
 
 type FieldRaw = { [k in `${FieldName}${'Value' | 'Candidate' | 'Status' | 'ConfirmedBy' | 'ConfirmedAt'}`]: unknown };
 type DocumentRaw = FieldRaw & {
   id: string; familyId: string; title: string; status: DocumentStatus; recognitionStatus: RecognitionStatus;
-  duplicateOfDocumentId: string | null; duplicateOfTitle: string | null;
+  duplicateOfDocumentId: string | null; duplicateOfTitle: string | null; duplicates: { documentId: string; title: string }[] | null;
   deletedAt: Date | null; deletedBy: string | null; purgeAt: Date | null; restoredAt: Date | null; restoredBy: string | null;
   version: number; createdBy: string; createdAt: Date; updatedBy: string; updatedAt: Date;
   needsReview?: boolean;
@@ -195,6 +201,7 @@ function toDocumentRow(raw: DocumentRaw): DocumentRow {
     recognitionStatus: raw.recognitionStatus,
     duplicateOfDocumentId: raw.duplicateOfDocumentId,
     duplicateOfTitle: raw.duplicateOfTitle,
+    duplicates: raw.duplicates ?? [],
     deletedAt: raw.deletedAt,
     deletedBy: raw.deletedBy,
     purgeAt: raw.purgeAt,
@@ -229,7 +236,7 @@ export function toSummary(r: DocumentRow): DocumentSummary {
     needsReview: r.needsReview,
     recognitionStatus: r.recognitionStatus,
     duplicateOf: r.duplicateOfDocumentId && r.duplicateOfTitle !== null ? { documentId: r.duplicateOfDocumentId, title: r.duplicateOfTitle } : null,
-    duplicates: [],
+    duplicates: r.duplicates,
     version: r.version,
     createdAt: iso(r.createdAt),
     deletedAt: r.deletedAt ? iso(r.deletedAt) : null,
@@ -237,7 +244,13 @@ export function toSummary(r: DocumentRow): DocumentSummary {
   };
 }
 
-export function toDetail(r: DocumentRow, originals: SourceFileRow[]) {
+export interface DocumentDetailExtra {
+  observations: Observation[];
+  task: RecognitionTask | null;
+  link: DuplicateLink | null;
+}
+
+export function toDetail(r: DocumentRow, originals: SourceFileRow[], extra: DocumentDetailExtra) {
   return {
     ...toSummary(r),
     fields: { patient: fieldOut(r.patient), date: fieldOut(r.date), documentType: fieldOut(r.type), institution: fieldOut(r.institution) },
@@ -251,9 +264,9 @@ export function toDetail(r: DocumentRow, originals: SourceFileRow[]) {
       pageFrom: o.pageFrom,
       pageTo: o.pageTo,
     })),
-    observations: [],
-    recognition: { status: r.recognitionStatus, task: null },
-    duplicateLink: null,
+    observations: extra.observations,
+    recognition: { status: r.recognitionStatus, task: extra.task },
+    duplicateLink: extra.link,
   };
 }
 
@@ -494,7 +507,7 @@ export async function applyDocumentPatch(client: PoolClient, doc: DocumentRow, i
   return toDocumentRow(row as DocumentRaw);
 }
 
-/** 回收站流转：进入（deleted，purgeAt=now()+30 天）或恢复（active）；已确认的重复关联在删除时解除。 */
+/** 回收站流转：进入（deleted，purgeAt=now()+30 天）或恢复（active）；已确认的重复关联由处理器在同一事务内解除。 */
 export async function transitionDocument(client: PoolClient, doc: DocumentRow, expectedVersion: number, accountId: string, to: DocumentStatus): Promise<DocumentRow> {
   const r = await client.query(
     `with updated as (

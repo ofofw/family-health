@@ -28,6 +28,25 @@ export function validateIdempotentWrite(op: OperationId, req: FastifyRequest): {
   return { key: raw as string, body: req.body as Record<string, unknown> };
 }
 
+/**
+ * 无请求体的幂等操作（requestRecognition）：校验幂等键头；契约规定"请求体为空"，所以只接受无请求体或空对象 `{}`，
+ * 其余内容按未知字段 / 无效请求体拒绝（422），与其它操作的字段校验同一位序。
+ */
+export function validateIdempotentAction(op: OperationId, req: FastifyRequest): string {
+  const violations: Violation[] = [];
+  const raw = req.headers['idempotency-key'];
+  if (raw === undefined) violations.push({ field: 'Idempotency-Key', reason: 'required' });
+  else if (Array.isArray(raw)) violations.push({ field: 'Idempotency-Key', reason: 'invalid' });
+  else violations.push(...validateParam(op, 'header', 'Idempotency-Key', raw));
+  const body = req.body;
+  if (body !== undefined && body !== null) {
+    if (body === null || typeof body !== 'object' || Array.isArray(body)) violations.push({ field: 'body', reason: 'invalid' });
+    else for (const k of Object.keys(body).slice(0, 20)) violations.push({ field: k, reason: 'unknown_field' });
+  }
+  if (violations.length) throw ApiError.validation(violations);
+  return raw as string;
+}
+
 /** 只校验请求体（无幂等键的操作）；空请求体按 400。 */
 export function validateJsonBody(op: OperationId, req: FastifyRequest): Record<string, unknown> {
   if (req.body === undefined) throw ApiError.badRequest();

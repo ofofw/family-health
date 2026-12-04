@@ -189,6 +189,74 @@ export const MIGRATIONS: Migration[] = [
         foreign key (document_id) references documents(id) on delete set null;
     `,
   },
+  {
+    version: 3,
+    name: 'slc002-recognition-review',
+    sql: `
+      -- 识别任务：为资料的某一版本发起（document_version = 发起时的资料版本）。同资料同版本同时最多一个 queued/processing 任务，
+      -- 由处理器在资料行锁内判定；执行器在 API 进程内运行，资料清除时任务级联清除。
+      create table recognition_tasks (
+        id uuid primary key default gen_random_uuid(),
+        family_id uuid not null references families(id),
+        document_id uuid not null references documents(id) on delete cascade,
+        document_version integer not null check (document_version >= 1),
+        status text not null default 'queued' check (status in ('queued', 'processing', 'complete', 'partial', 'failed')),
+        failure_reason text check (failure_reason in ('recognition_unavailable', 'source_unreadable', 'document_deleted')),
+        requested_by uuid not null references accounts(id),
+        requested_at timestamptz(3) not null default now(),
+        started_at timestamptz(3),
+        completed_at timestamptz(3),
+        check (failure_reason is null or status = 'failed'),
+        check (status not in ('complete', 'partial', 'failed') or completed_at is not null),
+        check (status <> 'queued' or started_at is null)
+      );
+      create index recognition_tasks_document on recognition_tasks (document_id, requested_at, id);
+      -- 同资料同版本最多一个进行中任务（处理器据此返回 409；索引兜底并发）
+      create unique index recognition_tasks_active on recognition_tasks (document_id, document_version) where status in ('queued', 'processing');
+
+      -- 观察值：识别候选（pending，只由任务写入）与人工确认/补录（confirmed）、驳回（dismissed，不再出现在任何结果集）。
+      -- 版本独立于资料版本；原文数值按字符串保留；清除资料时级联清除。
+      create table observations (
+        id uuid primary key default gen_random_uuid(),
+        family_id uuid not null references families(id),
+        document_id uuid not null references documents(id) on delete cascade,
+        task_id uuid references recognition_tasks(id) on delete set null,
+        name text not null check (char_length(name) between 1 and 120),
+        value text not null check (char_length(value) between 1 and 60),
+        unit text check (unit is null or char_length(unit) between 1 and 40),
+        reference_range text check (reference_range is null or char_length(reference_range) between 1 and 80),
+        flag text check (flag is null or flag in ('normal', 'low', 'high', 'abnormal')),
+        observed_on jsonb,
+        page integer not null check (page >= 1),
+        status text not null check (status in ('pending', 'confirmed', 'dismissed')),
+        confidence numeric(4,3) check (confidence is null or confidence between 0 and 1),
+        confirmed_by uuid references accounts(id),
+        confirmed_at timestamptz(3),
+        created_by uuid not null references accounts(id),
+        updated_by uuid not null references accounts(id),
+        version integer not null default 1,
+        created_at timestamptz(3) not null default now(),
+        updated_at timestamptz(3) not null default now(),
+        check (status <> 'pending' or (task_id is not null and confidence is not null and confirmed_by is null)),
+        check (status <> 'confirmed' or (confirmed_by is not null and confirmed_at is not null)),
+        check (status <> 'dismissed' or (confirmed_by is null and confirmed_at is null))
+      );
+      create index observations_document on observations (document_id, page, created_at, id);
+      create index observations_pending on observations (document_id) where status = 'pending';
+
+      -- 重复关联：一条资料同一时刻最多参与一条关联（主资料与重复资料两侧都唯一）；撤销或任一方删除即删除行，
+      -- documents.duplicate_of_document_id 是它的镜像（列表折叠依据）。
+      create table duplicate_links (
+        primary_document_id uuid not null references documents(id) on delete cascade,
+        duplicate_document_id uuid primary key references documents(id) on delete cascade,
+        confirmed_by uuid not null references accounts(id),
+        confirmed_at timestamptz(3) not null default now(),
+        primary_version integer not null,
+        duplicate_version integer not null
+      );
+      create unique index duplicate_links_primary on duplicate_links (primary_document_id);
+    `,
+  },
 ];
 
 export async function migrate(client: PoolClient): Promise<number[]> {

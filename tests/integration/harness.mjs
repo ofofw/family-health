@@ -30,7 +30,11 @@ export function fixtureAuth(accounts) {
   };
 }
 
-export async function startHarness() {
+/**
+ * 识别端口与重复内容检测可注入（TASK-004）：缺省是 services/api 自带的确定性替身。
+ * recognition/duplicateDetector 为测试替身对象，直接传入 buildApp。
+ */
+export async function startHarness({ recognition, duplicateDetector } = {}) {
   const port = 55000 + Math.floor(Math.random() * 4000);
   const dir = mkdtempSync(join(tmpdir(), 'fh-pg-'));
   // PG 日志走 stderr：node --test 的子进程用 stdout 传序列化结果，日志打到 stdout 会偶发污染报告流
@@ -53,7 +57,7 @@ export async function startHarness() {
   await storage.init();
 
   const accounts = new Map();
-  const app = await buildApp({ pool, auth: fixtureAuth(accounts), cursorSecret: CURSOR_SECRET, storage, logger: process.env.FH_LOG === '1' });
+  const app = await buildApp({ pool, auth: fixtureAuth(accounts), cursorSecret: CURSOR_SECRET, storage, recognition, duplicateDetector, logger: process.env.FH_LOG === '1' });
   const h = {
     app,
     pool,

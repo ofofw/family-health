@@ -13,7 +13,7 @@
     "migrate": "node dist/cli/migrate.js",
     "start": "node dist/index.js",
     "test:contract": "node --test ../../tests/integration/contract.test.mjs",
-    "test:integration": "node --test --test-concurrency=1 ../../tests/integration/slc001.test.mjs ../../tests/integration/slc002.test.mjs",
+    "test:integration": "node --test --test-concurrency=1 ../../tests/integration/slc001.test.mjs ../../tests/integration/slc002.test.mjs ../../tests/integration/slc002-review.test.mjs",
     "test": "npm run build && npm run test:contract && npm run test:integration"
   },
   "dependencies": {

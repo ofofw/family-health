@@ -6,7 +6,11 @@ import { ApiError, MESSAGES, type ErrorCode, type Violation, type ConflictDetail
 import { bearerToken, type AuthAdapter, type VerifiedIdentity } from '../auth.js';
 import { registerRoutes } from './routes.js';
 import { documentRoutes } from './documents.js';
+import { reviewRoutes } from './review.js';
 import type { StoragePort } from '../storage/port.js';
+import { DeterministicStandIn } from '../recognition/standin.js';
+import { RecognitionExecutor } from '../recognition/executor.js';
+import type { DuplicateDetector, RecognitionPort } from '../recognition/port.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -21,11 +25,20 @@ export interface AppDeps {
   cursorSecret: string;
   /** 原件存储端口（DEC-013）。 */
   storage: StoragePort;
+  /** 识别端口（DEC-012）；缺省为确定性替身。 */
+  recognition?: RecognitionPort;
+  /** 重复内容检测；缺省由替身的内容指纹给出。 */
+  duplicateDetector?: DuplicateDetector;
   logger?: boolean;
 }
 
 function errorBody(code: ErrorCode, requestId: string, violations?: Violation[], conflict?: ConflictDetail) {
-  const body: { code: ErrorCode; message: string; requestId: string; violations?: Violation[]; conflict?: ConflictDetail } = { code, message: MESSAGES[code], requestId };
+  const body: { code: ErrorCode; message: string; requestId: string; violations?: Violation[]; conflict?: ConflictDetail } = {
+    code,
+    // 观察值的版本独立于资料版本：文案指明资源，客户端据此决定刷新哪一份
+    message: code === 'VERSION_CONFLICT' && conflict?.resource === 'observation' ? '观察值已被他人修改，请刷新后重试。' : MESSAGES[code],
+    requestId,
+  };
   if (violations && violations.length) body.violations = violations;
   // conflict 只随 VERSION_CONFLICT 返回（契约 Error.conflict）
   if (conflict && code === 'VERSION_CONFLICT') body.conflict = conflict;
@@ -69,8 +82,13 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     frameworkErrors: (err, req, reply) => onFrameworkError(deps, err, req, reply),
   });
 
+  // 内置的 application/json / text/plain 解析器对空体与字符串各有自己的处理，这里统一移除：所有类型只走下面的解析器。
+  app.removeAllContentTypeParsers();
   // 契约只有 400/401/404/409/422/503：缺失 Content-Type 或非 JSON 类型的请求体也按 JSON 解析，语法错误归 400。
+  // 空请求体按"无请求体"处理（body 为 undefined）：要求请求体的操作由 validateJsonBody 回 400，无请求体的操作
+  // （requestRecognition、DELETE 类）无论是 Content-Length: 0 还是不带 Content-Type 都一样受理。
   app.addContentTypeParser('*', { parseAs: 'string' }, (_req, body, done) => {
+    if (String(body).trim() === '') return done(null, undefined);
     try {
       done(null, JSON.parse(String(body)));
     } catch {
@@ -105,7 +123,17 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   });
   app.setNotFoundHandler((req, reply) => reply.status(404).send(errorBody('NOT_FOUND', req.id)));
 
+  // 识别任务执行器在 API 进程内运行：启动时接管上次中断的任务，关闭前等待在途任务（有上限）
+  const executor = new RecognitionExecutor({ pool: deps.pool, storage: deps.storage, port: deps.recognition ?? new DeterministicStandIn(), log: app.log });
+  app.addHook('onReady', async () => {
+    await executor.recover();
+  });
+  app.addHook('onClose', async () => {
+    await executor.drain();
+  });
+
   registerRoutes(app, { pool: deps.pool, cursorSecret: deps.cursorSecret });
   await app.register(documentRoutes, { pool: deps.pool, cursorSecret: deps.cursorSecret, storage: deps.storage });
+  await app.register(reviewRoutes, { pool: deps.pool, executor, detector: deps.duplicateDetector ?? new DeterministicStandIn() });
   return app;
 }
