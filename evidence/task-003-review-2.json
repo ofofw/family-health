@@ -1,0 +1,175 @@
+{
+  "id": "EV-TASK-003-REVIEW-2",
+  "layer": "independent_review",
+  "task": "TASK-003",
+  "spec_digest": "6f0bffd4bd45d118c1b7da2808f1abaeb2dc5d902c21ece281ed0c59444f8fa7",
+  "code_digest": "fc390c6aca7075bca4cae31ef6fbb0011013d69d64fe88e14342f00fe0914286",
+  "cases": [
+    "AC-101",
+    "AC-107",
+    "AC-108",
+    "AC-113",
+    "AC-114",
+    "AC-117",
+    "AC-118"
+  ],
+  "command": "审查员在仓库内只读执行：三项摘要复算（--digest / --task-digest / --code-digest TASK-001 / TASK-003）；git diff aca7ca3..41dcd39 逐文件与越界检查；/tmp/fh-clean @ 41dcd39 上 npm run build && npm test（契约 4/4 + 集成 25/25，29 个用例标题与重绑证据日志逐条比对）与生成物 git diff --exit-code；变异验证三组（MUT-1 删 app.ts frameworkErrors 行 → AC-010 红；MUT-2 仅删 documents.ts:72 的在档条件 → AC-108 红；MUT-3 把 401 分支改为 400 → AC-010 红；控制组均绿）；读码核对处理顺序、503 分支、两处重放读法；证据 JSON 十一字段/日志 md5/日志内证核对；python3 tools/check_specs.py 与 unittest（中间态）；完整输出见日志（365 行，9 步）",
+  "exit_code": 0,
+  "output_path": "evidence/task-003-review-2.log",
+  "timestamp": "2026-12-04T17:44:51+08:00",
+  "environment": "Linux x86_64（本机，1 CPU）；Node v24.22.3 (/opt/node-v24.22.3-linux-x64)；PostgreSQL 19.0（embedded-postgres 19.0.0-beta.20，仅测试夹具）；受跟踪文件全程零改动（仅新建两份报告与一份日志）；回归与变异验证在 /tmp/fh-clean 干净克隆与其副本中进行，副本已删除；所审 HEAD 74df781（规约提交 bf63966、实现提交 41dcd39、证据重绑 69f4722；上轮基线 aca7ca3，实现提交 2e0d704）",
+  "reviewer": "claude-sonnet-5-5 via T3 delegate，独立于实现代理（主代理 pi/glm-5.4）",
+  "verdict": "ready",
+  "previous_review": "reviews/003-implementation.md",
+  "previous_record": "evidence/task-003-review.json",
+  "note": "TASK-003 第二轮（增量）独立审查（reviews/003-implementation-2.md）：CHG-007 规约批次 + 实现提交 41dcd39 后的重绑复核。IR3-01（frameworkErrors：先鉴权 401 后 400 契约体、必备头、不回显路径）、IR3T-01（删除后/清除后重放 404 的用例）、IR3T-03（注释）修复属实且被三组变异证明钉住；IR3-02 与 IR3-04 以规约澄清处理，与实现一致、无新矛盾；生成物重新生成逐字节一致、增量无越界；重绑后的 contract/integration 证据经审查员独立复跑（4/4 + 25/25）一致并绑定当前摘要。无阻断项。第二轮新增 info：IR3-05（框架错误日志含攻击者路径文本，接受备查）、IR3-06（重绑证据 environment 重复句，主代理已清理）、IR3T-04（直连注入块未断言 requestId↔头相等与头长度，留待下次触碰测试时补）；IR3-03/IR3T-02 维持 info 备查。第一轮记录 evidence/task-003-review.json 绑旧摘要（f0a03e04… / 825b7906…），仅作追溯。AC-101/107/108/113/114/117/118 状态仍为 specified（夹具身份、临时目录存储，不代表真实登录、对象存储或真机）。 审查日志原含 4 处按字节截断留下的多字节残片（审查员用 GNU cut -c 截断显示，非内容问题），主代理在收口时把这 4 个残片替换为 U+FFFD 使文件成为合法 UTF-8，其余逐字节未动；记录 timestamp 取该次规范化后的日志 mtime。",
+  "findings": [
+    {
+      "id": "IR3-01",
+      "severity": "medium",
+      "blocking": false,
+      "status": "resolved",
+      "title": "畸形 URL（无效百分号编码）绕过统一错误处理：Fastify 原生 400 缺必备 Cache-Control/X-Request-Id 且非 Error 契约体（41487c5 起既有，不泄密）",
+      "detail": "GET /families/%zz 触发 FST_ERR_BAD_URL，app.ts 未配置 frameworkErrors，不经 setErrorHandler；响应体回显攻击者自带路径、code 在枚举外。非 2e0d704 引入。",
+      "recommendation": "buildApp 配置 frameworkErrors 把 FST_ERR_BAD_URL 映射为 ApiError.badRequest()，补一条 harness 用例；随下一批代码改动修复。",
+      "evidence": "reviews/003-implementation.md §3；evidence/task-003-review.log；reviews/003-implementation-2.md §1",
+      "disposition": "41dcd39 以 Fastify 构造选项 frameworkErrors 接管路由层错误：先鉴权（401）后 400 契约体、必备头齐全、不回显路径；AC-010 新增三条断言，变异 MUT-1/MUT-3 均变红；第二轮核实",
+      "review_rounds": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "IR3-02",
+      "severity": "low",
+      "blocking": false,
+      "status": "resolved",
+      "title": "completeUpload 的 verifying 会话状态不可达（pending→uploading→saved），与领域状态机文本读法有出入",
+      "detail": "流式校验在同一请求内完成，轮询客户端只能观察到 uploading；无任何可观察契约响应要求出现 verifying。",
+      "recommendation": "下一批规约改动时在切片文本注明 verifying 为保留态，或在校验阶段前落一次 verifying。",
+      "evidence": "reviews/003-implementation.md §3；reviews/003-implementation-2.md §1",
+      "disposition": "以规约澄清处理（bf63966）：verifying 注明为保留态（校验在 completeUpload 同一请求内完成、轮询不保证观察到）；实现与澄清后文本一致，枚举与序列未变；第二轮核实",
+      "review_rounds": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "IR3-03",
+      "severity": "info",
+      "blocking": false,
+      "status": "open",
+      "title": "并发取消/过期/撤销资格竞态下已 commit 的存储对象成为孤儿（GC 巡检接口已预留未启用）",
+      "detail": "第二事务回滚时已 commit 的对象无 source_files 引用，不可经任何 API 访问，仅占空间。",
+      "recommendation": "启用 GC 巡检前保持 maintenance/purge.ts 头注释与任务清单同步。",
+      "evidence": "reviews/003-implementation.md §3；reviews/003-implementation-2.md §1",
+      "disposition": "备查维持：并发/取消/过期竞态下已提交的存储对象可能成为孤儿，GC 巡检预留未启用；本轮无相关改动",
+      "review_rounds": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "IR3-04",
+      "severity": "info",
+      "blocking": false,
+      "status": "resolved",
+      "title": "restoreDocument 重放按「资料存在即可重放」读法：再次删除后仍返回缓存 200，契约未规定状态",
+      "detail": "与 SLC-001 重放语义一致、无泄密，已清除时同键 404。",
+      "recommendation": "记录读法供后续契约演进核对；改读法先改规约。",
+      "evidence": "reviews/003-implementation.md §3；reviews/003-implementation-2.md §1",
+      "disposition": "以规约澄清处理（bf63966）：restoreDocument 重放的「资料存在」= 记录未被清除、与在档/回收站状态无关；documents.ts:463-468 实现与此逐字一致，零改动即合规；第二轮核实",
+      "review_rounds": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "IR3T-01",
+      "severity": "low",
+      "blocking": false,
+      "status": "resolved",
+      "title": "completeUpload 重放遇已删除/已清除资料 404 已实现但无用例",
+      "detail": "replaySaved 检查 status==='active' 否则 404（documents.ts:68-77）；slc002 只在资料 active 时重放。",
+      "recommendation": "补一条：保存→删除→同字节再 PUT→404；随下一批代码改动处理。",
+      "evidence": "reviews/003-implementation.md §3；reviews/003-implementation-2.md §1",
+      "disposition": "slc002 AC-108 末尾新增：软删除后、清除后同字节重放均 404、无 Upload-Replayed、对象集合与临时字节不变；变异 MUT-2（仅删 documents.ts:72 的在档条件）变红；第二轮核实",
+      "review_rounds": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "IR3T-02",
+      "severity": "info",
+      "blocking": false,
+      "status": "open",
+      "title": "SLC-002 幂等冲突/并发与 v1/v2 游标互斥仅由 slc001 共享机制与代码判别覆盖，无直接用例",
+      "detail": "IDEMPOTENCY_CONFLICT / IDEMPOTENCY_IN_PROGRESS 由 AC-008/AC-011 经共享 claimIdempotency 覆盖；共享机制已有 SLC-001 证据，非缺陷。",
+      "recommendation": "覆盖面说明，无需改动。",
+      "evidence": "reviews/003-implementation.md §3；reviews/003-implementation-2.md §1",
+      "disposition": "备查维持：SLC-002 幂等冲突/并发与 v1/v2 游标互斥仅由 slc001 共享机制用例与代码判别覆盖；本轮未新增",
+      "review_rounds": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "IR3T-03",
+      "severity": "info",
+      "blocking": false,
+      "status": "resolved",
+      "title": "slc002.test.mjs:610 注释称「乙的幂等键」实际用新键（断言属性成立，仅注释误导）",
+      "detail": "异账号新键对在档资料恢复 404 的断言成立，异账号同键场景已在 AC-118 用真实同键覆盖。",
+      "recommendation": "改注释；随下一批代码改动处理。",
+      "evidence": "reviews/003-implementation.md §3；reviews/003-implementation-2.md §1",
+      "disposition": "注释改为「甲再发起恢复（幂等作用域含账号：乙的键对甲不是重放，这里用新键等价）→ 资料已在档 → 404」，与代码相符；第二轮核实",
+      "review_rounds": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "IR3-05",
+      "severity": "info",
+      "blocking": false,
+      "status": "open",
+      "title": "框架错误日志包含攻击者可控路径文本",
+      "detail": "onFrameworkError 的 req.log.warn({ err }) 会把 FST_ERR_BAD_URL/FST_ERR_PARAM_TOO_LONG 的 message（含原始请求路径）写入服务端日志；仅入日志不进响应（有断言），pino 结构化转义，暴露面与访问日志同类。",
+      "recommendation": "可接受；启用日志采集/告警时把日志存储视为不可信输入汇，如需进一步卫生可在该分支截断/摘要化 err.message。",
+      "evidence": "reviews/003-implementation-2.md §3/§5",
+      "disposition": "接受备查，不改动",
+      "review_rounds": [
+        2
+      ]
+    },
+    {
+      "id": "IR3-06",
+      "severity": "info",
+      "blocking": false,
+      "status": "resolved",
+      "title": "重绑证据 environment 字段有替换残留（同一句重复两遍）",
+      "detail": "四份重绑 JSON（task-001/003 × contract/integration）的 environment 写成「干净检出 git clone → /tmp/fh-clean 干净检出 git clone → /tmp/fh-clean @ 41dcd39」；两半均属实（日志内证、审查员独立复现），非冒充。",
+      "recommendation": "清理为单句。",
+      "evidence": "reviews/003-implementation-2.md §5",
+      "disposition": "主代理在审查后清理（只改 environment 文本，摘要绑定与日志未变）",
+      "review_rounds": [
+        2
+      ]
+    },
+    {
+      "id": "IR3T-04",
+      "severity": "info",
+      "blocking": false,
+      "status": "open",
+      "title": "AC-010 直连注入块未覆盖两项 harness 附加检查",
+      "detail": "直接 h.app.inject 绕过 harness，未断言 body.requestId 与 X-Request-Id 头相等、未校验该头 maxLength 200；两者由实现取同一 req.id 结构性保证。",
+      "recommendation": "后续把该场景搬进 harness 助手时顺带补两项断言。",
+      "evidence": "reviews/003-implementation-2.md §4/§5",
+      "disposition": "备查：补断言需改测试代码、会再次改变代码摘要，留到下次触碰 tests/integration 时处理",
+      "review_rounds": [
+        2
+      ]
+    }
+  ]
+}

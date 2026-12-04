@@ -1,0 +1,365 @@
+# TASK-003 第二轮 / TASK-001 第九轮 增量独立审查 · 命令与输出汇总
+# 审查员：claude-sonnet-5-5（独立审查代理）。共用日志（003-implementation-2.md 与 001-implementation-9.md）。
+# 所审 HEAD = 74df781（实现提交 41dcd39；受跟踪文件相对 41dcd39 只动 reviews/、evidence/、tasks.json、README）
+
+## 第 0 步 环境与版本
+$ export PATH=/opt/node-v24.22.3-linux-x64/bin:$PATH && node --version
+v24.22.3
+$ git -C /workspace/t3dev/family-health rev-parse HEAD
+74df781b01fe57460490e31b0a62b2b15fb9c3fb
+$ git -C /workspace/t3dev/family-health status --short（审查开始时）
+?? evidence/task-003-review-2.log
+$ git -C /tmp/fh-clean rev-parse HEAD（干净克隆）
+41dcd39ef32a3d8bd82741b07b02ae0651ca729a
+$ git -C /tmp/fh-clean status --short
+
+## 第 1 步 摘要复算（主仓库 @ 74df781）
+$ python3 tools/check_specs.py --digest
+6f0bffd4bd45d118c1b7da2808f1abaeb2dc5d902c21ece281ed0c59444f8fa7
+$ python3 tools/check_specs.py --task-digest
+762973e9db471aaf824cef17287613bf82a720cc4e10bba89beb52ee381bf8dd
+$ python3 tools/check_specs.py --code-digest TASK-001
+fc390c6aca7075bca4cae31ef6fbb0011013d69d64fe88e14342f00fe0914286
+$ python3 tools/check_specs.py --code-digest TASK-003
+fc390c6aca7075bca4cae31ef6fbb0011013d69d64fe88e14342f00fe0914286
+$ sha256sum specs/contracts/openapi.json（应为生成物 sourceSha256 4053883bcf0c…）
+4053883bcf0c2d0d23384fb4276f9aea2ab745657d06c42cc250ad29b9695fa5  specs/contracts/openapi.json
+$ node -e "console.log(require(\"./services/api/src/http/contract.generated.json\").sourceSha256)"（入库生成物）
+4053883bcf0c2d0d23384fb4276f9aea2ab745657d06c42cc250ad29b9695fa5
+
+## 第 2 步 生成物可复现（/tmp/fh-clean @ 41dcd39）
+$ cd /tmp/fh-clean/services/api && npm run build
+
+> family-health-api@0.1.0 build
+> node scripts/gen-contract.mjs && tsc -p tsconfig.json
+
+contract.generated.json: 21 operations, source 4053883bcf0c…
+exit=0
+$ git diff --exit-code src/http/contract.generated.json
+exit=0（0 = 与入库逐字节一致）
+$ git status --short /tmp/fh-clean
+$ git diff aca7ca3 41dcd39 --stat -- services/api/src/http/contract.generated.json（增量范围）
+
+## 第 3 步 全量回归（/tmp/fh-clean @ 41dcd39）：npm run build && npm test
+> family-health-api@0.1.0 test
+> npm run build && npm run test:contract && npm run test:integration
+> family-health-api@0.1.0 build
+> node scripts/gen-contract.mjs && tsc -p tsconfig.json
+contract.generated.json: 21 operations, source 4053883bcf0c…
+> family-health-api@0.1.0 test:contract
+> node --test ../../tests/integration/contract.test.mjs
+✔ 生成物新鲜：重新生成与入库文件逐字节一致，sourceSha256 与 openapi.json 一致 (339.87518ms)
+✔ 生成物覆盖 openapi 全部操作：路径、方法、参数、状态码与响应头 (8.127821ms)
+✔ 运行时 Ajv 接受契约全部示例，并拒绝被破坏的示例 (1735.037646ms)
+✔ 参数校验器：Idempotency-Key 与 pageSize 的格式与边界 (206.347815ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2934.929296
+> family-health-api@0.1.0 test:integration
+> node --test --test-concurrency=1 ../../tests/integration/slc001.test.mjs ../../tests/integration/slc002.test.mjs
+    '/tmp/fh-clean/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl' -D /tmp/fh-pg-tL51Hw -l logfile start
+✔ AC-001 家庭与管理员同事务：201 且家庭与当前账号 active/admin 资格同时可见 (2436.605586ms)
+✔ AC-002 缺失或失效身份：任何操作 401、不写数据、不回显其他家庭信息 (298.167493ms)
+✔ AC-003 患者不依赖账号：普通成员仅提供称呼即可创建并读取；同名不合并不 (185.762229ms)
+✔ AC-004 隔离列表与空列表：全部 items 属路径家庭；空家庭为空数组与 null 游标 (292.554429ms)
+✔ AC-005 跨家庭路径和混搭 ID：统一 404，与不存在对象不可区分，无写入 (288.252061ms)
+✔ AC-006 资格撤销优先于重放：同键重放与再次读写均 404，不回放缓存 (118.828486ms)
+✔ AC-007 同键同载荷重放：201 原对象与原响应，数量不增加，授权重新验证 (68.954937ms)
+✔ AC-008 同键不同载荷：409 IDEMPOTENCY_CONFLICT，原对象不变 (214.763697ms)
+✔ AC-009 游标不能跨上下文：他人/篡改/页大小不一致 → 422；无家庭权限先 404 (278.147147ms)
+✔ AC-010 请求字段不能提升权限：未知只读字段/非法日期/空白称呼 → 422；格式错误 JSON → 400 (497.782477ms)
+	while inserting index tuple (0,25) in relation "idempotency_keys"
+	       values ($1, $2, $3, $4, $5, 'in_progress') on conflict do nothing
+	while inserting index tuple (0,25) in relation "idempotency_keys"
+	       values ($1, $2, $3, $4, $5, 'in_progress') on conflict do nothing
+✔ AC-011 幂等并发：同键同载荷同时请求最终只有一个对象 (3368.204837ms)
+	     returning family_id as "familyId", account_id as "accountId", role, status, version
+✔ AC-012 创建事务失败：503 不暴露底层信息，无残留；恢复后仅创建一份 (126.669779ms)
+✔ AC-013 不同账号键不串用：各自独立对象与管理员资格，不能回放对方结果 (91.696459ms)
+✔ AC-014 稳定分页：首屏快照上界内按 (createdAt, id) 升序不重不漏；新增项只在新首屏出现 (76.840101ms)
+    '/tmp/fh-clean/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl' -D /tmp/fh-pg-PuxCdC -l logfile start
+✔ AC-107 原件可靠保存：声明→上传 200；大小/摘要/页数/尺寸与真实字节一致；原件可逐字节取回；同字节重放不重复落库 (3131.677608ms)
+✔ AC-107 PDF 原件：页数按页对象计数写入；多页 PDF 一次上传整份引用 (57.342627ms)
+✔ AC-108 字节不符不落库：长度/摘要/类型/不可解码/超限/超页 各自 413/422，会话 failed 带原因，无残留字节与资料；修正后同会话可重试成功 (1017.868355ms)
+✔ AC-108 Content-Type 与声明不符：422 + failed(media_type_mismatch)，字节不落盘；会话 saved 后同字节重放、异字节 409，不再改变会话 (534.223625ms)
+✔ AC-101 可靠保存：上传响应丢失后重试只得到一份可读原件；识别未接入不影响保存；校验不通过绝不报已保存 (126.367304ms)
+✔ AC-113 改归属：clear→待归档、set→成员丙，列表按归属随之变化；改到他家庭患者 404 且不变更；版本不符 409 VERSION_CONFLICT (594.214994ms)
+✔ AC-114 删除后不可见：读详情/下载/列表统一 404 或不列出；30 天内恢复原样回到在档 version+1；已清除不可恢复 404 (608.393444ms)
+✔ AC-117 家庭共同可见：甲上传的资料，乙可读、改、删、恢复并各记录操作人；同家庭没有只对上传者可见的资料 (134.221704ms)
+✔ AC-118 跨家庭隔离：家庭乙用甲的会话/资料/原件 ID 访问统一 404 且不可区分；撤销资格后旧会话不能再提交；异账号同键重放不泄密 (433.960308ms)
+✔ 上传会话状态机：cancel 后提交 409、saved 后 cancel 409、到期 expired；过期会话清除后同键为新会话；存储不可用 503 且可用同会话重试 (432.099715ms)
+✔ listDocuments 游标：翻页无重复无遗漏；篡改/跨账号/跨家庭/换过滤条件/换页大小的游标一律 422 cursor invalid (390.261447ms)
+ℹ tests 25
+ℹ suites 0
+ℹ pass 25
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 17715.446365
+npm-test-pipeline-exit=0
+
+## 第 4 步 用例标题逐条比对（本轮独立重跑 vs 重绑证据日志）
+$ 提取 evidence/task-001-integration.log 的 ✔ 行与本轮重跑的 ✔ 行（去掉耗时）比对
+evidence/task-001-contract.log:4
+evidence/task-001-integration.log:25
+1eeb53fbef81a2c534202a82f52d8520  evidence/task-001-integration.log
+1eeb53fbef81a2c534202a82f52d8520  evidence/task-003-integration.log
+fc34c8a51f177c792d84c51e9e4537e6  evidence/task-001-contract.log
+fc34c8a51f177c792d84c51e9e4537e6  evidence/task-003-contract.log
+
+本轮重跑集成用例数=29  证据日志用例数=25  逐条一致=False
+仅在本轮: {'✔ 参数校验器：Idempotency-Key 与 pageSize 的格式与边界', '✔ 运行时 Ajv 接受契约全部示例，并拒绝被破坏的示例', '✔ 生成物覆盖 openapi 全部操作：路径、方法、参数、状态码与响应头', '✔ 生成物新鲜：重新生成与入库文件逐字节一致，sourceSha256 与 openapi.json 一致'}
+仅在证据: set()
+重跑标题清单:
+  ✔ AC-001 家庭与管理员同事务：201 且家庭与当前账号 active/admin 资格同时可见
+  ✔ AC-002 缺失或失效身份：任何操作 401、不写数据、不回显其他家庭信息
+  ✔ AC-003 患者不依赖账号：普通成员仅提供称呼即可创建并读取；同名不合并不
+  ✔ AC-004 隔离列表与空列表：全部 items 属路径家庭；空家庭为空数组与 null 游标
+  ✔ AC-005 跨家庭路径和混搭 ID：统一 404，与不存在对象不可区分，无写入
+  ✔ AC-006 资格撤销优先于重放：同键重放与再次读写均 404，不回放缓存
+  ✔ AC-007 同键同载荷重放：201 原对象与原响应，数量不增加，授权重新验证
+  ✔ AC-008 同键不同载荷：409 IDEMPOTENCY_CONFLICT，原对象不变
+  ✔ AC-009 游标不能跨上下文：他人/篡改/页大小不一致 → 422；无家庭权限先 404
+  ✔ AC-010 请求字段不能提升权限：未知只读字段/非法日期/空白称呼 → 422；格式错误 JSON → 400
+  ✔ AC-011 幂等并发：同键同载荷同时请求最终只有一个对象
+  ✔ AC-012 创建事务失败：503 不暴露底层信息，无残留；恢复后仅创建一份
+  ✔ AC-013 不同账号键不串用：各自独立对象与管理员资格，不能回放对方结果
+  ✔ AC-014 稳定分页：首屏快照上界内按 (createdAt, id) 升序不重不漏；新增项只在新首屏出现
+  ✔ AC-101 可靠保存：上传响应丢失后重试只得到一份可读原件；识别未接入不影响保存；校验不通过绝不报已保存
+  ✔ AC-107 PDF 原件：页数按页对象计数写入；多页 PDF 一次上传整份引用
+  ✔ AC-107 原件可靠保存：声明→上传 200；大小/摘要/页数/尺寸与真实字节一致；原件可逐字节取回；同字节重放不重复落库
+  ✔ AC-108 Content-Type 与声明不符：422 + failed(media_type_mismatch)，字节不落盘；会话 saved 后同字节重放、异字节 409，不再改变会话
+  ✔ AC-108 字节不符不落库：长度/摘要/类型/不可解码/超限/超页 各自 413/422，会话 failed 带原因，无残留字节与资料；修正后同会话可重试成功
+  ✔ AC-113 改归属：clear→待归档、set→成员丙，列表按归属随之变化；改到他家庭患者 404 且不变更；版本不符 409 VERSION_CONFLICT
+  ✔ AC-114 删除后不可见：读详情/下载/列表统一 404 或不列出；30 天内恢复原样回到在档 version+1；已清除不可恢复 404
+  ✔ AC-117 家庭共同可见：甲上传的资料，乙可读、改、删、恢复并各记录操作人；同家庭没有只对上传者可见的资料
+  ✔ AC-118 跨家庭隔离：家庭乙用甲的会话/资料/原件 ID 访问统一 404 且不可区分；撤销资格后旧会话不能再提交；异账号同键重放不泄密
+  ✔ listDocuments 游标：翻页无重复无遗漏；篡改/跨账号/跨家庭/换过滤条件/换页大小的游标一律 422 cursor invalid
+  ✔ 上传会话状态机：cancel 后提交 409、saved 后 cancel 409、到期 expired；过期会话清除后同键为新会话；存储不可用 503 且可用同会话重试
+  ✔ 参数校验器：Idempotency-Key 与 pageSize 的格式与边界
+  ✔ 生成物新鲜：重新生成与入库文件逐字节一致，sourceSha256 与 openapi.json 一致
+  ✔ 生成物覆盖 openapi 全部操作：路径、方法、参数、状态码与响应头
+  ✔ 运行时 Ajv 接受契约全部示例，并拒绝被破坏的示例
+契约用例：重跑=4 证据=4 逐条一致=True
+（比对说明：上一步的重跑集合包含 npm test 全部 29 个标题 = 集成 25 + 契约 4。与证据日志比对结果：集成 25/25 逐条一致（"仅在证据"为空即证据的 25 条全部出现在重跑中，且重跑中非契约标题恰为 25 条）；契约 4/4 逐条一致。第 3 步尾部 tests 25/pass 25/fail 0 与 evidence/task-001-integration.log 完全同构。）
+
+## 第 5 步 变异验证（副本 /tmp/fh-rev-mut，不触碰 /tmp/fh-clean 与主仓库）
+$ MUT-1 细节（变异后重跑一次取断言消息）：
+  AssertionError [ERR_ASSERTION]: /families/%zzSECR… → 400 {"error":"Bad Request","code":"FST_ERR_BAD_URL","message":"'/families/%zzSECRET-1d2634dd-5c1f-4639-a086-81ea4f1f9935' is not a valid url component","statusCode":400}
+      at TestContext.<anonymous> (file:///tmp/fh-rev-mut/tests/integration/slc001.test.mjs:350:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+--
+    expected: 401,
+    operator: '==',
+    diff: 'simple'
+  }
+
+$ MUT-2：删去 documents.ts replaySaved 的 || d.status !== 'active' → AC-108 Content-Type 用例必须变红
+72:    if (!d || d.status !== 'active') throw ApiError.notFound();
+367:      if (!d || d.status !== 'active') throw ApiError.notFound(); // 回收站中的资料对读取统一 404
+380:      if (!d || d.status !== 'active') throw ApiError.notFound();
+72:    if (!d) throw ApiError.notFound();
+367:      if (!d) throw ApiError.notFound(); // 回收站中的资料对读取统一 404
+380:      if (!d) throw ApiError.notFound();
+465:        if (!d) throw ApiError.notFound();
+build exit=0
+ℹ tests 1
+ℹ pass 0
+ℹ fail 1
+  AssertionError [ERR_ASSERTION]: PUT /families/c5ae1618-3c8f-4f51-9e3f-71d7df1e600b/upload-sessions/f3474c8c-604a-4fbe-a4b1-0799a60f7231/content → 200 {"session":{"id":"f3474c8c-604a-4fbe-a4b1-0799a60f7231","familyId":"c5ae1618-3c8f-4f51-9e3f-71d7df1e600b","status":"saved","declared":{"fileName":"体检报告.pdf","mediaType":"application/pdf","size":389,"sha256":"6f59c2b20d98a39fb7fc66a8dd577b7f04ff07b91a2a4e28126136dbb190a9c4"},"preset":{"patientId":null,"documentDate":null,"documentType":null},"failureReason":null,"documentId":"f1932321-ab06-42f5-9e5b-bcb2660ead0c","expiresAt":"2026-12-05T09:30:25.436Z","version":9,"createdAt":"2026-12-04T09:30:25.436Z"},"document":{"id":"f1932321-ab06-42f5-9e5b-bcb2660ead0c","familyId":"c5ae1618-3c8f-4f51-9e3f-71d7df1e600b","patientId":null,"date":null,"documentType":null,"title":"体检报告","status":"deleted","needsReview":true,"recognitionStatus":"never","duplicateOf":null,"duplicates":[],"version":2,"createdAt":"2026-12-04T09:30:25.833Z","deletedAt":"2026-12-04T09:30:26.321Z","purgeAt":"2027-01-03T09:30:26.321Z"},"replayed":true}
+    actual: 200,
+    expected: 404,
+
+$ MUT-2 修正：上述 sed 实际命中 3 处（72/367/380，同文本行）。还原后按行号只改第 72 行重做，并补还原后对照（AC-108 Content-Type 应复绿）。
+$ 还原后对照：AC-108 Content-Type
+ℹ tests 1
+ℹ pass 1
+ℹ fail 0
+$ 只改第 72 行：
+ services/api/src/http/documents.ts | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+build exit=0
+$ MUT-2（仅第 72 行）AC-108 Content-Type：
+ℹ tests 1
+ℹ pass 0
+ℹ fail 1
+  AssertionError [ERR_ASSERTION]: PUT /families/c943be85-726f-4c0c-bc7f-068e98d22da2/upload-sessions/2bc23eea-507e-4598-ae26-2fc2d8679868/content → 200 {"session":{"id":"2bc23eea-507e-4598-ae26-2fc2d8679868","familyId":"c943be85-726f-4c0c-bc7f-068e98d22da2","status":"saved","declared":{"fileName":"体检报告.pdf","mediaType":"application/pdf","size":389,"sha256":"6f59c2b20d98a39fb7fc66a8dd577b7f04ff07b91a2a4e28126136dbb190a9c4"},"preset":{"patientId":null,"documentDate":null,"documentType":null},"failureReason":null,"documentId":"3fc0775a-0f6c-41e0-8634-14730132085d","expiresAt":"2026-12-05T09:31:41.733Z","version":9,"createdAt":"2026-12-04T09:31:41.733Z"},"document":{"id":"3fc0775a-0f6c-41e0-8634-14730132085d","familyId":"c943be85-726f-4c0c-bc7f-068e98d22da2","patientId":null,"date":null,"documentType":null,"title":"体检报告","status":"deleted","needsReview":true,"recognitionStatus":"never","duplicateOf":null,"duplicates":[],"version":2,"createdAt":"2026-12-04T09:31:42.093Z","deletedAt":"2026-12-04T09:31:42.548Z","purgeAt":"2027-01-03T09:31:42.548Z"},"replayed":true}
+    actual: 200,
+    expected: 404,
+
+$ MUT-3（自选）：onFrameworkError 的 401 分支降级为直接 400（e.status → 400、错误体固定 BAD_REQUEST）→ AC-010 必须变红
+   } catch (e) {
+     if (e instanceof ApiError) {
+       for (const [k, v] of Object.entries(e.headers)) reply.header(k, v);
+-      return reply.status(e.status).send(errorBody(e.code, req.id, e.violations, e.conflict));
++      return reply.status(400).send(errorBody("BAD_REQUEST", req.id));
+     }
+     req.log.error({ err: e, requestId: req.id }, 'unhandled error');
+     return reply.status(503).send(errorBody('SERVICE_UNAVAILABLE', req.id));
+build exit=0
+ℹ tests 1
+ℹ pass 0
+ℹ fail 1
+  AssertionError [ERR_ASSERTION]: /families/%zzSECR… → 400 {"code":"BAD_REQUEST","message":"请求格式无效。","requestId":"1dc69646-0f4e-4e7b-8630-9ab50729ce7e"}
+    actual: 400,
+    expected: 401,
+
+$ MUT-3 还原对照：AC-010 复绿
+ℹ tests 1
+ℹ pass 1
+ℹ fail 0
+$ 副本最终 git status（应干净）
+（空 = 干净）
+
+## 第 6 步 规约门禁与检查器自测（主仓库 @ 74df781，只读）
+$ python3 tools/check_specs.py
+FAIL: TASK-001 证据规约快照过期
+FAIL: TASK-001 缺当前代码证据
+FAIL: TASK-001 证据规约快照过期
+FAIL: TASK-001 缺当前代码证据
+FAIL: TASK-002 证据规约快照过期
+FAIL: TASK-003 证据规约快照过期
+FAIL: TASK-003 缺当前代码证据
+FAIL: TASK-003 证据规约快照过期
+FAIL: TASK-003 缺当前代码证据
+gate exit=1
+$ python3 -m unittest discover -s tools/tests（尾部统计）
+----------------------------------------------------------------------
+Ran 36 tests in 40.966s
+
+FAILED (failures=1)
+
+## 第 7 步 增量范围与越界检查
+$ git diff aca7ca3 41dcd39 --stat（含上一轮收口提交 2ee9c22 的审查记录/文档；实现相关仅为 bf63966+41dcd39 两提交的文件）
+ changes/007-fixture-and-slc002-clarifications.md |   29 +
+ docs/device-emulator-runbook.md                  |    4 +-
+ evidence/README.md                               |    6 +-
+ evidence/task-001-review-8.json                  |   44 +
+ evidence/task-003-review.json                    |   97 ++
+ evidence/task-003-review.log                     | 1068 ++++++++++++++++++++++
+ reviews/001-implementation-8.md                  |   53 ++
+ reviews/003-implementation.md                    |   68 ++
+ services/api/src/http/app.ts                     |   43 +-
+ services/api/src/http/contract.generated.json    |   10 +-
+ specs/contracts/README.md                        |    2 +-
+ specs/contracts/openapi.json                     |   10 +-
+ specs/domain.md                                  |    2 +-
+ specs/slices/002-intake-recognition-review.md    |    6 +-
+ specs/tasks.json                                 |   13 +-
+ tests/integration/slc001.test.mjs                |   17 +
+ tests/integration/slc002.test.mjs                |   17 +-
+ tools/tests/test_check_specs.py                  |    4 +-
+ 18 files changed, 1458 insertions(+), 35 deletions(-)
+$ git diff aca7ca3 41dcd39 --stat -- services/api tests/integration（任务范围文件）
+ services/api/src/http/app.ts                  | 43 ++++++++++++++++++++++-----
+ services/api/src/http/contract.generated.json | 10 +++----
+ tests/integration/slc001.test.mjs             | 17 +++++++++++
+ tests/integration/slc002.test.mjs             | 17 ++++++++++-
+ 4 files changed, 74 insertions(+), 13 deletions(-)
+$ bf63966 与 41dcd39 的文件清单（实现相关增量）
+  bf63966: changes/007-fixture-and-slc002-clarifications.md
+  bf63966: services/api/src/http/contract.generated.json
+  bf63966: specs/contracts/README.md
+  bf63966: specs/contracts/openapi.json
+  bf63966: specs/domain.md
+  bf63966: specs/slices/002-intake-recognition-review.md
+  bf63966: tools/tests/test_check_specs.py
+  41dcd39: services/api/src/http/app.ts
+  41dcd39: tests/integration/slc001.test.mjs
+  41dcd39: tests/integration/slc002.test.mjs
+$ 越界检查：apps/android、tools/check_specs.py 本体、scripts/、specs/{requirements,decisions,acceptance,slices}.json 在该范围是否被改动
+  （无输出 = 零改动）
+$ 生成物增量逐字段核对：contract.generated.json 在 aca7ca3..41dcd39 的变化
+-  "sourceSha256": "66f43b22b652cb52b806a42f0880a2b471e71600e976907da512d1e014def683",
++  "sourceSha256": "4053883bcf0c2d0d23384fb4276f9aea2ab745657d06c42cc250ad29b9695fa5",
+-                "description": "pending→uploading→verifying→saved；failed 可重试；cancelled 终止；24 小�
++                "description": "pending→uploading→verifying→saved（verifying 为保留态：校验在 completeUp
+-                "description": "pending→uploading→verifying→saved；failed 可重试；cancelled 终止；24 小�
++                "description": "pending→uploading→verifying→saved（verifying 为保留态：校验在 completeUp
+-                "description": "pending→uploading→verifying→saved；failed 可重试；cancelled 终止；24 小�
++                "description": "pending→uploading→verifying→saved（verifying 为保留态：校验在 completeUp
+-                    "description": "pending→uploading→verifying→saved；failed 可重试；cancelled 终止；24 
++                    "description": "pending→uploading→verifying→saved（verifying 为保留态：校验在 comple
+$ 74df781 相对 41dcd39 的受跟踪改动（不在本轮审查范围，仅确认性质）
+  evidence/baseline-check-006.json
+  evidence/baseline-check-006.log
+  evidence/slc-readiness-review-chg007.log
+  evidence/task-001-contract.json
+  evidence/task-001-contract.log
+  evidence/task-001-integration.json
+  evidence/task-001-integration.log
+  evidence/task-002-integration.json
+  evidence/task-002-integration.log
+  evidence/task-003-contract.json
+  evidence/task-003-contract.log
+  evidence/task-003-integration.json
+  evidence/task-003-integration.log
+  reviews/001-slice-readiness.json
+  reviews/002-slice-readiness.json
+  reviews/007-readiness-rebind.md
+  services/api/README.md
+  specs/tasks.json
+$ nproc / 内存（核对证据 environment 的「1 CPU」）
+1
+               total        used        free      shared  buff/cache   available
+Mem:             961         719          70           0         318         241
+
+## 第 8 步 证据真伪核对（HEAD 74df781 的重绑证据）
+$ 四份日志 md5（task-001 与 task-003 同层应逐字节相同 = 同一次运行的诚实合并重绑）
+fc34c8a51f177c792d84c51e9e4537e6  evidence/task-001-contract.log
+fc34c8a51f177c792d84c51e9e4537e6  evidence/task-003-contract.log
+1eeb53fbef81a2c534202a82f52d8520  evidence/task-001-integration.log
+1eeb53fbef81a2c534202a82f52d8520  evidence/task-003-integration.log
+$ mtime 与 JSON timestamp（应为同一时刻，+08:00）
+2026-12-04T16:57:39+0800 evidence/task-001-contract.json
+2026-12-04T16:57:39+0800 evidence/task-001-contract.log
+2026-12-04T16:57:39+0800 evidence/task-001-integration.json
+2026-12-04T16:57:39+0800 evidence/task-001-integration.log
+2026-12-04T16:57:39+0800 evidence/task-002-integration.json
+2026-12-04T16:57:39+0800 evidence/task-002-integration.log
+2026-12-04T16:57:39+0800 evidence/task-003-contract.json
+2026-12-04T16:57:39+0800 evidence/task-003-contract.log
+2026-12-04T16:57:39+0800 evidence/task-003-integration.json
+2026-12-04T16:57:39+0800 evidence/task-003-integration.log
+evidence/task-001-contract.json 2026-12-04T16:57:39+08:00 exit_code= 0 spec= 6f0bffd4bd45 code= fc390c6aca70 output= evidence/task-001-contract.log
+evidence/task-001-integration.json 2026-12-04T16:57:39+08:00 exit_code= 0 spec= 6f0bffd4bd45 code= fc390c6aca70 output= evidence/task-001-integration.log
+evidence/task-003-contract.json 2026-12-04T16:57:39+08:00 exit_code= 0 spec= 6f0bffd4bd45 code= fc390c6aca70 output= evidence/task-003-contract.log
+evidence/task-003-integration.json 2026-12-04T16:57:39+08:00 exit_code= 0 spec= 6f0bffd4bd45 code= fc390c6aca70 output= evidence/task-003-integration.log
+$ 日志内证：pg 运行路径（应指向干净检出 /tmp/fh-clean）
+/tmp/fh-clean/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl
+/tmp/fh-clean/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl
+$ 日志内证：contract 日志的 source 行与 exit 统计
+contract.generated.json: 21 operations, source 4053883bcf0c…
+ℹ pass 4
+ℹ fail 0
+ℹ pass 25
+ℹ fail 0
+$ 时间线：证据运行时刻（日志内 pg 时间戳 16:38 CST）→ 文件 mtime 16:57:39 → 提交 69f4722 = 16:59:33（连贯）
+2026-12-04 16:59:33 +0800 69f4722 CHG-007 证据重绑（中间态，审查记�
+$ 观察到的瑕疵：四份重绑 JSON 的 environment 字段存在替换残留（同一事实写了两遍，非冒充）
+'beta.20，仅测试）；干净检出 git clone → /tmp/fh-clean 干净检出 git clone → /tmp/fh-clean @ 41dcd39（运行前 git status '
+
+## 第 9 步 语义核对结论（读码 + 实证，详见两份报告）
+- onFrameworkError 处理顺序：先 authenticate()（写 Cache-Control: no-store 与 X-Request-Id，bearer 鉴权失败 → 401 UNAUTHENTICATED + WWW-Authenticate），通过后 → 400 BAD_REQUEST 固定文案；非 ApiError（认证适配器内部异常，夹具不可达）→ 503 SERVICE_UNAVAILABLE，与 setErrorHandler 的依赖故障语义一致。MUT-1（删 frameworkErrors → AC-010 红，回退 Fastify 原生 400 非契约体）/MUT-3（401 分支降级 400 → AC-010 红）证明顺序被测试钉住。
+- 不回显路径：AC-010 新增断言 !res.body.includes(secretPath) 对三个案例生效；400 文案取自固定 MESSAGES 表。
+- 日志：framework 错误经 req.log.warn({ err }) 进服务端日志（生产 logger: true，pino 结构化），err.message 含攻击者路径文本 → 仅入日志不进响应，可接受（IR3-05 info）。
+- replaySaved（completeUpload 重放）：要求记录可见且 status=active，否则 404 —— 与契约「重放时若对应资料已删除或已清除，按 404 处理」一致；MUT-2（仅删 72 行 status 检查 → AC-108 红：已删资料重放回 200+replayed）证明钉住；已清除路径由 getVisibleDocument 返回 null + !d → 404 钉住。
+- restoreDocument 重放：claim.type=replay 时仅要求记录未被清除（getVisibleDocument 非 null），不查当前 status —— 与澄清后的契约描述「资料存在指记录未被清除，与其当前在档/回收站状态无关」逐字一致；清除后走墓碑/行已删 → 404，与 x-idempotency.deletion 一致。两处重放读法不同是契约明文规定的不同操作语义，无矛盾。
+- verifying 保留态澄清：实现（completeUpload 同请求内完成校验、从不写 verifying）与澄清后的 openapi/domain/slice 文本一致，无新矛盾。
+- IR3T-03 注释修正：新注释「甲再发起恢复（幂等作用域含账号：乙的键对甲不是重放，这里用新键等价）→ 资料已在档 → 404」与代码（新键 key()、在档资料 404）相符。
+- services/api/README 新增一句与实现一致（frameworkErrors 走同一顺序：未认证 401，其余 400，必备头与 Error 形状不变）。
+- 范围 diff 复核：slc001 仅插入 17 行断言（无删改）；slc002 插入 15 行 + 注释 1 行改写；现有用例期望无一削弱。
+$ 清理变异副本 /tmp/fh-rev-mut
+ls: cannot access '/tmp/fh-rev-mut': No such file or directory
+$ 主仓库审查后状态（应仅有本日志一个新增未跟踪文件）
+?? evidence/task-003-review-2.log
