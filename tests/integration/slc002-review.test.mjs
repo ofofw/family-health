@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { buildApp } from '../../services/api/dist/http/app.js';
 import { standInResult, contentSignature } from '../../services/api/dist/recognition/standin.js';
 import { RecognitionError } from '../../services/api/dist/recognition/port.js';
+import { purgeDueDocuments } from '../../services/api/dist/maintenance/purge.js';
 import {
   startHarness, fixtureAuth, CURSOR_SECRET, key, sha256, seedFamily, revoke,
   uploadSessionsPath, uploadContentPath, documentsPath, documentPath, restorationPath,
@@ -982,4 +983,71 @@ test('操作 11–17 处理顺序：401 先于一切；他家庭/无资格/回�
   ok(await suggestions(h, 'po-me', familyId, a.id), 404);
   ok(await link(h, 'po-me', familyId, a.id, b.id, va + 2, vb + 2), 404);
   ok(await unlink(h, 'po-me', familyId, a.id, b.id, va + 2), 404);
+});
+
+test('幂等重放不因资料进入回收站而改判：带幂等键的写入在资料已删除时同键回放原响应且无新写入；清除后同键 404（IR4-02）', async () => {
+  const { familyId } = await seedFamily(h, { members: ['me'] });
+  const { f } = findPdf(x => x.observations.length >= 2, 'IR402'); // 替身输出至少两条观察值：一条确认、一条驳回
+  const a = await mkDoc(h, 'me', familyId, f);
+  const b = await mkDoc(h, 'me', familyId, f);
+  // 五类带幂等键的写入各留一条成功记录：发起识别、确认观察值、驳回观察值、人工补录、关联重复
+  const kReq = key();
+  const t = await req(h, 'me', familyId, a.id, kReq);
+  ok(t, 201);
+  await waitTask(h, t.body.id);
+  const o = (await detail(h, 'me', familyId, a.id)).body.observations;
+  const confirmItems = [{ observationId: o[0].id, expectedVersion: 1 }];
+  const kConfirm = key();
+  const c = await confirm(h, 'me', familyId, a.id, confirmItems, kConfirm);
+  ok(c, 200);
+  const kDismiss = key();
+  const ds = await dismiss(h, 'me', familyId, o[1].id, 1, kDismiss);
+  ok(ds, 200);
+  const manual = { name: '脉搏', value: '72' };
+  const kCreate = key();
+  const m = await create(h, 'me', familyId, a.id, manual, kCreate);
+  ok(m, 201);
+  const kLink = key();
+  const va = (await detail(h, 'me', familyId, a.id)).body.version;
+  const vb = b.version;
+  const l = await link(h, 'me', familyId, a.id, b.id, va, vb, kLink);
+  ok(l, 201);
+  // 主资料进入回收站（关联随之解除）后，同键同载荷重放一律回放原响应；新键请求仍按回收站规则 404
+  const del = await h.api('DELETE', documentPath(familyId, a.id) + `?expectedVersion=${va + 1}`, { as: 'me' });
+  ok(del, 200);
+  ok(await req(h, 'me', familyId, a.id), 404);
+  const snapshot = async () => (await h.pool.query(`select
+    (select count(*)::int from recognition_tasks) as tasks,
+    (select count(*)::int from observations) as observations,
+    (select count(*)::int from duplicate_links) as links,
+    (select count(*)::int from idempotency_keys) as keys,
+    (select coalesce(sum(version), 0)::int from documents) as doc_versions,
+    (select coalesce(sum(version), 0)::int from observations) as obs_versions`)).rows[0];
+  const replayAll = () => [
+    ['requestRecognition', req(h, 'me', familyId, a.id, kReq), t],
+    ['confirmObservations', confirm(h, 'me', familyId, a.id, confirmItems, kConfirm), c],
+    ['dismissObservation', dismiss(h, 'me', familyId, o[1].id, 1, kDismiss), ds],
+    ['createObservation', create(h, 'me', familyId, a.id, manual, kCreate), m],
+    ['confirmDuplicate', link(h, 'me', familyId, a.id, b.id, va, vb, kLink), l],
+  ];
+  const before = await snapshot();
+  for (const [name, promise, original] of replayAll()) {
+    const replay = await promise;
+    assert.equal(replay.status, original.status, `${name} 重放状态码: ${replay.ctx}`);
+    // 契约只给 201 类响应声明 Idempotency-Replayed；200 类操作（确认、驳回）以"回收站资料上新请求本会 404、旧版本本会 409"佐证确为重放
+    assert.equal(replay.headers['idempotency-replayed'], original.headers['idempotency-replayed'] === undefined ? undefined : 'true', name);
+    assert.deepEqual(replay.body, original.body, `${name} 重放须回原响应`);
+  }
+  assert.deepEqual(await snapshot(), before, '重放不产生任何新写入');
+  // 清除：键记录随对象一并清除，之后同键请求按资源不存在 404，不重建任何数据
+  await h.pool.query(`update documents set purge_at = now() - interval '1 second' where id = $1`, [a.id]);
+  assert.equal((await purgeDueDocuments(h.pool, h.storage)).documents, 1);
+  for (const [name, promise] of replayAll()) {
+    const replay = await promise;
+    assert.equal(replay.status, 404, `${name} 清除后同键须 404: ${replay.ctx}`);
+    assert.equal(replay.headers['idempotency-replayed'], undefined, name);
+  }
+  assert.equal(await docRow(h, a.id), undefined, '旧键不重建已清除资料');
+  assert.deepEqual(await obsRows(h, a.id), []);
+  ok(await detail(h, 'me', familyId, b.id), 200); // 同摘要的另一份资料不受影响
 });

@@ -360,6 +360,30 @@ test('AC-010 请求字段不能提升权限：未知只读字段/非法日期/�
   assert.deepEqual(await counts(h), before);
 });
 
+test('请求体解析口径：非 JSON 类型的 Content-Type 只要请求体是合法 JSON 就按 JSON 解析；语法错误 400、非对象 422、空体按无请求体 400', async () => {
+  // app.ts 统一解析器的声明意图（CHG-008 钉住 IR4-04 / IR10I-01）：契约只有 400/401/404/409/422/503，不因 Content-Type 另立状态码
+  const { familyId } = await seedFamily(h, { members: ['ct-me'] });
+  const post = (bytes, contentType) => h.api('POST', patientsPath(familyId), { as: 'ct-me', headers: { 'idempotency-key': key() }, bytes, contentType });
+  const created = await post(Buffer.from(JSON.stringify({ displayName: '文本类型的 JSON' })), 'text/plain');
+  ok(created, 201);
+  assert.equal(created.headers['idempotency-replayed'], 'false');
+  const read = await h.api('GET', patientPath(familyId, created.body.id), { as: 'ct-me' });
+  ok(read, 200);
+  assert.equal(read.body.displayName, '文本类型的 JSON');
+  for (const contentType of ['text/plain', 'application/x-www-form-urlencoded']) {
+    const ctx = `Content-Type: ${contentType}`;
+    const broken = await post(Buffer.from('{"displayName": '), contentType);
+    ok(broken, 400);
+    assert.equal(broken.body.code, 'BAD_REQUEST', ctx);
+    const notObject = await post(Buffer.from('"小禾"'), contentType);
+    ok(notObject, 422);
+    assert.deepEqual(notObject.body.violations, [{ field: 'body', reason: 'invalid' }], ctx);
+    const empty = await post(Buffer.alloc(0), contentType);
+    ok(empty, 400);
+    assert.equal(empty.body.code, 'BAD_REQUEST', ctx);
+  }
+});
+
 test('AC-011 幂等并发：同键同载荷同时请求最终只有一个对象', async () => {
   const { familyId } = await seedFamily(h, { members: ['ac11-me'] });
   const k = key();

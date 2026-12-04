@@ -14,7 +14,7 @@ TASK-002（SLC-001 Android 家庭档案连接首切片）的测试与证据运�
 # 仓库根：真实 services/api（embedded PostgreSQL）+ Android 客户端 JVM 测试
 node tests/android/run-integration.mjs            # 默认用 apps/android/gradlew；可用 --gradle / FH_GRADLE 指定
 
-# 设备（真机或 Android 模拟器，DEC-011）：需要 adb 可见设备、JDK 17、Android SDK；设备经 adb reverse 访问本机端口。模拟器三模式作为正式 device 证据（AC-403）的做法见 docs/device-emulator-runbook.md
+# 设备（真机或 Android 模拟器，DEC-011）：需要 adb 可见设备、JDK 17、Android SDK；设备经 adb reverse 访问本机端口。模拟器三模式作为正式 device 证据（AC-403；CHG-008 起由设备验收任务 TASK-007 承担，不再是 TASK-002 的完成门槛）的做法见 docs/device-emulator-runbook.md
 node tests/android/run-device.mjs --mode normal        # 字体 1.0，触摸浏览关闭
 node tests/android/run-device.mjs --mode large-font    # 字体 2.0，触摸浏览关闭
 node tests/android/run-device.mjs --mode talkback      # 字体 2.0 + TalkBack 开启（设备需装有 TalkBack）

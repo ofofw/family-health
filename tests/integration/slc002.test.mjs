@@ -571,6 +571,20 @@ test('AC-114 删除后不可见：读详情/下载/列表统一 404 或不列出
 
 // ---------- 家庭共同可见 / 跨家庭隔离 ----------
 
+test('请求体解析口径：无请求体的操作（deleteDocument）带 Content-Type: application/json 的空体照常受理，不因类型报 400', async () => {
+  // app.ts 统一解析器的声明意图（CHG-008 钉住 IR3-07）：空体按"无请求体"处理，与不带 Content-Type 一视同仁
+  const { familyId } = await seedFamily(h, { members: ['ct-me'] });
+  const f = uniquePdf('CT-DELETE');
+  const up = await quickUpload(h, { as: 'ct-me', familyId, bytes: f.bytes, mediaType: f.mediaType });
+  const id = up.document.id;
+  const v = (await h.api('GET', documentPath(familyId, id), { as: 'ct-me' })).body.version;
+  const del = await h.api('DELETE', documentPath(familyId, id) + `?expectedVersion=${v}`, { as: 'ct-me', bytes: Buffer.alloc(0), contentType: 'application/json' });
+  ok(del, 200);
+  assert.equal(del.body.status, 'deleted');
+  assert.equal(del.body.version, v + 1);
+  ok(await h.api('GET', documentPath(familyId, id), { as: 'ct-me' }), 404);
+});
+
 test('AC-117 家庭共同可见：甲上传的资料，乙可读、改、删、恢复并各记录操作人；同家庭没有只对上传者可见的资料', async () => {
   const { familyId, patientIds: [jia, yi] } = await seedFamily(h, { members: ['ac117-jia', 'ac117-yi'], patients: [{ displayName: '甲' }, { displayName: '乙' }] });
   const f = FIX.webp;
