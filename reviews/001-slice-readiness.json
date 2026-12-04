@@ -1,7 +1,7 @@
 {
   "slice": "SLC-001",
   "verdict": "ready",
-  "reviewer": "CHG-006 重绑复核 claude-sonnet-5-5 (Claude Code)，verdict rebind_ready（reviews/002-slice-readiness.md §3；同批 SLC-002 就绪审查 ready、检查器变更 a–f 成立）；重绑审查 claude-sonnet-5-5 (Claude Code)，CHG-005 第五轮 verdict rebind_ready（IR4-03/IR3-05 加固成立；同批 TASK-001 第六轮复核 ready）；重绑审查 claude-sonnet-5-5 (Claude Code)，CHG-004 第四轮 verdict rebind_ready（阻断项 IR4-01 修复后经 TASK-001 第五轮实现复核 ready）；CHG-003 第二轮 rebind_ready / 第一轮 blocked（IR3-01，修复后重审）；CHG-002 rebind_ready；基线审查 独立AI审查 sdd_baseline_review",
+  "reviewer": "CHG-007 重绑复核 claude-sonnet-5-5 (Claude Code)，verdict rebind_ready（reviews/007-readiness-rebind.md；SLC-001 四操作与引用组件逐字节未变，仅描述/版本号/去状态化措辞变化；TASKDEF 不变；重绑后契约 4/4、集成 14/14 经审查员独立复跑一致；4 项非阻断 IR7R-01~04）；CHG-006 重绑复核 claude-sonnet-5-5 (Claude Code)，verdict rebind_ready（reviews/002-slice-readiness.md §3；同批 SLC-002 就绪审查 ready、检查器变更 a–f 成立）；重绑审查 claude-sonnet-5-5 (Claude Code)，CHG-005 第五轮 verdict rebind_ready（IR4-03/IR3-05 加固成立；同批 TASK-001 第六轮复核 ready）；重绑审查 claude-sonnet-5-5 (Claude Code)，CHG-004 第四轮 verdict rebind_ready（阻断项 IR4-01 修复后经 TASK-001 第五轮实现复核 ready）；CHG-003 第二轮 rebind_ready / 第一轮 blocked（IR3-01，修复后重审）；CHG-002 rebind_ready；基线审查 独立AI审查 sdd_baseline_review",
   "spec_digest": "6f0bffd4bd45d118c1b7da2808f1abaeb2dc5d902c21ece281ed0c59444f8fa7",
   "scope": {
     "operations": [
@@ -210,6 +210,34 @@
       "status": "open",
       "evidence": "reviews/001-slice-readiness-5.md §(2) e11",
       "summary": "（info，已知边界延续，与 IR4-04 同族）exclude_names/suffixes/prefixes 无结构钉住；但任何滥用同时改变代码清单与 SPEC（snapshot-inputs.json 入规约快照）→ 证据全作废 + 重绑须独立审查，滥用必留痕。维持现状。"
+    },
+    {
+      "id": "IR7R-01",
+      "blocking": false,
+      "status": "resolved",
+      "evidence": "reviews/007-readiness-rebind.md Findings",
+      "summary": "（medium）TASK-003 备注的 CHG-007 句含未展开的模板占位符 {IMPL_COMMIT}/{spec[:8]}/{code13[:8]}（主代理重绑脚本的缺陷；信息在证据 JSON 中齐全，不影响绑定）。已改为具体提交与摘要前缀。"
+    },
+    {
+      "id": "IR7R-02",
+      "blocking": false,
+      "status": "closed",
+      "evidence": "reviews/007-readiness-rebind.md Findings",
+      "summary": "（low）TASK-002 integration 证据 timestamp 取日志头部的服务器运行时刻（2026-12-04T08:40:31.360Z）而非入库后的本机 mtime。接受：与历次 TASK-002 记录口径一致，日志内部互证。"
+    },
+    {
+      "id": "IR7R-03",
+      "blocking": false,
+      "status": "open",
+      "evidence": "reviews/007-readiness-rebind.md Findings",
+      "summary": "（info）baseline-check 尚未按 EV-SPEC-007 重跑——CHG-007 收口时重跑并改为 resolved。"
+    },
+    {
+      "id": "IR7R-04",
+      "blocking": false,
+      "status": "resolved",
+      "evidence": "reviews/007-readiness-rebind.md Findings",
+      "summary": "（info）TASK-003 备注以「in_progress：」开头的历史残留（2ee9c22 起既有，追加式备注所致）。已改为「done：」。"
     }
   ],
   "history": [
@@ -287,6 +315,16 @@
       "summary": "CHG-007（检查器自测夹具修正、SLC-002 两处读法澄清、过期状态措辞去状态化）后的重绑。SLC-001 四个操作与其引用的组件逐字节未变：变化在 UploadSession.status 与 restoreDocument 的描述、info.version 0.2.0→0.2.1、info.description 与根 x-status（改为指向状态文件），以及 specs/contracts/README.md、SLC-002 切片首段状态措辞；tools/ 只改测试夹具。TASKDEF 不变（762973e9…）。重绑后 SLC-001 契约测试 4/4、集成 14/14（同一次运行共 25/25）由主代理在干净检出 41dcd39 实际重跑证实（evidence/task-001-*.log）。",
       "evidence": "changes/007-fixture-and-slc002-clarifications.md；evidence/task-001-contract.log；evidence/task-001-integration.log",
       "timestamp": "2026-12-04T16:57:39+08:00"
+    },
+    {
+      "spec_digest": "6f0bffd4bd45d118c1b7da2808f1abaeb2dc5d902c21ece281ed0c59444f8fa7",
+      "task_definitions_digest": "762973e9db471aaf824cef17287613bf82a720cc4e10bba89beb52ee381bf8dd",
+      "reviewer": "claude-sonnet-5-5 (Claude Code)",
+      "change": "CHG-007",
+      "verdict": "rebind_ready",
+      "summary": "CHG-007 重绑的独立复核：剥离 5 处已知描述变化后 openapi 新旧深度相等，SLC-001 四操作规范化 JSON 逐字节相同、引用组件仅 UploadSession.status.description 一处差异；两处澄清（verifying 保留态、restoreDocument 重放的「资料存在」= 记录未被清除）对照 x-idempotency.deletion、切片通用规则与 AC-114/117/118 无内部硬矛盾；生成物重新生成逐字节一致、sourceSha256=sha256(openapi.json)；35 份 JSON 落盘格式合规；检查器本体未改、夹具修正经两组变红演练证明承重；重绑证据与日志一致并由审查员独立复跑（契约 4/4、集成 25/25）；副本模拟换新三份旧审查记录后门禁 PASS、检查器自测 36/36。非阻断 IR7R-01（TASK-003 备注占位符未展开，主代理已修）、IR7R-02（TASK-002 timestamp 取服务器运行时刻，接受，与历次记录一致）、IR7R-03（EV-SPEC-007 待重跑）、IR7R-04（TASK-003 备注开头残留 in_progress，主代理已修）。",
+      "evidence": "reviews/007-readiness-rebind.md；evidence/slc-readiness-review-chg007.log",
+      "timestamp": "2026-12-04T17:19:05+08:00"
     }
   ],
   "resolution_owner": "主代理",
