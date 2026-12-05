@@ -91,6 +91,9 @@ fun PatientScreen(
     familyId: String,
     patientId: String,
     onBack: () -> Unit,
+    onOpenDocument: (String) -> Unit = {},
+    needsRefresh: StateFlow<Boolean> = MutableStateFlow(false),
+    onConsumedRefresh: () -> Unit = {},
 ) {
     val vm: PatientViewModel = viewModel(
         key = "patients/$familyId/$patientId",
@@ -139,7 +142,10 @@ fun PatientScreen(
                         Text(stringResource(R.string.patient_detail_id_label), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         SelectionContainer { Text(current.patient.id, style = MaterialTheme.typography.bodyMedium) }
                     }
-                    IntakePanel(app.familyhealth.core.DocumentApi(container.okHttpClient, session, familyId), patientId, familyId, container::disconnect)
+                    IntakePanel(
+                        app.familyhealth.core.DocumentApi(container.okHttpClient, session, familyId), patientId, familyId, container::disconnect,
+                        onOpenDocument, needsRefresh, onConsumedRefresh,
+                    )
                 }
             }
         }

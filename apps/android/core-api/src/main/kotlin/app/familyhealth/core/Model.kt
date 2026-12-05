@@ -37,12 +37,17 @@ data class PatientPage(val items: List<Patient>, val nextCursor: String? = null)
 @Serializable
 data class Violation(val field: String, val reason: String)
 
+/** 409 VERSION_CONFLICT 附带的冲突详情：资源、ID、请求携带的版本与当前版本。 */
+@Serializable
+data class ConflictDetail(val resource: String, val id: String, val expectedVersion: Int, val currentVersion: Int)
+
 @Serializable
 data class ErrorBody(
     val code: String,
     val message: String,
     val requestId: String,
     val violations: List<Violation> = emptyList(),
+    val conflict: ConflictDetail? = null,
 )
 
 /** 一次逻辑创建的请求内容；同一幂等键重试时必须原样重发。 */

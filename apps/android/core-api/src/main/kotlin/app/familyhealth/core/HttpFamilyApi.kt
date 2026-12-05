@@ -113,7 +113,10 @@ class HttpFamilyApi(
             isLenient = false
         }
 
-        /** 契约错误体 → ApiError。分类以状态码为准；错误体可解析时补充 requestId 与 violations。 */
+        /**
+         * 契约错误体 → ApiError。分类以状态码为准；错误体可解析时补充 requestId 与 violations。
+         * 409 按 Error.code 细分（幂等键冲突 / 处理中 / 版本冲突 / 状态冲突）；错误体缺失或不可解析时按幂等键冲突处理。
+         */
         fun toApiError(status: Int, text: String, requestId: String?, retryAfter: String?, json: Json): ApiError {
             val error = try {
                 if (text.isBlank()) null else json.decodeFromString(ErrorBody.serializer(), text)
@@ -126,7 +129,14 @@ class HttpFamilyApi(
                 404 -> ApiError.NotFound(rid)
                 422 -> ApiError.Invalid(error?.violations.orEmpty(), rid)
                 400 -> ApiError.MalformedRequest(rid)
-                409 -> if (error?.code == "IDEMPOTENCY_IN_PROGRESS") ApiError.InProgress(retryAfter?.trim()?.toLongOrNull(), rid) else ApiError.IdempotencyConflict(rid)
+                409 -> when (error?.code) {
+                    "IDEMPOTENCY_IN_PROGRESS" -> ApiError.InProgress(retryAfter?.trim()?.toLongOrNull(), rid)
+                    "VERSION_CONFLICT" -> error?.conflict?.let {
+                        ApiError.VersionConflict(it.resource, it.id, it.expectedVersion, it.currentVersion, rid)
+                    } ?: ApiError.Unexpected(status, rid) // 契约要求 VERSION_CONFLICT 必带 conflict：缺失即违反契约
+                    "STATE_CONFLICT" -> ApiError.StateConflict(rid)
+                    else -> ApiError.IdempotencyConflict(rid)
+                }
                 503 -> ApiError.Unavailable(rid)
                 else -> ApiError.Unexpected(status, rid)
             }

@@ -1,0 +1,239 @@
+package app.familyhealth.device
+
+import android.util.Base64
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertDoesNotExist
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.familyhealth.core.DocumentApi
+import app.familyhealth.core.FieldAction
+import app.familyhealth.core.ReviewDocument
+import app.familyhealth.core.ReviewField
+import app.familyhealth.core.Session
+import java.io.File
+import java.util.UUID
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * 真机界面测试（SLC-002 疑点核对）：家庭页的待核对入口 → 待核对列表 → 核对页：候选逐项 驳回（经确认对话框）/ 采纳，
+ * 多人同时核对时的版本冲突提示，数值 更正 / 确认，重新识别不覆盖人工结论；返回后来源列表已刷新。含触控目标与读屏语义断言，
+ * 三模式（normal / large-font / talkback）复用同一份用例。
+ *
+ * 待核对的资料经接口准备（替身识别器按原件 sha256 给出固定的候选与数值）：上传归档的界面路径已由 Slice001 的 ac119 覆盖，
+ * 这里只验证核对界面；界面上的每次改动都再经接口核对服务端确实如此。
+ */
+@RunWith(AndroidJUnit4::class)
+class Slice002DeviceTest : DeviceTestSupport() {
+    private val webpSha = "18f561affd8921c5f093e3a2d1496184d892d1d0ef5a82b64c5133dff727cf94"
+    private val docName = "超声"
+    private val openAction = "核对这份资料"
+    private val candidatesHint = "以下是识别结果，未经家人确认，不进入趋势与摘要"
+    private val summaryNone = "已确认 0 项数值；2 项待核对（不进入趋势与摘要）"
+    private val summaryOne = "已确认 1 项数值；1 项待核对（不进入趋势与摘要）"
+    private val allDone = "这份资料已全部核对"
+    private val conflictNotice = "这份资料刚被别人改过，已刷新到最新内容；请核对后再操作"
+
+    private fun api(credential: String, familyId: String) =
+        DocumentApi(OkHttpClient(), Session(Session.parseBaseUrl(apiUrl)!!, credential), familyId)
+
+    /** 仪器参数里的图片字节（tests/android/run-device.mjs 以 base64 注入）。 */
+    private fun imageBytes(name: String): ByteArray =
+        Base64.decode(arg(name) ?: error("缺少仪器参数 $name（用 tests/android/run-device.mjs 运行）"), Base64.DEFAULT)
+
+    /** 归档并识别，等识别任务结束后返回最新资料。 */
+    private suspend fun seedRecognized(api: DocumentApi, patientId: String): ReviewDocument {
+        val file = File.createTempFile("review", ".bin", context.cacheDir)
+        try {
+            file.writeBytes(imageBytes("reportWebp"))
+            val id = api.complete(api.create(patientId, "$docName.webp", "image/webp", file, webpSha, UUID.randomUUID().toString()), "image/webp", file)
+            api.requestRecognition(id, UUID.randomUUID().toString())
+            return awaitRecognition(api, id)
+        } finally {
+            file.delete()
+        }
+    }
+
+    /** 识别在后台执行：轮询到任务结束（不是 queued / processing）再返回最新资料。 */
+    private suspend fun awaitRecognition(api: DocumentApi, documentId: String, previousTask: String? = null): ReviewDocument {
+        repeat(100) {
+            val doc = api.get(documentId)
+            val task = doc.recognition.task
+            if (task != null && task.id != previousTask && task.status !in setOf("queued", "processing")) return doc
+            delay(100)
+        }
+        throw AssertionError("识别任务未在 10 秒内结束")
+    }
+
+    private fun clickables(label: String) = compose.onAllNodes(hasClickAction() and hasText(label))
+    private fun contains(text: String) = compose.onAllNodes(hasText(text, substring = true))
+    private fun dialogButton(label: String) = compose.onNode(hasAnyAncestor(isDialog()) and hasText(label) and hasClickAction())
+
+    /** 待核对列表落定：没有下一页的“已显示全部 N 份资料”，或空态。 */
+    private fun settledQueue() = compose.onAllNodes(hasText("已显示全部", substring = true) or hasText("没有需要核对的资料"))
+        .fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+
+    /** 某个文字的全部按钮：数量应为 [expected]，角色为按钮，触控目标 ≥ 48dp。 */
+    private fun assertButtons(label: String, expected: Int) {
+        val nodes = clickables(label)
+        assertEquals("“$label”按钮应有 $expected 个", expected, nodes.fetchSemanticsNodes().size)
+        repeat(expected) { i ->
+            nodes[i].assert(hasRole(Role.Button))
+            nodes[i].assertTouchTargetAtLeast48dp()
+        }
+    }
+
+    @Test
+    fun ac102_ac110_ac120_reviewPage_confirmsCandidatesOneByOne() = runBlocking {
+        // ---- 经接口准备：甲家患者名下归档一份资料，识别出 日期 / 类型 / 医疗机构 三个候选和两条待核对数值 ----
+        val memberApi = api(token("and-member"), family("A"))
+        val seeded = seedRecognized(memberApi, patient("a"))
+        val docId = seeded.id
+        assertEquals(1, seeded.version)
+        assertTrue(seeded.needsReview)
+        assertEquals("confirmed", seeded.fields.patient.status)
+        assertNotNull(seeded.fields.date.candidate)
+        assertNotNull(seeded.fields.documentType.candidate)
+        assertNotNull(seeded.fields.institution.candidate)
+        assertEquals(listOf("血小板计数", "肌酐"), seeded.observations.map { it.name })
+        assertTrue(seeded.observations.all { it.status == "pending" })
+        val firstTask = checkNotNull(seeded.recognition.task).id
+
+        // ---- 家庭页：待核对入口固定排在成员列表之前；整行一个焦点，操作名“核对这份资料” ----
+        connect(token("and-member"))
+        openFamily(family("A"))
+        val entryNodes = compose.onAllNodes(hasClickAction() and hasText("待核对资料"))
+        await { entryNodes.fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+        val entry = compose.onNode(hasClickAction() and hasText("待核对资料"))
+        entry.assert(hasOnClickLabel(openAction) and hasRole(Role.Button)).assertTouchTargetAtLeast48dp()
+        await { compose.onAllNodes(hasClickAction() and hasText("甲家患者")).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+        val firstPatient = compose.onNode(hasClickAction() and hasText("甲家患者")).fetchSemanticsNode()
+        assertTrue("待核对入口应排在成员列表之前", entry.fetchSemanticsNode().boundsInRoot.top < firstPatient.boundsInRoot.top)
+        click(entry)
+
+        // ---- 待核对列表：行上只有已确定的事实与待确认的摘要，候选值不当事实展示 ----
+        // 页面切换动画期间新旧两页同时在语义树里：等旧页（也含“待核对资料”入口）退场后再断言标题
+        await {
+            compose.onAllNodes(hasText(docName)).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() &&
+                compose.onAllNodes(hasText("待核对资料")).fetchSemanticsNodes(atLeastOneRootRequired = false).size == 1
+        }
+        compose.onNodeWithText("待核对资料").assertIsDisplayed()
+        val row = compose.onNode(hasClickAction() and hasText(docName))
+        row.assert(hasText("归属：甲家患者", substring = true) and hasOnClickLabel(openAction) and hasRole(Role.Button))
+        row.assertTouchTargetAtLeast48dp()
+        contains("妇幼保健院").assertCountEquals(0)
+        contains("识别为").assertCountEquals(0)
+        click(row)
+
+        // ---- 核对页：候选明确标为识别结果；数值明确标为待核对；按钮角色与触控目标 ----
+        await { contains("识别为 妇幼保健院").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+        compose.onNodeWithText(candidatesHint).assertIsDisplayed()
+        compose.onNodeWithText("识别为 影像报告（可信度 84%）").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("识别为 妇幼保健院（可信度 55%）").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("甲家患者").assertExists() // 归属已预设：显示成员称呼，不是候选
+        compose.onNodeWithText("血小板计数").assertExists()
+        compose.onNodeWithText("肌酐").assertExists()
+        compose.onAllNodes(hasText("待核对")).assertCountEquals(2)
+        contains("280 10^9/L").assertCountEquals(1)
+        contains("107 μmol/L").assertCountEquals(1)
+        compose.onNodeWithText(summaryNone).performScrollTo().assertIsDisplayed()
+        assertButtons("采纳", 3)
+        assertButtons("驳回", 5) // 三个候选 + 两条数值
+        assertButtons("确认", 2)
+        assertButtons("更正", 2)
+        assertButtons("填写", 2)
+        assertButtons("选择", 1)
+        assertButtons("改选", 1)
+        assertButtons("重新识别", 1)
+
+        // ---- 驳回不可撤销：先经确认对话框；驳回后该字段不再有 采纳 / 驳回 ----
+        click(clickables("驳回")[0]) // 第一个候选字段：日期
+        await { compose.onAllNodes(hasText("确认驳回")).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+        compose.onNodeWithText("驳回后这条识别结果不再出现，重跑识别也不会再提出来；原件仍保留，随时可以翻看。").assertExists()
+        dialogButton("确认驳回").assertTouchTargetAtLeast48dp()
+        click(dialogButton("确认驳回"))
+        await { compose.onAllNodes(hasText("已驳回识别结果")).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+        assertButtons("采纳", 2)
+        assertEquals(2, memberApi.get(docId).version)
+
+        // ---- 采纳：候选变成事实，去掉“识别为”；版本 +1 ----
+        click(clickables("采纳")[0]) // 剩下的第一个候选字段：资料类型
+        await { compose.onAllNodes(hasText("影像报告")).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+        assertButtons("采纳", 1)
+        compose.onNodeWithText("已驳回识别结果").assertExists()
+        assertEquals(3, memberApi.get(docId).version)
+
+        // ---- 多人同时核对：别人先采纳了医疗机构（版本 3 → 4），自己再按旧版本采纳 → 服务端不写入，页面刷新并提示 ----
+        memberApi.patch(docId, 3, ReviewField.INSTITUTION to FieldAction.ACCEPT)
+        click(clickables("采纳")[0])
+        await { contains(conflictNotice).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+        compose.onNodeWithText("妇幼保健院").assertExists() // 刷新后显示别人确认的机构，不再标“识别为”
+        clickables("采纳").assertCountEquals(0)
+        assertEquals(4, memberApi.get(docId).version)
+
+        // ---- 更正数值：对话框里改值，确认后以人工值为准并记录确认时间 ----
+        click(clickables("更正")[1]) // 第二条：肌酐
+        await { compose.onAllNodes(hasText("更正数值")).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+        textFields()[0].performTextReplacement("108")
+        click(dialogButton("确定"))
+        await { contains("108 μmol/L").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+        compose.onNodeWithText(summaryOne).assertExists()
+        val creatinine = memberApi.get(docId).observations.first { it.name == "肌酐" }
+        assertEquals("confirmed", creatinine.status)
+        assertEquals("108", creatinine.value)
+        assertEquals(2, creatinine.version)
+        assertNotNull(creatinine.confirmedAt)
+
+        // ---- 确认其余数值：全部核对完成 ----
+        assertButtons("确认", 1)
+        click(clickables("确认")[0])
+        await { compose.onAllNodes(hasText(allDone)).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+        clickables("确认").assertCountEquals(0)
+        contains("已确认").assertCountEquals(2)
+        compose.onNodeWithText(candidatesHint).assertDoesNotExist()
+        assertFalse(memberApi.get(docId).needsReview)
+
+        // ---- 重新识别：人工结论一字不变，候选不再回来 ----
+        click(compose.onNodeWithText("重新识别"))
+        val rerun = awaitRecognition(memberApi, docId, firstTask)
+        assertEquals("complete", rerun.recognitionStatus)
+        await { runCatching { compose.onNodeWithText("重新识别").assertIsEnabled() }.isSuccess }
+        compose.onNodeWithText("识别完成").assertExists()
+        contains("识别为").assertCountEquals(0)
+        compose.onNodeWithText("已驳回识别结果").assertExists()
+        compose.onNodeWithText("影像报告").assertExists()
+        compose.onNodeWithText("妇幼保健院").assertExists()
+        compose.onNodeWithText(allDone).assertExists()
+        assertEquals(4, memberApi.get(docId).version)
+
+        // ---- 返回：待核对列表已刷新，核对完的资料不再出现；再返回家庭页 ----
+        click(compose.onNodeWithText("返回"))
+        await {
+            // 旧页退场（“返回”只剩顶栏一个）且来源页在场
+            compose.onAllNodes(hasText("返回")).fetchSemanticsNodes(atLeastOneRootRequired = false).size == 1 &&
+                compose.onAllNodes(hasText("待核对资料")).fetchSemanticsNodes(atLeastOneRootRequired = false).size == 1
+        }
+        // 来源页收到刷新标记后先转加载、再给出新列表：等列表落定（空态或“已显示全部 N 份”），再确认核对完的资料已不在
+        await { settledQueue() }
+        await { compose.onAllNodes(hasText(docName)).fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty() }
+        compose.onNodeWithText("待核对资料").assertIsDisplayed()
+        click(compose.onNodeWithText("返回"))
+        await { compose.onAllNodes(hasClickAction() and hasText("待核对资料")).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+    }
+}

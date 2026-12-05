@@ -91,6 +91,8 @@ fun errorText(error: ApiError): String = when (error) {
     is ApiError.MalformedRequest -> stringResource(R.string.err_bad_request)
     is ApiError.IdempotencyConflict -> stringResource(R.string.err_conflict)
     is ApiError.InProgress -> stringResource(R.string.err_in_progress)
+    is ApiError.VersionConflict -> stringResource(R.string.err_version_conflict)
+    is ApiError.StateConflict -> stringResource(R.string.err_state_conflict)
     is ApiError.Unavailable -> stringResource(R.string.err_unavailable)
     is ApiError.Network -> stringResource(R.string.err_network)
     // 契约被破坏（程序缺陷）时才出现：内部细节不给家人看，排查靠请求标识

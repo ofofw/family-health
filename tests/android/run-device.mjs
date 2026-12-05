@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// TASK-002 设备证据运行器：真机（USB/adb）+ 真实 services/api（embedded PostgreSQL，身份为夹具）+ 调试包。
+// 设备证据运行器（TASK-002 SLC-001 家庭档案；TASK-006/008 SLC-002 疑点核对）：真机（USB/adb）+ 真实 services/api（embedded PostgreSQL，身份为夹具）+ 调试包。
 // 前置：adb 可见设备（adb devices）、JDK 17 + Android SDK、服务器/电脑可跑 Gradle。手机经 adb reverse 访问 127.0.0.1:<端口>；
 // 手机须已解锁（带密码的锁屏自动化解不开，运行器只唤醒屏幕并保持常亮）。
 //   node tests/android/run-device.mjs [--mode normal|large-font|talkback] [--port 3000] [--gradle <gradle>] [--serial <adb 序列号>] [--uninstall]
@@ -40,7 +40,10 @@ const installedPackages = ['app.familyhealth.android.debug', 'app.familyhealth.d
 
 const FONT_SCALE = mode === 'normal' ? 1.0 : 2.0;
 const TALKBACK_ON = mode === 'talkback';
-const EXPECTED = { patients: 1, families: 0, memberships: 0 }; // 界面测试新建 1 名患者（显示名“界面测试xxxx”）
+const EXPECTED = { patients: 1, families: 0, memberships: 0 }; // 界面测试新建 1 名患者（显示名“界面测试xxxx”）；资料、识别与核对不在这三项里
+// 运行器收尾时核对数据库终态（[db] 断言）：上传会话 3 个均已归档（ac119 两个 + 核对用例经接口归档一个），资料 3 份均在档，
+// 版本依次为 1（首次归档即成功）、3（另一份经“重试此项”补归档 + 回收站恢复）、4（核对用例：驳回日期、采纳类型、别人采纳机构）；
+// 核对用例的两条数值均已确认。识别在后台完成、不改资料版本，ac119 两份资料的识别状态不在此断言。
 const EXIT_ORDER = [4, 2, 3, 5]; // 多档同时命中时取靠前者：有失败 > 结果缺失 > 有跳过 > 写入量不符
 
 function log(msg) { process.stdout.write(`${msg}\n`); }
@@ -261,10 +264,12 @@ async function main() {
     const runnerArgs = {
       apiUrl,
       reportJpeg: readFileSync(join(here, "api/src/test/resources/report.jpg")).toString("base64"),
+      reportWebp: readFileSync(join(here, "api/src/test/resources/report.webp")).toString("base64"),
       fontScale: String(FONT_SCALE),
       talkback: String(TALKBACK_ON),
       'token.and-member': h.token('and-member'),
-      'family.P': P.familyId, 'family.A': A.familyId, 'family.B': B.familyId, 'patient.inB': B.patientIds[0],
+      'family.P': P.familyId, 'family.A': A.familyId, 'family.B': B.familyId,
+      'patient.inB': B.patientIds[0], 'patient.a': A.patientIds[0],
     };
     const before = await counts(h);
     log(`[api] 服务监听 ${apiUrl}；夹具 P=25 名患者（createdAt 稳定排序）、A、B；基线 ${JSON.stringify(before)}`);
@@ -275,7 +280,7 @@ async function main() {
     // ---------- Gradle ----------
     // 真机：构建并安装调试包与测试包，运行 connectedDebugAndroidTest；排练：同一份用例在 :app 的 JVM 单测里跑
     const gradleArgs = rehearse
-      ? [':app:testDebugUnitTest', '--tests', 'app.familyhealth.device.Slice001DeviceTest', '--console=plain', '--no-daemon', `-PfhArgs=${JSON.stringify(runnerArgs)}`]
+      ? [':app:testDebugUnitTest', '--tests', 'app.familyhealth.device.Slice001DeviceTest', '--tests', 'app.familyhealth.device.Slice002DeviceTest', '--console=plain', '--no-daemon', `-PfhArgs=${JSON.stringify(runnerArgs)}`]
       : [':test-device:connectedDebugAndroidTest', '--console=plain', '--no-daemon'];
     if (!rehearse) for (const [k, v] of Object.entries(runnerArgs)) gradleArgs.push(`-Pandroid.testInstrumentationRunnerArguments.${k}=${v}`);
     // Robolectric 运行时要下载 android-all：仓库地址属环境级配置（镜像不进仓库），由 FH_ROBOLECTRIC_REPO 传入
@@ -305,10 +310,12 @@ async function main() {
 
     const snapshots = (await h.pool.query('select status, version from documents order by version')).rows;
     const sessions = (await h.pool.query('select status from upload_sessions')).rows;
-    if (sessions.length !== 2 || sessions.some(row => row.status !== 'saved') ||
-        snapshots.length !== 2 || snapshots.some(row => row.status !== 'active') ||
-        snapshots[0].version !== 1 || snapshots[1].version !== 3) {
-      log('[db] 批量归档、重试或回收站的最终状态与预期不符');
+    const observations = (await h.pool.query('select status, count(*)::int as n from observations group by status order by status')).rows;
+    if (sessions.length !== 3 || sessions.some(row => row.status !== 'saved') ||
+        snapshots.length !== 3 || snapshots.some(row => row.status !== 'active') ||
+        snapshots.map((r) => r.version).join(',') !== '1,3,4' ||
+        observations.length !== 1 || observations[0].status !== 'confirmed' || observations[0].n !== 2) {
+      log(`[db] 批量归档、重试、回收站或核对的最终状态与预期不符：sessions=${JSON.stringify(sessions)} documents=${JSON.stringify(snapshots)} observations=${JSON.stringify(observations)}`);
       problems.push(5);
     }
     const after = await counts(h);

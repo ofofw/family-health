@@ -1,11 +1,15 @@
 package app.familyhealth.android.ui
 
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -23,6 +27,8 @@ import app.familyhealth.android.ui.family.FamilyScreen
 import app.familyhealth.android.ui.family.HomeScreen
 import app.familyhealth.android.ui.patient.PatientNewScreen
 import app.familyhealth.android.ui.patient.PatientScreen
+import app.familyhealth.android.ui.review.DocumentReviewScreen
+import app.familyhealth.android.ui.review.ReviewQueueScreen
 import app.familyhealth.core.Session
 
 object Routes {
@@ -30,10 +36,24 @@ object Routes {
     const val FAMILY = "family/{familyId}"
     const val PATIENT_NEW = "patients/new/{familyId}"
     const val PATIENT = "patients/{familyId}/{patientId}"
+    const val REVIEW_QUEUE = "review/{familyId}"
+    const val REVIEW = "review/{familyId}/{documentId}"
 
     fun family(familyId: String) = "family/$familyId"
     fun patientNew(familyId: String) = "patients/new/$familyId"
     fun patient(familyId: String, patientId: String) = "patients/$familyId/$patientId"
+    fun reviewQueue(familyId: String) = "review/$familyId"
+    fun review(familyId: String, documentId: String) = "review/$familyId/$documentId"
+}
+
+private const val ARG_DOCUMENT = "documentId"
+
+/** 让返回后露出的那一页重新读取：核对页改动过资料后，来源列表（待核对列表 / 成员资料页）要刷新。 */
+private fun NavHostController.markPreviousForRefresh() {
+    val stack = currentBackStack.value
+    val current = currentBackStackEntry ?: return
+    val index = stack.indexOfLast { it.id == current.id }
+    if (index > 0) stack[index - 1].savedStateHandle[ARG_NEEDS_REFRESH] = true
 }
 
 private const val ARG_FAMILY = "familyId"
@@ -87,14 +107,45 @@ private fun HomeNavigation(container: AppContainer, session: Session) {
                 onTrash = { navController.navigate("trash/$familyId") },
                 onNewPatient = { navController.navigate(Routes.patientNew(familyId)) },
                 onOpenPatient = { patientId -> navController.navigate(Routes.patient(familyId, patientId)) },
+                onReviewQueue = { navController.navigate(Routes.reviewQueue(familyId)) },
             )
         }
         composable("trash/{familyId}") { entry ->
             val family = entry.arguments?.getString(ARG_FAMILY).orEmpty()
-            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.verticalScroll(rememberScrollState())) {
-                androidx.compose.material3.TextButton(onClick = { navController.popBackStack() }) { androidx.compose.material3.Text("返回") }
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                TextButton(onClick = { navController.popBackStack() }) { Text("返回") }
                 app.familyhealth.android.ui.patient.IntakePanel(app.familyhealth.core.DocumentApi(container.okHttpClient, session, family), null, family, container::disconnect)
             }
+        }
+        composable(Routes.REVIEW_QUEUE, arguments = listOf(navArgument(ARG_FAMILY) { type = NavType.StringType })) { entry ->
+            val familyId = entry.arguments?.getString(ARG_FAMILY).orEmpty()
+            val needsRefresh = remember(entry) { entry.savedStateHandle.getStateFlow(ARG_NEEDS_REFRESH, false) }
+            ReviewQueueScreen(
+                container = container,
+                session = session,
+                familyId = familyId,
+                needsRefresh = needsRefresh,
+                onConsumedRefresh = { entry.savedStateHandle[ARG_NEEDS_REFRESH] = false },
+                onBack = { navController.popBackStack() },
+                onOpen = { documentId -> navController.navigate(Routes.review(familyId, documentId)) },
+            )
+        }
+        composable(
+            Routes.REVIEW,
+            arguments = listOf(navArgument(ARG_FAMILY) { type = NavType.StringType }, navArgument(ARG_DOCUMENT) { type = NavType.StringType }),
+        ) { entry ->
+            val familyId = entry.arguments?.getString(ARG_FAMILY).orEmpty()
+            val documentId = entry.arguments?.getString(ARG_DOCUMENT).orEmpty()
+            DocumentReviewScreen(
+                container = container,
+                session = session,
+                familyId = familyId,
+                documentId = documentId,
+                onBack = { changed ->
+                    if (changed) navController.markPreviousForRefresh()
+                    navController.popBackStack()
+                },
+            )
         }
         composable(Routes.PATIENT_NEW, arguments = listOf(navArgument(ARG_FAMILY) { type = NavType.StringType })) { entry ->
             val familyId = entry.arguments?.getString(ARG_FAMILY).orEmpty()
@@ -118,12 +169,16 @@ private fun HomeNavigation(container: AppContainer, session: Session) {
         ) { entry ->
             val familyId = entry.arguments?.getString(ARG_FAMILY).orEmpty()
             val patientId = entry.arguments?.getString(ARG_PATIENT).orEmpty()
+            val needsRefresh = remember(entry) { entry.savedStateHandle.getStateFlow(ARG_NEEDS_REFRESH, false) }
             PatientScreen(
                 container = container,
                 session = session,
                 familyId = familyId,
                 patientId = patientId,
                 onBack = { navController.popBackStack() },
+                onOpenDocument = { documentId -> navController.navigate(Routes.review(familyId, documentId)) },
+                needsRefresh = needsRefresh,
+                onConsumedRefresh = { entry.savedStateHandle[ARG_NEEDS_REFRESH] = false },
             )
         }
     }

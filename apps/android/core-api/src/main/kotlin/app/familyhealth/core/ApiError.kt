@@ -26,6 +26,13 @@ sealed class ApiError(detail: String, cause: Throwable? = null) : Exception(deta
     /** 409 IDEMPOTENCY_IN_PROGRESS：相同请求仍在处理；按 Retry-After 用同一幂等键重试。 */
     class InProgress(val retryAfterSeconds: Long?, override val requestId: String?) : ApiError("IDEMPOTENCY_IN_PROGRESS")
 
+    /** 409 VERSION_CONFLICT：携带的版本已过期，没有任何写入。conflict 给出资源、ID、两版本，不含其他数据。 */
+    class VersionConflict(val resource: String, val id: String, val expectedVersion: Int, val currentVersion: Int, override val requestId: String?) :
+        ApiError("VERSION_CONFLICT")
+
+    /** 409 STATE_CONFLICT：对象当前状态不允许这个操作（如重复发起识别、再次驳回已驳回的候选）；没有任何写入。 */
+    class StateConflict(override val requestId: String?) : ApiError("STATE_CONFLICT")
+
     /** 503：服务暂时不可用；创建操作保留同一幂等键重试。 */
     class Unavailable(override val requestId: String?) : ApiError("SERVICE_UNAVAILABLE")
 

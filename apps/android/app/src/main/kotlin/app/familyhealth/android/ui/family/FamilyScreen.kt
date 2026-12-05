@@ -68,6 +68,7 @@ fun FamilyScreen(
     onTrash: () -> Unit,
     onNewPatient: () -> Unit,
     onOpenPatient: (String) -> Unit,
+    onReviewQueue: () -> Unit = {},
 ) {
     val vm: FamilyViewModel = viewModel(
         key = "family/$familyId",
@@ -118,6 +119,8 @@ fun FamilyScreen(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    // 待核对入口固定在列表最前（SLC-002）：识别出候选的资料都要经家人确认才成为事实
+                    item { ReviewQueueRow(onOpen = onReviewQueue) }
                     if (state.empty) {
                         item {
                             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -158,6 +161,24 @@ fun FamilyScreen(
             }
         }
     }
+}
+
+/** 待核对资料入口：与档案行同一外观与触控尺寸。 */
+@Composable
+private fun ReviewQueueRow(onOpen: () -> Unit) {
+    val containerColor = MaterialTheme.colorScheme.surfaceContainer
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.review_queue_entry), style = MaterialTheme.typography.titleMedium) },
+        supportingContent = { Text(stringResource(R.string.review_queue_entry_hint)) },
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .clip(CardDefaults.shape)
+            .background(containerColor)
+            .clickable(onClickLabel = stringResource(R.string.review_queue_open_action), role = Role.Button, onClick = onOpen)
+            .heightIn(min = 56.dp),
+        colors = ListItemDefaults.colors(containerColor = containerColor),
+    )
 }
 
 /**

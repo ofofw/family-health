@@ -6,7 +6,7 @@ TASK-002（SLC-001 Android 家庭档案连接首切片，已 done）的测试与
 | --- | --- | --- |
 | `api/` | 纯 JVM：MockWebServer 请求形态与错误映射、列表/创建状态机、输入校验（`test`）；对接真实 `services/api`（`integrationTest`） | `:test-api:test`、`:test-api:integrationTest` |
 | `apps/android/app` 的 `src/test` | 应用界面层的纯 JVM 单元测试（`app.familyhealth.android.*`，如创建状态的可观察性）；同时存放排练专用的 `RehearsalHooks` | `:app:testDebugUnitTest --tests "app.familyhealth.android.*"` |
-| `device/` | Compose 界面用例（调试包 `app.familyhealth.android.debug`）。同一份源码既打进设备测试包，也在 JVM（Robolectric）上原样编译执行，用于上设备前的排练 | `:test-device:connectedDebugAndroidTest`；排练 `:app:testDebugUnitTest` |
+| `device/` | Compose 界面用例（调试包 `app.familyhealth.android.debug`）：`Slice001DeviceTest`（家庭档案）、`Slice002DeviceTest`（疑点核对），共用 `DeviceTestSupport`。同一份源码既打进设备测试包，也在 JVM（Robolectric）上原样编译执行，用于上设备前的排练 | `:test-device:connectedDebugAndroidTest`；排练 `:app:testDebugUnitTest` |
 
 ## 运行
 
@@ -55,6 +55,7 @@ Gradle 自己的退出码不直接外传——构建失败、安装失败与用�
 - 身份为夹具 `ok.<name>` / `revoked.<name>`（见 `tests/integration/harness.mjs`），只验证切片边界，不代表真实登录（DEC-005 未决）。
 - 集成测试只认 `FH_API_URL` / `FH_FIXTURES`，由运行器注入；直接跑 `integrationTest` 会响亮失败，不会静默跳过。
 - 设备测试的点击走语义动作（与 TalkBack 点按同路径），不依赖触摸注入；TalkBack 的实际朗读不是自动化断言能证明的。
-- 每次运行都启动独立的 services/api 与全新数据库并重播夹具，所以三个模式各跑一次运行器即可；设备用例会新建 1 位成员，运行器按写入增量核对（只允许 patients +1）。
+- 每次运行都启动独立的 services/api 与全新数据库并重播夹具，所以三个模式各跑一次运行器即可；设备用例会新建 1 位成员，运行器按写入增量核对（只允许 patients +1），并核对资料终态（上传会话 3 个已归档、资料 3 份在档且版本为 1/3/4、核对用例的两条数值已确认）。
+- 核对用例（SLC-002）的待核对资料经接口准备（`tests/android/api/src/test/resources/report.webp`，替身识别器给出固定候选与数值），界面上的每次改动再经接口核对；上传归档的界面路径由 ac119 覆盖。
 - 应用单测与排练结果都不进构建缓存、不做 up-to-date 判断（结果依赖运行器注入的地址与夹具），每次都真跑。
-- 设备用例覆盖的每个验收条目（AC-003/004/005，以及三模式下复用的 AC-401 凭证场景）在 normal 模式全量断言——用例名里的 `ac401_*` 是场景出处，设备口径声明只在证据的 `cases` 字段；large-font / talkback 模式重跑同一批用例，证明字体放大与读屏开启时界面仍可用。
+- 设备用例覆盖的每个验收条目（AC-003/004/005、AC-102/110/120，以及三模式下复用的 AC-401 凭证场景）在 normal 模式全量断言——用例名里的 `ac401_*` 是场景出处，设备口径声明只在证据的 `cases` 字段；large-font / talkback 模式重跑同一批用例，证明字体放大与读屏开启时界面仍可用。

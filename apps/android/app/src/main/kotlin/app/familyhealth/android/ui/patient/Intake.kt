@@ -7,8 +7,18 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import app.familyhealth.android.R
 import androidx.compose.runtime.*
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -20,6 +30,8 @@ import java.io.File
 import java.security.MessageDigest
 import java.util.UUID
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 private data class Prepared(val name: String, val type: String, val hash: String)
 private fun prepare(ctx: Context, uri: Uri, file: File): Prepared {
@@ -101,9 +113,10 @@ private class IntakeModel(val ctx: Context, val api: DocumentApi, val patient: S
                 val data = item.prepared ?: withContext(Dispatchers.IO) { prepare(ctx, item.uri, file) }.also { item.prepared = it }
                 item.name = data.name
                 val session = item.session ?: api.create(requireNotNull(patient), data.name, data.type, file, data.hash, item.key).also { item.session = it }
-                api.complete(session, data.type, file)
+                val documentId = api.complete(session, data.type, file)
                 item.label = "已归档"
                 file.delete()
+                recognize(documentId)
                 refreshAfterUpload()
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
@@ -122,6 +135,16 @@ private class IntakeModel(val ctx: Context, val api: DocumentApi, val patient: S
                 }
             }
             finally { gate.release() }
+        }
+    }
+
+    /** 归档后立即发起识别：识别只产生候选，不替家人做确认。发起失败不影响已归档的事实，核对页可手动再发起。 */
+    private fun recognize(documentId: String) {
+        viewModelScope.launch(uploads) {
+            try { api.requestRecognition(documentId, IdempotencyKeys.new("requestRecognition")) }
+            catch (e: CancellationException) { throw e }
+            catch (e: ApiError.Unauthenticated) { clearAccess(e) }
+            catch (_: Exception) { /* 未发起：资料仍在，核对页有“开始识别” */ }
         }
     }
 
@@ -180,8 +203,17 @@ private class IntakeModel(val ctx: Context, val api: DocumentApi, val patient: S
     })
 }
 
+/** 资料收纳面板。[onOpenDocument]：点资料标题进入核对页（回收站中的资料不可核对）。[needsRefresh]：核对页返回后重读列表。 */
 @Composable
-internal fun IntakePanel(api: DocumentApi, patient: String?, family: String, disconnect: () -> Unit) {
+internal fun IntakePanel(
+    api: DocumentApi,
+    patient: String?,
+    family: String,
+    disconnect: () -> Unit,
+    onOpenDocument: (String) -> Unit = {},
+    needsRefresh: StateFlow<Boolean> = MutableStateFlow(false),
+    onConsumedRefresh: () -> Unit = {},
+) {
     val ctx = LocalContext.current.applicationContext
     val vm: IntakeModel = viewModel(key = "intake/$family/$patient", factory = viewModelFactory {
         initializer { IntakeModel(ctx, api, patient, disconnect) }
@@ -189,6 +221,13 @@ internal fun IntakePanel(api: DocumentApi, patient: String?, family: String, dis
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { vm.add(it) }
     var confirm by remember { mutableStateOf<IntakeDocument?>(null) }
     LaunchedEffect(vm) { vm.load() }
+    val refreshRequested by needsRefresh.collectAsState()
+    LaunchedEffect(refreshRequested) {
+        if (refreshRequested) {
+            vm.load()
+            onConsumedRefresh()
+        }
+    }
     if (patient != null) Button(onClick = { picker.launch(arrayOf("image/*", "application/pdf")) }) { Text("为这位家人添加资料") }
     vm.rows.forEachIndexed { index, item ->
         Text("${index + 1}. ${item.name} · ${item.label}")
@@ -201,7 +240,16 @@ internal fun IntakePanel(api: DocumentApi, patient: String?, family: String, dis
         TextButton(onClick = { vm.load() }) { Text("刷新") }
     }
     vm.docs.forEach { doc ->
-        Text(doc.title)
+        val marker = if (doc.needsReview) " · " + stringResource(R.string.intake_doc_review_marker) else ""
+        Text(
+            doc.title + marker,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clickable(enabled = !vm.deleted, onClickLabel = stringResource(R.string.intake_open_review_action), role = Role.Button) { onOpenDocument(doc.id) }
+                .padding(vertical = 12.dp),
+        )
         TextButton(enabled = !vm.busy, onClick = { if (vm.deleted) vm.change(doc) else confirm = doc }) {
             Text(if (vm.deleted) "恢复" else "移入回收站")
         }
