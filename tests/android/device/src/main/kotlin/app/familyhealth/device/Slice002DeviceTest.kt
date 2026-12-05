@@ -15,7 +15,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.familyhealth.core.ApiError
+import app.familyhealth.core.ConfirmationItem
 import app.familyhealth.core.DocumentApi
+import app.familyhealth.core.IdempotencyKeys
+import app.familyhealth.core.PartialDate
 import app.familyhealth.core.FieldAction
 import app.familyhealth.core.ReviewDocument
 import app.familyhealth.core.ReviewField
@@ -36,6 +40,7 @@ import org.junit.runner.RunWith
  * 真机界面测试（SLC-002 疑点核对）：家庭页的待核对入口 → 待核对列表 → 核对页：候选逐项 驳回（经确认对话框）/ 采纳，
  * 多人同时核对时的版本冲突提示，数值 更正 / 确认，重新识别不覆盖人工结论；返回后来源列表已刷新。含触控目标与读屏语义断言，
  * 三模式（normal / large-font / talkback）复用同一份用例。
+ * JVM 排练不能操作对话框里的输入框（Robolectric 限制）：两处对话框输入（填写日期、更正数值）在排练里经接口完成同一请求并重新进入页面核对显示，真机走界面。
  *
  * 待核对的资料经接口准备（替身识别器按原件 sha256 给出固定的候选与数值）：上传归档的界面路径已由 Slice001 的 ac119 覆盖，
  * 这里只验证核对界面；界面上的每次改动都再经接口核对服务端确实如此。
@@ -90,6 +95,18 @@ class Slice002DeviceTest : DeviceTestSupport() {
     private fun dialogButton(label: String) = compose.onNode(hasAnyAncestor(isDialog()) and hasText(label) and hasClickAction())
 
     /** 待核对列表落定：没有下一页的“已显示全部 N 份资料”，或空态。 */
+    /** 排练用：从核对页退回列表再重新打开同一份资料（等同离开后重新进入）。 */
+    private fun reopenDocument() {
+        click(compose.onNodeWithText("返回"))
+        await {
+            compose.onAllNodes(hasText("返回")).fetchSemanticsNodes(atLeastOneRootRequired = false).size == 1 &&
+                compose.onAllNodes(hasText("待核对资料")).fetchSemanticsNodes(atLeastOneRootRequired = false).size == 1
+        }
+        await { settledQueue() }
+        click(compose.onNode(hasClickAction() and hasText(docName)))
+        await { contains("识别为 妇幼保健院").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+    }
+
     private fun settledQueue() = compose.onAllNodes(hasText("已显示全部", substring = true) or hasText("没有需要核对的资料"))
         .fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
 
@@ -201,25 +218,44 @@ class Slice002DeviceTest : DeviceTestSupport() {
 
         // ---- 多人同时核对之二：别人又改了一次（版本 4 → 5），自己再按旧版本填写日期 → 409 版本冲突、不写入，刷新后仍是已驳回 ----
         memberApi.patch(docId, 4, ReviewField.INSTITUTION to FieldAction.set("妇幼保健院"))
-        click(clickables("填写")[0]) // 日期已驳回，可重新填写
-        await { compose.onAllNodes(hasText("填写日期")).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
-        compose.onNode(hasAnyAncestor(isDialog()) and hasSetTextAction()).performTextReplacement("2025-10-24")
-        click(dialogButton("确定"))
-        await {
-            compose.onAllNodes(hasText("填写日期")).fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty() &&
-                contains(conflictNotice).fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty()
+        if (Rehearsal.active) {
+            // JVM 排练不能操作对话框里的输入框（Robolectric 下对话框里的输入框让 Compose 永不空闲；排练限制，不是产品问题）：
+            // 经接口按旧版本重放同一请求，核对契约（409 版本冲突）与终态；界面路径在真机执行
+            val stale = try {
+                memberApi.patch(docId, 4, ReviewField.DATE to FieldAction.set(PartialDate("day", "2025-10-24")))
+                null
+            } catch (e: ApiError.VersionConflict) {
+                e
+            }
+            assertNotNull("按旧版本填写日期应得 409 版本冲突", stale)
+            assertEquals(5, stale!!.currentVersion)
+        } else {
+            click(clickables("填写")[0]) // 日期已驳回，可重新填写
+            await { compose.onAllNodes(hasText("填写日期")).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+            compose.onNode(hasAnyAncestor(isDialog()) and hasSetTextAction()).performTextReplacement("2025-10-24")
+            click(dialogButton("确定"))
+            await {
+                compose.onAllNodes(hasText("填写日期")).fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty() &&
+                    contains(conflictNotice).fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty()
+            }
+            await { contains(conflictNotice).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
         }
-        await { contains(conflictNotice).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
         compose.onNodeWithText("已驳回识别结果").assertExists() // 自己的填写没有生效
         val afterConflict = memberApi.get(docId)
         assertEquals("dismissed", afterConflict.fields.date.status)
         assertEquals(5, afterConflict.version)
 
         // ---- 更正数值：对话框里改值，确认后以人工值为准并记录确认时间 ----
-        click(clickables("更正")[creatinineIndex])
-        await { compose.onAllNodes(hasText("更正数值")).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
-        textFields()[0].performTextReplacement("108")
-        click(dialogButton("确定"))
+        if (Rehearsal.active) {
+            // 同上：排练经接口完成同一更正确认（数值 108，expectedVersion 1），再重新进入页面核对显示
+            memberApi.confirm(docId, listOf(ConfirmationItem(seeded.observations[creatinineIndex].id, 1, value = "108")), IdempotencyKeys.new("rehearsalCorrect"))
+            reopenDocument()
+        } else {
+            click(clickables("更正")[creatinineIndex])
+            await { compose.onAllNodes(hasText("更正数值")).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+            textFields()[0].performTextReplacement("108")
+            click(dialogButton("确定"))
+        }
         await { contains("108 μmol/L").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
         compose.onNodeWithText(summaryOne).assertExists()
         val creatinine = memberApi.get(docId).observations.first { it.name == "肌酐" }
