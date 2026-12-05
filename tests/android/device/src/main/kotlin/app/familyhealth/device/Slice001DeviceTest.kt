@@ -191,7 +191,7 @@ class Slice001DeviceTest : DeviceTestSupport() {
             click(compose.onNodeWithText(add))
             if (Rehearsal.active) Class.forName("app.familyhealth.android.RehearsalHooks")
                 .getMethod("deliverPickerResult", Intent::class.java).invoke(null, result)
-            await { allWithText("重试此项").fetchSemanticsNodes().size == 1 && docTitle(names.last()).fetchSemanticsNodes().size == 1 }
+            await { allWithText("重试此项").fetchSemanticsNodes().size == 1 && docTitle(names.last().substringBeforeLast('.')).fetchSemanticsNodes().size == 1 }
             files.forEach { it.delete() } // 原 URI 已不可用，重试必须用第一次声明的字节
             click(compose.onNodeWithText("重试此项"))
             await { names.all { docTitle(it.substringBeforeLast('.')).fetchSemanticsNodes().size == 1 } }

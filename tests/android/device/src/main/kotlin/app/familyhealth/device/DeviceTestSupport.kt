@@ -22,6 +22,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -183,20 +184,12 @@ abstract class DeviceTestSupport {
     }
 
     /**
-     * 页面切换动画收尾时导航容器会短暂移动页面内容：语义节点仍在树上、尺寸仍是上次测得的，但布局节点未挂载、边界为 0。
-     * 几何断言（触控目标、显示、位置）之前先等全部可点击节点都有非零边界；超时不在此抛，留给随后的断言给出具体节点。
+     * 触控目标（含 Material 最小交互区扩展）不小于 48×48dp；用像素无关的 dp 断言。
+     * Compose 的节点边界按可滚动祖先的可见区域裁剪：滚出视口的节点边界为 0（尺寸仍是测得值），所以先把节点滚进视口再量；
+     * 不在可滚动容器里的节点（如顶栏按钮）没有可滚的父级，滚动失败属正常。
      */
-    protected fun awaitPlaced(timeoutMillis: Long = 5_000) {
-        runCatching {
-            await(timeoutMillis) {
-                compose.onAllNodes(hasClickAction()).fetchSemanticsNodes(atLeastOneRootRequired = false).all { !it.boundsInRoot.isEmpty }
-            }
-        }
-    }
-
-    /** 触控目标（含 Material 最小交互区扩展）不小于 48×48dp；用像素无关的 dp 断言。 */
     protected fun SemanticsNodeInteraction.assertTouchTargetAtLeast48dp() {
-        awaitPlaced(3_000)
+        runCatching { performScrollTo() }
         val node = fetchSemanticsNode()
         val height: Dp
         val width: Dp
