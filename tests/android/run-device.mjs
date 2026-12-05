@@ -43,7 +43,8 @@ const TALKBACK_ON = mode === 'talkback';
 const EXPECTED = { patients: 1, families: 0, memberships: 0 }; // 界面测试新建 1 名患者（显示名“界面测试xxxx”）；资料、识别与核对不在这三项里
 // 运行器收尾时核对数据库终态（[db] 断言）：上传会话 3 个均已归档（ac119 两个 + 核对用例经接口归档一个），资料 3 份均在档，
 // 版本依次为 1（首次归档即成功）、3（另一份经“重试此项”补归档 + 回收站恢复）、4（核对用例：驳回日期、采纳类型、别人采纳机构）；
-// 核对用例的两条数值均已确认。识别在后台完成、不改资料版本，ac119 两份资料的识别状态不在此断言。
+// 核对用例的数值共 4 条均已确认（替身给出的两条 + 重新识别后按现行服务端契约再次提出的两条，界面“全部确认”）。识别在后台完成、不改资料版本，
+// ac119 两份资料的识别状态不在此断言。
 const EXIT_ORDER = [4, 2, 3, 5]; // 多档同时命中时取靠前者：有失败 > 结果缺失 > 有跳过 > 写入量不符
 
 function log(msg) { process.stdout.write(`${msg}\n`); }
@@ -314,7 +315,7 @@ async function main() {
     if (sessions.length !== 3 || sessions.some(row => row.status !== 'saved') ||
         snapshots.length !== 3 || snapshots.some(row => row.status !== 'active') ||
         snapshots.map((r) => r.version).join(',') !== '1,3,4' ||
-        observations.length !== 1 || observations[0].status !== 'confirmed' || observations[0].n !== 2) {
+        observations.length !== 1 || observations[0].status !== 'confirmed' || observations[0].n !== 4) {
       log(`[db] 批量归档、重试、回收站或核对的最终状态与预期不符：sessions=${JSON.stringify(sessions)} documents=${JSON.stringify(snapshots)} observations=${JSON.stringify(observations)}`);
       problems.push(5);
     }

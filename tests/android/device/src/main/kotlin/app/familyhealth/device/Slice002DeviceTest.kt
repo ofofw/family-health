@@ -47,6 +47,7 @@ class Slice002DeviceTest : DeviceTestSupport() {
     private val candidatesHint = "以下是识别结果，未经家人确认，不进入趋势与摘要"
     private val summaryNone = "已确认 0 项数值；2 项待核对（不进入趋势与摘要）"
     private val summaryOne = "已确认 1 项数值；1 项待核对（不进入趋势与摘要）"
+    private val summaryTwo = "已确认 2 项数值；2 项待核对（不进入趋势与摘要）"
     private val allDone = "这份资料已全部核对"
     private val conflictNotice = "这份资料刚被别人改过，已刷新到最新内容；请核对后再操作"
 
@@ -210,11 +211,11 @@ class Slice002DeviceTest : DeviceTestSupport() {
         click(clickables("确认")[0])
         await { compose.onAllNodes(hasText(allDone)).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
         clickables("确认").assertCountEquals(0)
-        contains("已确认").assertCountEquals(2)
+        contains("已确认（").assertCountEquals(2)
         compose.onNodeWithText(candidatesHint).assertDoesNotExist()
         assertFalse(memberApi.get(docId).needsReview)
 
-        // ---- 重新识别：人工结论一字不变，候选不再回来 ----
+        // ---- 重新识别：字段上的人工结论一字不变、驳回的候选不回来；数值按现行服务端契约再次作为待核对提出，已确认的原样保留 ----
         click(compose.onNodeWithText("重新识别"))
         val rerun = awaitRecognition(memberApi, docId, firstTask)
         assertEquals("complete", rerun.recognitionStatus)
@@ -224,8 +225,20 @@ class Slice002DeviceTest : DeviceTestSupport() {
         compose.onNodeWithText("已驳回识别结果").assertExists()
         compose.onNodeWithText("影像报告").assertExists()
         compose.onNodeWithText("妇幼保健院").assertExists()
-        compose.onNodeWithText(allDone).assertExists()
+        contains("已确认（").assertCountEquals(2)
+        compose.onAllNodes(hasText("待核对")).assertCountEquals(2)
+        compose.onNodeWithText(summaryTwo).performScrollTo().assertIsDisplayed()
+        assertTrue(memberApi.get(docId).needsReview)
         assertEquals(4, memberApi.get(docId).version)
+
+        // ---- 全部确认：两条再次提出的数值一次确认完 ----
+        val confirmAll = compose.onNodeWithText("全部确认（2 项）")
+        confirmAll.assert(hasRole(Role.Button)).assertTouchTargetAtLeast48dp()
+        click(confirmAll)
+        await { compose.onAllNodes(hasText(allDone)).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+        contains("已确认（").assertCountEquals(4) // 两条原已确认 + 两条再次提出后确认
+        clickables("确认").assertCountEquals(0)
+        assertFalse(memberApi.get(docId).needsReview)
 
         // ---- 返回：待核对列表已刷新，核对完的资料不再出现；再返回家庭页 ----
         click(compose.onNodeWithText("返回"))

@@ -121,7 +121,7 @@ private fun ReviewBody(doc: ReviewDocument, state: ReviewUiState, vm: ReviewView
     val busy = state.busy
     val pendingObservations = doc.pendingObservations()
     // 驳回不可撤销（候选不再出现，重跑识别也不会写回）：先经确认对话框
-    var dismissal by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var dismissal by remember { mutableStateOf<Dismissal?>(null) }
     var patientPicker by remember { mutableStateOf(false) }
     var dateInput by remember { mutableStateOf(false) }
     var typePicker by remember { mutableStateOf(false) }
@@ -163,7 +163,7 @@ private fun ReviewBody(doc: ReviewDocument, state: ReviewUiState, vm: ReviewView
         busy = busy,
         changeLabel = stringResource(if (patient.status == "confirmed") R.string.review_change_action else R.string.review_choose_action),
         onAccept = { vm.accept(ReviewField.PATIENT) },
-        onDismiss = { dismissal = { vm.dismissCandidate(ReviewField.PATIENT) } },
+        onDismiss = { dismissal = Dismissal(false) { vm.dismissCandidate(ReviewField.PATIENT) } },
         onChange = { patientPicker = true },
     )
 
@@ -182,7 +182,7 @@ private fun ReviewBody(doc: ReviewDocument, state: ReviewUiState, vm: ReviewView
         busy = busy,
         changeLabel = stringResource(if (date.status == "confirmed") R.string.review_change_action else R.string.review_fill_action),
         onAccept = { vm.accept(ReviewField.DATE) },
-        onDismiss = { dismissal = { vm.dismissCandidate(ReviewField.DATE) } },
+        onDismiss = { dismissal = Dismissal(false) { vm.dismissCandidate(ReviewField.DATE) } },
         onChange = { dateInput = true },
     )
 
@@ -201,7 +201,7 @@ private fun ReviewBody(doc: ReviewDocument, state: ReviewUiState, vm: ReviewView
         busy = busy,
         changeLabel = stringResource(if (type.status == "confirmed") R.string.review_change_action else R.string.review_choose_action),
         onAccept = { vm.accept(ReviewField.TYPE) },
-        onDismiss = { dismissal = { vm.dismissCandidate(ReviewField.TYPE) } },
+        onDismiss = { dismissal = Dismissal(false) { vm.dismissCandidate(ReviewField.TYPE) } },
         onChange = { typePicker = true },
     )
 
@@ -220,7 +220,7 @@ private fun ReviewBody(doc: ReviewDocument, state: ReviewUiState, vm: ReviewView
         busy = busy,
         changeLabel = stringResource(if (institution.status == "confirmed") R.string.review_change_action else R.string.review_fill_action),
         onAccept = { vm.accept(ReviewField.INSTITUTION) },
-        onDismiss = { dismissal = { vm.dismissCandidate(ReviewField.INSTITUTION) } },
+        onDismiss = { dismissal = Dismissal(false) { vm.dismissCandidate(ReviewField.INSTITUTION) } },
         onChange = { institutionInput = true },
     )
 
@@ -233,7 +233,7 @@ private fun ReviewBody(doc: ReviewDocument, state: ReviewUiState, vm: ReviewView
             busy = busy,
             onConfirm = { vm.confirm(listOf(ConfirmationItem(observationId = obs.id, expectedVersion = obs.version))) },
             onCorrect = { correcting = obs },
-            onDismiss = { dismissal = { vm.dismissObservation(obs.id, obs.version) } },
+            onDismiss = { dismissal = Dismissal(true) { vm.dismissObservation(obs.id, obs.version) } },
         )
     }
     if (pendingObservations.size >= 2) {
@@ -252,12 +252,13 @@ private fun ReviewBody(doc: ReviewDocument, state: ReviewUiState, vm: ReviewView
     }
 
     // ---- 对话框 ----
-    dismissal?.let { action ->
+    dismissal?.let { pending ->
         AlertDialog(
             onDismissRequest = { dismissal = null },
             title = { Text(stringResource(R.string.review_dismiss_action)) },
-            text = { Text(stringResource(R.string.review_dismiss_dialog_text)) },
-            confirmButton = { TextButton(onClick = { dismissal = null; action() }, enabled = !busy) { Text(stringResource(R.string.review_dismiss_confirm_action)) } },
+            // 字段候选驳回后不再提出；数值按现行服务端契约在重新识别时会再次作为待核对提出，文案不得承诺“不再提出”
+            text = { Text(stringResource(if (pending.observation) R.string.review_observation_dismiss_text else R.string.review_dismiss_dialog_text)) },
+            confirmButton = { TextButton(onClick = { dismissal = null; pending.action() }, enabled = !busy) { Text(stringResource(R.string.review_dismiss_confirm_action)) } },
             dismissButton = { TextButton(onClick = { dismissal = null }) { Text(stringResource(R.string.review_dialog_cancel)) } },
         )
     }
@@ -469,6 +470,9 @@ private fun TextDialog(
 /**
  * 更正数值：数值必填；单位、检查日期只在改动时提交（留空=清空）。确认后以人工值为准，并记录确认人与时间。
  */
+/** 待确认的驳回：字段候选（驳回后不再提出）或数值（重新识别时会再次提出），确认文案随之不同。 */
+private class Dismissal(val observation: Boolean, val action: () -> Unit)
+
 @Composable
 private fun CorrectDialog(obs: Observation, onOk: (ConfirmationItem) -> Unit, onDismiss: () -> Unit) {
     var value by remember { mutableStateOf(obs.value) }

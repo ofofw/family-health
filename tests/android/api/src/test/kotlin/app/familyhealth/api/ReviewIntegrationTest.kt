@@ -157,7 +157,9 @@ class ReviewIntegrationTest {
         assertFalse(done.needsReview)
         assertTrue(api.listNeedsReview(null).items.none { it.id == documentId })
 
-        // 重新识别（新键）：已确认/已驳回的一字不变，已驳回的数值不回来，版本不变
+        // 重新识别（新键）：字段上已确认/已驳回的一字不变、驳回的候选不回来，版本不变。
+        // 观察值按现行服务端契约（tests/integration/slc002-review.test.mjs 的 AC-110）：已确认/已驳回的行原样保留、已驳回的行不出现在结果集，
+        // 识别结果里的数值全部作为新的待核对行再次提出（含此前已确认/已驳回的同名数值），于是资料重新进入待核对
         api.requestRecognition(documentId, IdempotencyKeys.new("requestRecognition"))
         val rerun = awaitRecognition(api, documentId)
         assertEquals(4, rerun.version)
@@ -166,9 +168,15 @@ class ReviewIntegrationTest {
         assertEquals("dismissed", rerun.fields.date.status)
         assertNull(rerun.fields.date.candidate)
         assertEquals("妇幼保健院", rerun.fields.institution.value)
-        assertEquals(listOf(platelet.id), rerun.observations.map { it.id })
-        assertEquals("281", rerun.observations.single().value)
-        assertEquals(2, rerun.observations.single().version)
+        val kept = rerun.observations.first { it.id == platelet.id }
+        assertEquals("confirmed", kept.status)
+        assertEquals("281", kept.value)
+        assertEquals(2, kept.version)
+        assertTrue(rerun.observations.none { it.id == creatinine.id })
+        val proposed = rerun.observations.filter { it.status == "pending" }
+        assertEquals(mapOf("血小板计数" to "280", "肌酐" to "107"), proposed.associate { it.name to it.value })
+        assertTrue(proposed.all { it.version == 1 && it.confirmedBy == null })
+        assertTrue(rerun.needsReview)
         // 再驳回已驳回的 → 409，等同不存在
         assertTrue(capture { api.dismiss(creatinine.id, 2, IdempotencyKeys.new("dismissObservation")) } is ApiError.StateConflict)
     }
