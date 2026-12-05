@@ -1,0 +1,36 @@
+{
+  "task": "TASK-002",
+  "spec_digest": "23993a920997f746f3c2fbb14809a311c8465945625226da19dd1a498f59f416",
+  "code_digest": "b5e689423603c3aa26c83623ed1a1613476e73b646fc9716c265c1ee8b93dcf4",
+  "cases": [
+    "AC-003",
+    "AC-004",
+    "AC-005"
+  ],
+  "timestamp": "2026-12-05T08:24:45.835592+08:00",
+  "exit_code": 0,
+  "id": "EV-TASK-002-REVIEW-005",
+  "layer": "independent_review",
+  "command": "独立代理静态审查并复核 a221ed5",
+  "output_path": "evidence/task-005-review.log",
+  "environment": "本地 Linux 代码检出，独立于实现代理；集成结果另有记录。",
+  "reviewer": "独立 Codex 审查代理",
+  "verdict": "ready",
+  "findings": [
+    {
+      "title": "冻结上传原件与处理不完整成功响应",
+      "status": "resolved",
+      "blocking": false
+    },
+    {
+      "title": "家庭回收站覆盖未归档资料",
+      "status": "resolved",
+      "blocking": false
+    },
+    {
+      "title": "区分对象 404 和资格失效，清理失效队列并丢弃过期列表响应",
+      "status": "resolved",
+      "blocking": false
+    }
+  ]
+}

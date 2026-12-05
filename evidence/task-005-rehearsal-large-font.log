@@ -1,0 +1,120 @@
+run: JVM 排练（Robolectric，不是设备证据）  mode: large-font（font_scale=2，TalkBack=关闭）  port: 3000  gradle: /opt/gradle-8.14.3/bin/gradle
+node: v24.22.3  时间: 2026-12-05T00:24:43.550Z
+fatal: not a git repository (or any of the parent directories): .git
+git: 无法取得（Command failed: git rev-parse HEAD）
+[pg] The files belonging to this database system will be owned by user "fhdev".
+This user must also own the server process.
+
+[pg] The database cluster will be initialized with this locale configuration:
+  locale provider:   libc
+  LC_COLLATE:  C.UTF-8
+  LC_CTYPE:    C.UTF-8
+  LC_MESSAGES: en_US.utf8
+  LC_MONETARY: C.UTF-8
+  LC_NUMERIC:  C.UTF-8
+  LC_TIME:     C.UTF-8
+The default database encoding has accordingly been set to "UTF8".
+The default text search configuration will be set to "english".
+
+Data page checksums are enabled.
+
+fixing permissions on existing directory /tmp/fh-pg-hkZiLj ... ok
+creating subdirectories ... [pg] ok
+[pg] selecting dynamic shared memory implementation ... [pg] posix
+selecting default "max_connections" ... [pg] 100
+selecting default "shared_buffers" ... [pg] 128MB
+selecting default time zone ... [pg] PRC
+creating configuration files ... [pg] ok
+running bootstrap script ... [pg] ok
+[pg] performing post-bootstrap initialization ... [pg] ok
+syncing data to disk ... [pg] ok
+
+Success. You can now start the database server using:
+
+    '/tmp/fh005.gGmBDq/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl' -D /tmp/fh-pg-hkZiLj -l logfile start
+
+[pg] 2026-12-05 08:24:44.527 CST [4125210] LOG:  starting PostgreSQL 19.0 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
+[pg] 2026-12-05 08:24:44.528 CST [4125210] LOG:  listening on IPv6 address "::1", port 55046
+2026-12-05 08:24:44.528 CST [4125210] LOG:  listening on IPv4 address "127.0.0.1", port 55046
+[pg] 2026-12-05 08:24:44.529 CST [4125210] LOG:  listening on Unix socket "/tmp/fh-pg-hkZiLj/.s.PGSQL.55046"
+[pg] 2026-12-05 08:24:44.533 CST [4125215] LOG:  database system was shut down at 2026-12-05 08:24:44 CST
+[pg] 2026-12-05 08:24:44.535 CST [4125210] LOG:  database system is ready to accept connections
+[api] 服务监听 http://127.0.0.1:43117；夹具 P=25 名患者（createdAt 稳定排序）、A、B；基线 {"families":3,"patients":27,"memberships":3,"idem":0}
+[gradle] :app:testDebugUnitTest --tests app.familyhealth.device.Slice001DeviceTest --console=plain --no-daemon
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+Warning: SDK processing. This version only understands SDK XML versions up to 3 but an SDK XML file of version 4 was encountered. This can happen if you use versions of Android Studio and the command-line tools that were released at different times.
+> Task :core-api:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core-api:compileKotlin UP-TO-DATE
+> Task :core-api:compileJava NO-SOURCE
+> Task :core-api:processResources NO-SOURCE
+> Task :core-api:classes UP-TO-DATE
+> Task :core-api:jar UP-TO-DATE
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:generateDebugBuildConfig UP-TO-DATE
+> Task :app:checkDebugAarMetadata UP-TO-DATE
+> Task :app:processDebugNavigationResources UP-TO-DATE
+> Task :app:compileDebugNavigationResources UP-TO-DATE
+> Task :app:generateDebugResValues UP-TO-DATE
+> Task :app:mapDebugSourceSetPaths UP-TO-DATE
+> Task :app:generateDebugResources UP-TO-DATE
+> Task :app:mergeDebugResources UP-TO-DATE
+> Task :app:packageDebugResources UP-TO-DATE
+> Task :app:parseDebugLocalResources UP-TO-DATE
+> Task :app:createDebugCompatibleScreenManifests UP-TO-DATE
+> Task :app:extractDeepLinksDebug UP-TO-DATE
+> Task :app:processDebugMainManifest UP-TO-DATE
+> Task :app:processDebugManifest UP-TO-DATE
+> Task :app:processDebugManifestForPackage UP-TO-DATE
+> Task :app:processDebugResources UP-TO-DATE
+> Task :app:compileDebugKotlin UP-TO-DATE
+> Task :app:javaPreCompileDebug UP-TO-DATE
+> Task :app:compileDebugJavaWithJavac UP-TO-DATE
+> Task :app:bundleDebugClassesToRuntimeJar UP-TO-DATE
+> Task :app:bundleDebugClassesToCompileJar UP-TO-DATE
+> Task :app:compileDebugUnitTestKotlin UP-TO-DATE
+> Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:javaPreCompileDebugUnitTest UP-TO-DATE
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:mergeDebugShaders UP-TO-DATE
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets UP-TO-DATE
+> Task :app:packageDebugUnitTestForUnitTest UP-TO-DATE
+> Task :app:processDebugUnitTestManifest UP-TO-DATE
+> Task :app:generateDebugUnitTestConfig UP-TO-DATE
+> Task :app:processDebugJavaRes UP-TO-DATE
+> Task :app:processDebugUnitTestJavaRes UP-TO-DATE
+
+> Task :app:testDebugUnitTest
+
+Slice001DeviceTest STANDARD_ERROR
+    [Robolectric] WARN: Android SDK 36 requires Java 21 (have Java 17). Tests won't be run on SDK 36 unless explicitly requested.
+    [Robolectric] WARN: Android SDK 37 requires Java 21 (have Java 17). Tests won't be run on SDK 37 unless explicitly requested.
+
+Slice001DeviceTest > ac005_random_family_id_is_not_found_exactly_like_a_foreign_one PASSED
+
+Slice001DeviceTest > ac005_foreign_family_is_not_found_without_leaking_details PASSED
+
+Slice001DeviceTest > ac003_ac004_list_paging_detail_and_create STANDARD_OUT
+    [rows] 列表首屏出现，用时 120ms
+    [rows] 列表首屏出现，用时 30ms
+
+Slice001DeviceTest > ac003_ac004_list_paging_detail_and_create PASSED
+
+Slice001DeviceTest > ac401_invalid_credential_is_explained_and_can_be_corrected PASSED
+
+Slice001DeviceTest > ac119_batch_retry_then_delete_and_restore STANDARD_OUT
+    [rows] 列表首屏出现，用时 45ms
+
+Slice001DeviceTest > ac119_batch_retry_then_delete_and_restore PASSED
+
+BUILD SUCCESSFUL in 28s
+33 actionable tasks: 1 executed, 32 up-to-date
+[gradle] exit 0
+[junit] JVM 排练（Robolectric，不是设备证据）（large-font）: 5 个用例，失败 0，跳过 0（1 个结果文件）
+[db] 写入增量 {"patients":1,"families":0,"memberships":0}，期望 {"patients":1,"families":0,"memberships":0}
+fatal: not a git repository (or any of the parent directories): .git
+RESULT PASS

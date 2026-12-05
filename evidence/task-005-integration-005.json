@@ -1,0 +1,22 @@
+{
+  "task": "TASK-005",
+  "spec_digest": "23993a920997f746f3c2fbb14809a311c8465945625226da19dd1a498f59f416",
+  "code_digest": "b5e689423603c3aa26c83623ed1a1613476e73b646fc9716c265c1ee8b93dcf4",
+  "cases": [
+    "AC-107",
+    "AC-114",
+    "AC-119"
+  ],
+  "timestamp": "2026-12-05T08:24:45.836249+08:00",
+  "exit_code": 0,
+  "id": "EV-TASK-005-INTEGRATION-005",
+  "layer": "integration",
+  "command": "node tests/android/run-integration.mjs",
+  "output_path": "evidence/task-005-integration.log",
+  "environment": "构建机隔离目录，a221ed5 的 Android 客户端与测试。JDK 17、Android SDK 36、Gradle 8.14.3、真实 services/api + embedded PostgreSQL 与合成身份。36 个客户端单元、15 个集成、4 个应用单元通过，无跳过。上传重放含服务端成功后的连接丢失与残缺响应。",
+  "supporting_logs": [
+    "evidence/task-005-rehearsal-normal.log",
+    "evidence/task-005-rehearsal-large-font.log"
+  ],
+  "note": "两种字号各 5 个 JVM 界面用例通过，其中 AC-119 用合成选择结果、一次可重试存储失败及移除原 URI 验证。设备验收独立归属 TASK-008。"
+}
