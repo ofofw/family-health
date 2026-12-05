@@ -98,7 +98,11 @@ class Slice002DeviceTest : DeviceTestSupport() {
         assertEquals("“$label”按钮应有 $expected 个", expected, nodes.fetchSemanticsNodes().size)
         repeat(expected) { i ->
             nodes[i].assert(hasRole(Role.Button))
-            nodes[i].assertTouchTargetAtLeast48dp()
+            try {
+                nodes[i].assertTouchTargetAtLeast48dp()
+            } catch (e: AssertionError) {
+                throw AssertionError("“$label”第 ${i + 1} 个按钮：${e.message}", e)
+            }
         }
     }
 

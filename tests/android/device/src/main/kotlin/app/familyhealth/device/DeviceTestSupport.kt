@@ -142,7 +142,8 @@ abstract class DeviceTestSupport {
     private fun SemanticsNode.printAll(sb: StringBuilder, depth: Int) {
         if (depth > 40) return
         val config = config.toString().replace('\n', ' ').replace(Regex("\\s+"), " ")
-        sb.append("  ".repeat(depth)).append("#$id ${config.take(160)}\n")
+        sb.append("  ".repeat(depth)).append("#$id ${config.take(160)}")
+        sb.append(textSummary()).append('\n')
         children.forEach { it.printAll(sb, depth + 1) }
     }
 
@@ -172,6 +173,13 @@ abstract class DeviceTestSupport {
         click(compose.onNodeWithText("打开"))
     }
 
+    /** 节点上的文字与内容描述，诊断输出用。 */
+    private fun SemanticsNode.textSummary(): String {
+        val texts = config.getOrNull(SemanticsProperties.Text)?.map { it.text } ?: emptyList()
+        val descriptions = config.getOrNull(SemanticsProperties.ContentDescription) ?: emptyList()
+        return " text=$texts desc=$descriptions"
+    }
+
     /** 触控目标（含 Material 最小交互区扩展）不小于 48×48dp；用像素无关的 dp 断言。 */
     protected fun SemanticsNodeInteraction.assertTouchTargetAtLeast48dp() {
         val node = fetchSemanticsNode()
@@ -181,6 +189,7 @@ abstract class DeviceTestSupport {
             height = node.touchBoundsInRoot.height.toDp()
             width = node.touchBoundsInRoot.width.toDp()
         }
-        assertTrue("触控目标应不小于 48dp，实际 ${width}x$height", height >= MIN_TOUCH && width >= MIN_TOUCH)
+        assertTrue("触控目标应不小于 48dp，实际 ${width}x$height（${node.textSummary()}，节点 #${node.id}，size=${node.size}，bounds=${node.boundsInRoot}）",
+            height >= MIN_TOUCH && width >= MIN_TOUCH)
     }
 }
