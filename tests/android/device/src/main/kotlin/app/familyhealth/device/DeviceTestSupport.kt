@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.fail
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -144,7 +145,7 @@ abstract class DeviceTestSupport {
         if (depth > 40) return
         val config = config.toString().replace('\n', ' ').replace(Regex("\\s+"), " ")
         sb.append("  ".repeat(depth)).append("#$id ${config.take(160)}")
-        sb.append(textSummary()).append('\n')
+        sb.append(textSummary()).append(" size=${size} bounds=${boundsInRoot}").append('\n')
         children.forEach { it.printAll(sb, depth + 1) }
     }
 
@@ -190,7 +191,12 @@ abstract class DeviceTestSupport {
             height = node.touchBoundsInRoot.height.toDp()
             width = node.touchBoundsInRoot.width.toDp()
         }
-        assertTrue("触控目标应不小于 48dp，实际 ${width}x$height（${node.textSummary()}，节点 #${node.id}，size=${node.size}，bounds=${node.boundsInRoot}）",
-            height >= MIN_TOUCH && width >= MIN_TOUCH)
+        if (height < MIN_TOUCH || width < MIN_TOUCH) {
+            println("[touch] 触控目标过小（${node.textSummary()}，节点 #${node.id}，size=${node.size}，bounds=${node.boundsInRoot}）；当前合并语义树：")
+            val sb = StringBuilder()
+            compose.onAllNodes(isRoot(), useUnmergedTree = false).fetchSemanticsNodes(atLeastOneRootRequired = false).forEach { it.printAll(sb, 0) }
+            println(sb)
+            fail("触控目标应不小于 48dp，实际 ${width}x$height（${node.textSummary()}，节点 #${node.id}，size=${node.size}，bounds=${node.boundsInRoot}）")
+        }
     }
 }

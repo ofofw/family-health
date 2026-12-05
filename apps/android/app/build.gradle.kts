@@ -77,6 +77,10 @@ dependencies {
 val rehearsalArgs = providers.gradleProperty("fhArgs")
 tasks.withType<Test>().configureEach {
     maxHeapSize = "1400m"
+    // 用例夹具用中文文件名；fork 出的测试 JVM 在没有 LANG 的服务器上 sun.jnu.encoding 会退化为 ASCII（文件名变成 ???），这里与真机的 UTF-8 环境对齐
+    environment("LANG", "C.UTF-8")
+    environment("LC_ALL", "C.UTF-8")
+    jvmArgs("-Dfile.encoding=UTF-8", "-Dsun.jnu.encoding=UTF-8")
     // 排练结果依赖运行器注入的地址与夹具：一律不进构建缓存、不做 up-to-date 判断，避免拿旧结果充数
     outputs.upToDateWhen { false }
     outputs.doNotCacheIf("结果依赖运行器注入的地址与夹具") { true }
