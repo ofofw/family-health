@@ -2,6 +2,7 @@ package app.familyhealth.device
 
 import android.app.KeyguardManager
 import android.app.UiAutomation
+import app.familyhealth.android.FamilyHealthApplication
 import android.content.Context
 import android.content.Intent
 import android.os.PowerManager
@@ -114,8 +115,10 @@ class Slice001DeviceTest {
                 expectedTalkback,
                 a11y.isTouchExplorationEnabled,
             )
-            // 从干净状态开始：结束应用进程，上一次运行的内存会话随之消失
-            automation.executeShellCommand("am force-stop ${context.packageName}").close()
+            // 从干净状态开始：清掉上一个用例留下的内存会话（同一 instrumentation 进程内各用例共用应用进程）。
+            // 不能 `am force-stop` 本包：用例就运行在应用进程里，会把测试自身杀掉（表现为 "Process crashed"）；
+            // 进程级的新鲜度由 AMS 在 startInstrumentation 前 force-stop 目标包保证。
+            (context.applicationContext as FamilyHealthApplication).container.disconnect()
         }
         expectedFontScale?.let { expected ->
             assertEquals(
