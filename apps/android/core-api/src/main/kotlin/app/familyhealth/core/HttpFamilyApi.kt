@@ -135,7 +135,7 @@ class HttpFamilyApi(
 }
 
 /** OkHttp 异步调用桥接到协程；协程被取消时取消底层请求。 */
-private suspend fun Call.await(): Response = suspendCancellableCoroutine { cont ->
+internal suspend fun Call.await(): Response = suspendCancellableCoroutine { cont ->
     enqueue(object : Callback {
         override fun onResponse(call: Call, response: Response) {
             if (cont.isActive) cont.resume(response) else response.close()

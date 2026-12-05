@@ -16,6 +16,7 @@ class FamilyHealthApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        cacheDir.listFiles { file -> file.name.startsWith("intake-") && file.extension == "tmp" }?.forEach { it.delete() }
         container = AppContainer(BuildConfig.DEFAULT_BASE_URL)
     }
 }

@@ -1,5 +1,7 @@
 package app.familyhealth.android.ui
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
@@ -82,9 +84,17 @@ private fun HomeNavigation(container: AppContainer, session: Session) {
                 needsRefresh = needsRefresh,
                 onConsumedRefresh = { entry.savedStateHandle[ARG_NEEDS_REFRESH] = false },
                 onSwitchFamily = { navController.popBackStack(Routes.HOME, inclusive = false) },
+                onTrash = { navController.navigate("trash/$familyId") },
                 onNewPatient = { navController.navigate(Routes.patientNew(familyId)) },
                 onOpenPatient = { patientId -> navController.navigate(Routes.patient(familyId, patientId)) },
             )
+        }
+        composable("trash/{familyId}") { entry ->
+            val family = entry.arguments?.getString(ARG_FAMILY).orEmpty()
+            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.verticalScroll(rememberScrollState())) {
+                androidx.compose.material3.TextButton(onClick = { navController.popBackStack() }) { androidx.compose.material3.Text("返回") }
+                app.familyhealth.android.ui.patient.IntakePanel(app.familyhealth.core.DocumentApi(container.okHttpClient, session, family), null, family, container::disconnect)
+            }
         }
         composable(Routes.PATIENT_NEW, arguments = listOf(navArgument(ARG_FAMILY) { type = NavType.StringType })) { entry ->
             val familyId = entry.arguments?.getString(ARG_FAMILY).orEmpty()

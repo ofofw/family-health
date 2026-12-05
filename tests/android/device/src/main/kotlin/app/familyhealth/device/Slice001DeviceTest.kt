@@ -319,6 +319,54 @@ class Slice001DeviceTest {
     }
 
     @Test
+    fun ac119_batch_retry_then_delete_and_restore() {
+        connect(token("and-member"))
+        openFamily(family("A"))
+        waitForRows()
+        click(compose.onNode(hasClickAction() and hasText("甲家患者")))
+        val add = "为这位家人添加资料"
+        await { allWithText(add).fetchSemanticsNodes().isNotEmpty() }
+        val dir = java.io.File(context.cacheDir, "intake-test-fixtures").apply { mkdirs() }
+        val bytes = android.util.Base64.decode(arg("reportJpeg"), android.util.Base64.DEFAULT)
+        val names = listOf("检验一.jpg", "检验二.jpg")
+        val files = names.map { java.io.File(dir, it).apply { writeBytes(bytes) } }
+        val uris = names.map {
+            android.net.Uri.Builder().scheme("content").authority(context.packageName + ".intakefixtures")
+                .appendPath("reports").appendPath(it).build()
+        }
+        val result = Intent().apply {
+            clipData = android.content.ClipData.newRawUri("报告", uris.first()).apply {
+                addItem(android.content.ClipData.Item(uris.last()))
+            }
+        }
+        val monitor = if (Rehearsal.active) null else instrumentation.addMonitor(
+            android.content.IntentFilter(Intent.ACTION_OPEN_DOCUMENT),
+            android.app.Instrumentation.ActivityResult(android.app.Activity.RESULT_OK, result), true)
+        try {
+            click(compose.onNodeWithText(add))
+            if (Rehearsal.active) Class.forName("app.familyhealth.android.RehearsalHooks")
+                .getMethod("deliverPickerResult", Intent::class.java).invoke(null, result)
+            await { allWithText("重试此项").fetchSemanticsNodes().size == 1 &&
+                allWithText(names.last().substringBeforeLast('.')).fetchSemanticsNodes().size == 1 }
+            files.forEach { it.delete() } // 原 URI 已不可用，重试必须用第一次声明的字节
+            click(compose.onNodeWithText("重试此项"))
+            await { names.all { allWithText(it.substringBeforeLast('.')).fetchSemanticsNodes().size == 1 } }
+            click(allWithText("移入回收站")[0])
+            click(compose.onNode(androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isDialog()) and hasText("移入回收站") and hasClickAction()))
+            await { allWithText("移入回收站").fetchSemanticsNodes().size == 1 }
+            click(compose.onNodeWithText("查看回收站"))
+            await { allWithText("恢复").fetchSemanticsNodes().size == 1 }
+            click(compose.onNodeWithText("恢复"))
+            await { allWithText("恢复").fetchSemanticsNodes().isEmpty() }
+            click(compose.onNodeWithText("查看在档资料"))
+            await { names.all { allWithText(it.substringBeforeLast('.')).fetchSemanticsNodes().size == 1 } }
+        } finally {
+            monitor?.let { instrumentation.removeMonitor(it) }
+            files.forEach { it.delete() }
+        }
+    }
+
+    @Test
     fun ac005_foreign_family_is_not_found_without_leaking_details() {
         connect(token("and-member"))
         openFamily(family("B"))

@@ -21,6 +21,18 @@ object RehearsalHooks {
     fun setFontScale(scale: Float) = RuntimeEnvironment.setFontScale(scale)
 
     /** 与真机一致：用启动意图拉起 Activity 并走到 RESUMED（Robolectric 的主线程消息循环不自动推进，由 ActivityScenario 驱动）。 */
+    private var current: ActivityScenario<Activity>? = null
+
     @JvmStatic
-    fun startActivity(intent: Intent): ActivityScenario<Activity> = ActivityScenario.launch(intent)
+    fun startActivity(intent: Intent) { current = ActivityScenario.launch(intent) }
+
+    @JvmStatic
+    fun deliverPickerResult(result: Intent) {
+        current!!.onActivity { activity ->
+            val shadow = org.robolectric.Shadows.shadowOf(activity)
+            val launched = shadow.nextStartedActivityForResult.intent
+            check(launched.action == Intent.ACTION_OPEN_DOCUMENT)
+            shadow.receiveResult(launched, Activity.RESULT_OK, result)
+        }
+    }
 }

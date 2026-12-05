@@ -234,6 +234,13 @@ async function main() {
   }
 
   const h = await startHarness();
+  // 首次保存返回可重试错误，其余文件正常提交。夹具仅作用于该运行器的临时服务。
+  const commit = h.storage.commit.bind(h.storage);
+  let interrupted = false;
+  h.storage.commit = async (...args) => {
+    if (!interrupted) { interrupted = true; throw new Error('fixture: interrupted save'); }
+    return commit(...args);
+  };
   let exitCode = 0;
   try {
     // ---------- 夹具（createdAt 逐秒递增，列表顺序稳定）----------
@@ -253,6 +260,7 @@ async function main() {
     const apiUrl = rehearse && typeof address === 'object' && address ? `http://127.0.0.1:${address.port}` : `http://127.0.0.1:${port}`;
     const runnerArgs = {
       apiUrl,
+      reportJpeg: readFileSync(join(here, "api/src/test/resources/report.jpg")).toString("base64"),
       fontScale: String(FONT_SCALE),
       talkback: String(TALKBACK_ON),
       'token.and-member': h.token('and-member'),
@@ -272,7 +280,7 @@ async function main() {
     if (!rehearse) for (const [k, v] of Object.entries(runnerArgs)) gradleArgs.push(`-Pandroid.testInstrumentationRunnerArguments.${k}=${v}`);
     // Robolectric 运行时要下载 android-all：仓库地址属环境级配置（镜像不进仓库），由 FH_ROBOLECTRIC_REPO 传入
     if (rehearse && process.env.FH_ROBOLECTRIC_REPO) gradleArgs.push(`-ProbolectricRepoUrl=${process.env.FH_ROBOLECTRIC_REPO}`);
-    log(`[gradle] ${gradleArgs.join(' ')}`);
+    log(`[gradle] ${gradleArgs.filter(value => !value.startsWith('-P')).join(' ')}`);
     // 只统计本次运行产生的结果文件：先清掉历史结果，再按修改时间过滤，重复运行不会混入旧结果
     rmSync(resultsRoot, { recursive: true, force: true });
     const startedAt = Date.now();
@@ -295,6 +303,14 @@ async function main() {
     // 结果齐全且没有失败，Gradle 却非零退出：不能算通过，按失败处理
     if (gradleCode !== 0 && problems.length === 0) { log(`[gradle] ✗ Gradle 退出码 ${gradleCode}，但结果里没有失败——按失败处理`); problems.push(4); }
 
+    const snapshots = (await h.pool.query('select status, version from documents order by version')).rows;
+    const sessions = (await h.pool.query('select status from upload_sessions')).rows;
+    if (sessions.length !== 2 || sessions.some(row => row.status !== 'saved') ||
+        snapshots.length !== 2 || snapshots.some(row => row.status !== 'active') ||
+        snapshots[0].version !== 1 || snapshots[1].version !== 3) {
+      log('[db] 批量归档、重试或回收站的最终状态与预期不符');
+      problems.push(5);
+    }
     const after = await counts(h);
     const delta = Object.fromEntries(Object.keys(EXPECTED).map((k) => [k, after[k] - before[k]]));
     log(`[db] 写入增量 ${JSON.stringify(delta)}，期望 ${JSON.stringify(EXPECTED)}`);

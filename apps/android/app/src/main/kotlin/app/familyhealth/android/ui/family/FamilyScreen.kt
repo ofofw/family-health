@@ -65,6 +65,7 @@ fun FamilyScreen(
     needsRefresh: StateFlow<Boolean>,
     onConsumedRefresh: () -> Unit,
     onSwitchFamily: () -> Unit,
+    onTrash: () -> Unit,
     onNewPatient: () -> Unit,
     onOpenPatient: (String) -> Unit,
 ) {
@@ -86,7 +87,7 @@ fun FamilyScreen(
             TopAppBar(
                 title = { AppBarTitle(stringResource(R.string.family_title)) },
                 navigationIcon = { TextButton(onClick = onSwitchFamily) { Text(stringResource(R.string.family_switch_action)) } },
-                actions = { TextButton(onClick = onNewPatient) { Text(stringResource(R.string.family_new_patient_action)) } },
+                actions = { TextButton(onClick = onTrash) { Text("回收站") }; TextButton(onClick = onNewPatient) { Text(stringResource(R.string.family_new_patient_action)) } },
             )
         },
     ) { padding ->
