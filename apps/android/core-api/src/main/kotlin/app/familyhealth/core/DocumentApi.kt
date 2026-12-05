@@ -194,7 +194,7 @@ class DocumentApi(private val client: OkHttpClient, private val session: Session
      * 人工核对一个或多个字段（PATCH updateDocument）。expectedVersion 是调用方看到并据此操作的版本；
      * 服务端版本不一致时 409 VERSION_CONFLICT 且不写入任何字段。成功后资料版本恰好前进 1。
      */
-    suspend fun patch(id: String, expectedVersion: Int, title: String? = null, vararg actions: Pair<ReviewField, FieldAction>): ReviewDocument {
+    suspend fun patch(id: String, expectedVersion: Int, vararg actions: Pair<ReviewField, FieldAction>, title: String? = null): ReviewDocument {
         require(expectedVersion >= 1) { "expectedVersion 须 ≥ 1" }
         require(title != null || actions.isNotEmpty()) { "至少修改一项" }
         require(actions.map { it.first }.toSet().size == actions.size) { "同一字段只能有一个动作" }

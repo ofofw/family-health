@@ -15,6 +15,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.OkHttpClient
 import org.junit.Assert.*
@@ -57,7 +58,8 @@ class ReviewIntegrationTest {
     private suspend fun awaitRecognition(api: DocumentApi, documentId: String): ReviewDocument {
         repeat(100) {
             val doc = api.get(documentId)
-            if (doc.recognition.task != null && doc.recognition.task.status !in setOf("queued", "processing")) return doc
+            val task = doc.recognition.task
+            if (task != null && task.status !in setOf("queued", "processing")) return doc
             delay(100)
         }
         throw AssertionError("识别任务未在 10 秒内结束")

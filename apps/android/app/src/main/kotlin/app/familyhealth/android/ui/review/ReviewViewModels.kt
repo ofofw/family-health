@@ -64,7 +64,7 @@ data class ReviewQueueState(
     val moreError: ApiError? = null,
 )
 
-class ReviewQueueViewModel(container: AppContainer, session: Session, private val familyId: String) : ViewModel() {
+class ReviewQueueViewModel(private val container: AppContainer, private val session: Session, private val familyId: String) : ViewModel() {
     private val docs = DocumentApi(container.okHttpClient, session, familyId)
     private val _state = MutableStateFlow(ReviewQueueState())
     val state: StateFlow<ReviewQueueState> = _state.asStateFlow()

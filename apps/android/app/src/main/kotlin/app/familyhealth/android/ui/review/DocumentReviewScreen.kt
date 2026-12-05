@@ -380,7 +380,8 @@ private fun ObservationRow(obs: Observation, busy: Boolean, onConfirm: () -> Uni
         Text(obs.name, style = MaterialTheme.typography.titleSmall)
         Text(status, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val parts = buildList {
-            add(if (obs.unit == null) obs.value else stringResource(R.string.review_observation_value, obs.value, obs.unit))
+            val unit = obs.unit
+            add(if (unit == null) obs.value else stringResource(R.string.review_observation_value, obs.value, unit))
             obs.referenceRange?.let { add(stringResource(R.string.review_observation_ref, it)) }
             add(when (obs.flag) {
                 "low" -> stringResource(R.string.review_flag_low)
