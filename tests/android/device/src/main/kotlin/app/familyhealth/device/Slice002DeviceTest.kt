@@ -189,13 +189,30 @@ class Slice002DeviceTest : DeviceTestSupport() {
         compose.onNodeWithText("已驳回识别结果").assertExists()
         assertEquals(3, memberApi.get(docId).version)
 
-        // ---- 多人同时核对：别人先采纳了医疗机构（版本 3 → 4），自己再按旧版本采纳 → 服务端不写入，页面刷新并提示 ----
+        // ---- 多人同时核对之一：别人先采纳了医疗机构（版本 3 → 4），自己仍按旧页面采纳 → 服务端按字段前提拒绝、未写入；
+        //      刷新后发现版本已前进，页面按“刚被别人改过”提示，并显示别人确认的机构（不再标“识别为”） ----
         memberApi.patch(docId, 3, ReviewField.INSTITUTION to FieldAction.ACCEPT)
         click(clickables("采纳")[0])
         await { contains(conflictNotice).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
-        compose.onNodeWithText("妇幼保健院").assertExists() // 刷新后显示别人确认的机构，不再标“识别为”
+        compose.onNodeWithText("妇幼保健院").assertExists()
         clickables("采纳").assertCountEquals(0)
         assertEquals(4, memberApi.get(docId).version)
+
+        // ---- 多人同时核对之二：别人又改了一次（版本 4 → 5），自己再按旧版本填写日期 → 409 版本冲突、不写入，刷新后仍是已驳回 ----
+        memberApi.patch(docId, 4, ReviewField.INSTITUTION to FieldAction.set("妇幼保健院"))
+        click(clickables("填写")[0]) // 日期已驳回，可重新填写
+        await { compose.onAllNodes(hasText("填写日期")).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+        compose.onNode(hasAnyAncestor(isDialog()) and hasSetTextAction()).performTextReplacement("2025-10-24")
+        click(dialogButton("确定"))
+        await {
+            compose.onAllNodes(hasText("填写日期")).fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty() &&
+                contains(conflictNotice).fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty()
+        }
+        await { contains(conflictNotice).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+        compose.onNodeWithText("已驳回识别结果").assertExists() // 自己的填写没有生效
+        val afterConflict = memberApi.get(docId)
+        assertEquals("dismissed", afterConflict.fields.date.status)
+        assertEquals(5, afterConflict.version)
 
         // ---- 更正数值：对话框里改值，确认后以人工值为准并记录确认时间 ----
         click(clickables("更正")[creatinineIndex])
@@ -233,7 +250,7 @@ class Slice002DeviceTest : DeviceTestSupport() {
         compose.onAllNodes(hasText("待核对")).assertCountEquals(2)
         compose.onNodeWithText(summaryTwo).performScrollTo().assertIsDisplayed()
         assertTrue(memberApi.get(docId).needsReview)
-        assertEquals(4, memberApi.get(docId).version)
+        assertEquals(5, memberApi.get(docId).version)
 
         // ---- 全部确认：两条再次提出的数值一次确认完 ----
         val confirmAll = compose.onNodeWithText("全部确认（2 项）")

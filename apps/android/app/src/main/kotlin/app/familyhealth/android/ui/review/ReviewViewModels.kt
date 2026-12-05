@@ -151,6 +151,8 @@ class ReviewViewModel(
     private var pollJob: Job? = null
     private var polls = 0
     private var pending: PendingAction? = null
+    /** 最近一次写入所依据的资料版本：只在服务端以字段校验拒绝（422）时保留，供随后的刷新判断前提是否已被别人改掉。 */
+    private var basedOnVersion: Int? = null
 
     init {
         load()
@@ -181,7 +183,14 @@ class ReviewViewModel(
             try {
                 val doc = api.get(documentId)
                 val names = _state.value.names.ifEmpty { namesOrEmpty(container, session, familyId) }
-                _state.value = _state.value.copy(loading = false, doc = doc, error = null, names = names)
+                // 动作被服务端按字段校验拒绝（422）而资料版本已前进：界面上的前提已被别人改掉（如候选已被采纳），按“刚被别人改过”提示更贴近事实
+                val stale = basedOnVersion != null && doc.version != basedOnVersion
+                basedOnVersion = null
+                _state.value = _state.value.copy(
+                    loading = false, doc = doc, error = null, names = names,
+                    notice = if (stale) ReviewNotice.CONFLICT else _state.value.notice,
+                    violations = if (stale) emptyList() else _state.value.violations,
+                )
                 schedulePoll(doc)
             } catch (e: CancellationException) {
                 throw e
@@ -244,11 +253,13 @@ class ReviewViewModel(
         if (current.busy || current.loading || current.doc == null) return
         val retained = if (idempotent) key ?: pending?.key ?: IdempotencyKeys.new(checkNotNull(operation)) else ""
         if (idempotent) pending = PendingAction(retained, action)
+        basedOnVersion = checkNotNull(current.doc).version
         _state.value = current.copy(busy = true, notice = null, violations = emptyList(), actionError = null, retryable = false)
         viewModelScope.launch {
             try {
                 action(retained)
                 pending = null
+                basedOnVersion = null
                 reload()
                 _state.value = _state.value.copy(changed = true)
             } catch (e: CancellationException) {
@@ -264,18 +275,20 @@ class ReviewViewModel(
     private fun handle(e: ApiError, idempotent: Boolean) {
         when {
             // 版本/状态冲突、资料已不在、字段前提不再成立：服务端没有写入，刷新到最新再让家人核对
-            e is ApiError.VersionConflict -> { pending = null; refreshWith(ReviewNotice.CONFLICT) }
-            e is ApiError.StateConflict -> { pending = null; refreshWith(ReviewNotice.STATE_CONFLICT) }
-            e is ApiError.NotFound -> { pending = null; refreshWith(ReviewNotice.GONE) }
+            e is ApiError.VersionConflict -> { pending = null; basedOnVersion = null; refreshWith(ReviewNotice.CONFLICT) }
+            e is ApiError.StateConflict -> { pending = null; basedOnVersion = null; refreshWith(ReviewNotice.STATE_CONFLICT) }
+            e is ApiError.NotFound -> { pending = null; basedOnVersion = null; refreshWith(ReviewNotice.GONE) }
+            // 服务端先做字段校验再比版本：保留动作所依据的版本，随后的刷新若发现版本已前进则改提示为“刚被别人改过”
             e is ApiError.Invalid -> { pending = null; refreshWith(null, e.violations) }
             // 幂等操作结果未定：保留原键与原请求，等家人重试或放弃
             idempotent && e.outcomeUnknown -> {
+                basedOnVersion = null
                 _state.value = _state.value.copy(actionError = e, retryable = true)
                 reload(quiet = true)
             }
             // 字段修改结果未定：无法重放（无幂等键），刷新后由家人核对是否已生效
-            e.outcomeUnknown -> { pending = null; refreshWith(ReviewNotice.REFRESH) }
-            else -> { pending = null; refreshWith(null, actionError = e) }
+            e.outcomeUnknown -> { pending = null; basedOnVersion = null; refreshWith(ReviewNotice.REFRESH) }
+            else -> { pending = null; basedOnVersion = null; refreshWith(null, actionError = e) }
         }
     }
 

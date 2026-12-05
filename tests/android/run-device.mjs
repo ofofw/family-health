@@ -314,7 +314,7 @@ async function main() {
     const observations = (await h.pool.query('select status, count(*)::int as n from observations group by status order by status')).rows;
     if (sessions.length !== 3 || sessions.some(row => row.status !== 'saved') ||
         snapshots.length !== 3 || snapshots.some(row => row.status !== 'active') ||
-        snapshots.map((r) => r.version).join(',') !== '1,3,4' ||
+        snapshots.map((r) => r.version).join(',') !== '1,3,5' ||
         observations.length !== 1 || observations[0].status !== 'confirmed' || observations[0].n !== 4) {
       log(`[db] 批量归档、重试、回收站或核对的最终状态与预期不符：sessions=${JSON.stringify(sessions)} documents=${JSON.stringify(snapshots)} observations=${JSON.stringify(observations)}`);
       problems.push(5);
