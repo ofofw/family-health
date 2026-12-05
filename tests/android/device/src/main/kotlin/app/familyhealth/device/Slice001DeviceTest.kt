@@ -182,8 +182,10 @@ class Slice001DeviceTest : DeviceTestSupport() {
                 addItem(android.content.ClipData.Item(uris.last()))
             }
         }
+        // 过滤器必须声明 dataType：OpenMultipleDocuments 发出的 intent 固定带 type=*/*，
+        // 不声明则过滤器不匹配、真的拉起系统选择器，本应用 Activity 进入 stopped 后没有任何 Compose 根节点。
         val monitor = if (Rehearsal.active) null else instrumentation.addMonitor(
-            android.content.IntentFilter(Intent.ACTION_OPEN_DOCUMENT),
+            android.content.IntentFilter(Intent.ACTION_OPEN_DOCUMENT).apply { addDataType("*/*") },
             android.app.Instrumentation.ActivityResult(android.app.Activity.RESULT_OK, result), true)
         try {
             click(compose.onNodeWithText(add))
