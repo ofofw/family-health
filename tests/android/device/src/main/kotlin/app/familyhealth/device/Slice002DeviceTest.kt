@@ -281,7 +281,11 @@ class Slice002DeviceTest : DeviceTestSupport() {
         click(compose.onNodeWithText("重新识别"))
         val rerun = awaitRecognition(memberApi, docId, firstTask)
         assertEquals("complete", rerun.recognitionStatus)
-        await { runCatching { compose.onNodeWithText("重新识别").assertIsEnabled() }.isSuccess }
+        // 页面靠轮询发现任务结束再刷新：等界面反映出重跑结果（两条数值再次待核对、按钮已可再点）再断言，避免与服务端完成时间赛跑
+        await {
+            compose.onAllNodes(hasText("待核对")).fetchSemanticsNodes(atLeastOneRootRequired = false).size == 2 &&
+                runCatching { compose.onNodeWithText("重新识别").assertIsEnabled() }.isSuccess
+        }
         compose.onNodeWithText("识别完成").assertExists()
         contains("识别为").assertCountEquals(0)
         compose.onNodeWithText("已驳回识别结果").assertExists()
