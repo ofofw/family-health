@@ -97,9 +97,10 @@ class ReviewIntegrationTest {
         assertEquals("imaging_report", recognized.fields.documentType.candidate?.value)
         assertEquals("妇幼保健院", recognized.fields.institution.candidate?.value)
         assertNull(recognized.fields.patient.candidate)
-        assertEquals(listOf("血小板计数", "肌酐"), recognized.observations.map { it.name })
+        // 同一页内的观察值服务端不保证顺序（按 id），按名字核对
+        assertEquals(setOf("血小板计数", "肌酐"), recognized.observations.map { it.name }.toSet())
         assertTrue(recognized.observations.all { it.status == "pending" && it.confirmedBy == null })
-        assertEquals(listOf("280", "107"), recognized.observations.map { it.value })
+        assertEquals(mapOf("血小板计数" to "280", "肌酐" to "107"), recognized.observations.associate { it.name to it.value })
         assertTrue(api.listNeedsReview(null).items.any { it.id == documentId })
 
         // 字段：采纳类型 → 版本 +1，记录操作人与时间，候选消失

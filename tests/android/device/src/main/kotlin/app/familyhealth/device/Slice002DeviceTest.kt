@@ -4,7 +4,6 @@ import android.util.Base64
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasAnyAncestor
@@ -13,6 +12,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.familyhealth.core.DocumentApi
 import app.familyhealth.core.FieldAction
@@ -111,7 +111,10 @@ class Slice002DeviceTest : DeviceTestSupport() {
         assertNotNull(seeded.fields.date.candidate)
         assertNotNull(seeded.fields.documentType.candidate)
         assertNotNull(seeded.fields.institution.candidate)
-        assertEquals(listOf("血小板计数", "肌酐"), seeded.observations.map { it.name })
+        // 同一页内的观察值服务端不保证顺序（按 id）：按名字定位
+        assertEquals(setOf("血小板计数", "肌酐"), seeded.observations.map { it.name }.toSet())
+        val creatinineIndex = seeded.observations.indexOfFirst { it.name == "肌酐" }
+        assertTrue(creatinineIndex >= 0)
         assertTrue(seeded.observations.all { it.status == "pending" })
         val firstTask = checkNotNull(seeded.recognition.task).id
 
@@ -188,7 +191,7 @@ class Slice002DeviceTest : DeviceTestSupport() {
         assertEquals(4, memberApi.get(docId).version)
 
         // ---- 更正数值：对话框里改值，确认后以人工值为准并记录确认时间 ----
-        click(clickables("更正")[1]) // 第二条：肌酐
+        click(clickables("更正")[creatinineIndex])
         await { compose.onAllNodes(hasText("更正数值")).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
         textFields()[0].performTextReplacement("108")
         click(dialogButton("确定"))

@@ -14,6 +14,7 @@ import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -127,7 +128,7 @@ class ReviewApiTest {
         server.takeRequest()
         enqueue(200, documentJson(version = 4))
         assertTrue(capture { api.patch(documentId, 2, ReviewField.DATE to FieldAction.ACCEPT) } is ApiError.BadResponse)
-        server.takeRequest()
+        assertNotNull(server.takeRequest())
     }
 
     @Test
@@ -159,7 +160,7 @@ class ReviewApiTest {
         server.takeRequest()
         enqueue(200, """{"items":[]}""")
         assertTrue(capture { api.confirm(documentId, listOf(ConfirmationItem(observationId, 1)), "confirmObservations:k1") } is ApiError.BadResponse)
-        server.takeRequest()
+        assertNotNull(server.takeRequest())
     }
 
     @Test
@@ -175,7 +176,7 @@ class ReviewApiTest {
         assertEquals(2, dismissed.version)
         enqueue(200, observationJson(status = "dismissed", version = 5))
         assertTrue(capture { api.dismiss(observationId, 1, "dismissObservation:k1") } is ApiError.BadResponse)
-        server.takeRequest()
+        assertNotNull(server.takeRequest())
     }
 
     @Test
@@ -219,7 +220,7 @@ class ReviewApiTest {
 
         enqueue(409, """{"code":"IDEMPOTENCY_CONFLICT","message":"键已绑定其他内容","requestId":"r-idc"}""")
         assertTrue(capture { api.confirm(documentId, listOf(ConfirmationItem(observationId, 1)), "confirmObservations:k1") } is ApiError.IdempotencyConflict)
-        server.takeRequest()
+        assertNotNull(server.takeRequest())
     }
 
     @Test
