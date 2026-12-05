@@ -74,8 +74,10 @@ class Slice002DeviceTest : DeviceTestSupport() {
     private suspend fun awaitRecognition(api: DocumentApi, documentId: String, previousTask: String? = null): ReviewDocument {
         repeat(100) {
             val doc = api.get(documentId)
+            // 资料行与任务行分两条语句读取（READ COMMITTED）：可能读到「任务已结束、资料仍显示识别中」的瞬间，两者都结束才算完
             val task = doc.recognition.task
-            if (task != null && task.id != previousTask && task.status !in setOf("queued", "processing")) return doc
+            val running = setOf("queued", "processing")
+            if (task != null && task.id != previousTask && task.status !in running && doc.recognitionStatus !in running) return doc
             delay(100)
         }
         throw AssertionError("识别任务未在 10 秒内结束")
