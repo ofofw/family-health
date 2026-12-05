@@ -182,8 +182,21 @@ abstract class DeviceTestSupport {
         return " text=$texts desc=$descriptions"
     }
 
+    /**
+     * 页面切换动画收尾时导航容器会短暂移动页面内容：语义节点仍在树上、尺寸仍是上次测得的，但布局节点未挂载、边界为 0。
+     * 几何断言（触控目标、显示、位置）之前先等全部可点击节点都有非零边界；超时不在此抛，留给随后的断言给出具体节点。
+     */
+    protected fun awaitPlaced(timeoutMillis: Long = 5_000) {
+        runCatching {
+            await(timeoutMillis) {
+                compose.onAllNodes(hasClickAction()).fetchSemanticsNodes(atLeastOneRootRequired = false).all { !it.boundsInRoot.isEmpty }
+            }
+        }
+    }
+
     /** 触控目标（含 Material 最小交互区扩展）不小于 48×48dp；用像素无关的 dp 断言。 */
     protected fun SemanticsNodeInteraction.assertTouchTargetAtLeast48dp() {
+        awaitPlaced(3_000)
         val node = fetchSemanticsNode()
         val height: Dp
         val width: Dp
