@@ -104,7 +104,11 @@ class Slice002DeviceTest : DeviceTestSupport() {
         }
         await { settledQueue() }
         click(compose.onNode(hasClickAction() and hasText(docName)))
-        await { contains("识别为 妇幼保健院").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+        // 旧页退场（标题只剩一个）且资料归属在场（医疗机构此时已是采纳后的定值，不再是候选）
+        await {
+            compose.onAllNodes(hasText("核对资料")).fetchSemanticsNodes(atLeastOneRootRequired = false).size == 1 &&
+                compose.onAllNodes(hasText("甲家患者")).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+        }
     }
 
     private fun settledQueue() = compose.onAllNodes(hasText("已显示全部", substring = true) or hasText("没有需要核对的资料"))
