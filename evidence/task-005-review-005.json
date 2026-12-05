@@ -1,17 +1,17 @@
 {
   "task": "TASK-005",
   "spec_digest": "23993a920997f746f3c2fbb14809a311c8465945625226da19dd1a498f59f416",
-  "code_digest": "b5e689423603c3aa26c83623ed1a1613476e73b646fc9716c265c1ee8b93dcf4",
+  "code_digest": "e408ff3b212dcfa2530a931f4513490054952c9f9de9c4bb7164f224753b2688",
   "cases": [
     "AC-107",
     "AC-114",
     "AC-119"
   ],
-  "timestamp": "2026-12-05T08:24:45.836249+08:00",
+  "timestamp": "2026-12-05T22:26:00.355648+08:00",
   "exit_code": 0,
   "id": "EV-TASK-005-REVIEW-005",
   "layer": "independent_review",
-  "command": "独立代理静态审查并复核 a221ed5",
+  "command": "独立代理增量审查合并提交 51281f4 及合并后运行日志",
   "output_path": "evidence/task-005-review.log",
   "environment": "本地 Linux 代码检出，独立于实现代理；集成结果另有记录。",
   "reviewer": "独立 Codex 审查代理",
@@ -32,5 +32,6 @@
       "status": "resolved",
       "blocking": false
     }
-  ]
+  ],
+  "note": "相对 a221ed5 的设备测试会话隔离修复已独立复核，ready，无阻断项。"
 }

@@ -1,7 +1,7 @@
 run: JVM 排练（Robolectric，不是设备证据）  mode: large-font（font_scale=2，TalkBack=关闭）  port: 3000  gradle: /opt/gradle-8.14.3/bin/gradle
-node: v24.22.3  时间: 2026-12-05T00:24:43.550Z
-fatal: not a git repository (or any of the parent directories): .git
+node: v24.22.3  时间: 2026-12-05T03:43:50.231Z
 git: 无法取得（Command failed: git rev-parse HEAD）
+fatal: not a git repository (or any of the parent directories): .git
 [pg] The files belonging to this database system will be owned by user "fhdev".
 This user must also own the server process.
 
@@ -18,8 +18,8 @@ The default text search configuration will be set to "english".
 
 Data page checksums are enabled.
 
-fixing permissions on existing directory /tmp/fh-pg-hkZiLj ... ok
-creating subdirectories ... [pg] ok
+fixing permissions on existing directory /tmp/fh-pg-nhHLhZ ... ok
+creating subdirectories ... ok
 [pg] selecting dynamic shared memory implementation ... [pg] posix
 selecting default "max_connections" ... [pg] 100
 selecting default "shared_buffers" ... [pg] 128MB
@@ -31,15 +31,15 @@ syncing data to disk ... [pg] ok
 
 Success. You can now start the database server using:
 
-    '/tmp/fh005.gGmBDq/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl' -D /tmp/fh-pg-hkZiLj -l logfile start
+    '/tmp/fh005.gGmBDq/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl' -D /tmp/fh-pg-nhHLhZ -l logfile start
 
-[pg] 2026-12-05 08:24:44.527 CST [4125210] LOG:  starting PostgreSQL 19.0 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
-[pg] 2026-12-05 08:24:44.528 CST [4125210] LOG:  listening on IPv6 address "::1", port 55046
-2026-12-05 08:24:44.528 CST [4125210] LOG:  listening on IPv4 address "127.0.0.1", port 55046
-[pg] 2026-12-05 08:24:44.529 CST [4125210] LOG:  listening on Unix socket "/tmp/fh-pg-hkZiLj/.s.PGSQL.55046"
-[pg] 2026-12-05 08:24:44.533 CST [4125215] LOG:  database system was shut down at 2026-12-05 08:24:44 CST
-[pg] 2026-12-05 08:24:44.535 CST [4125210] LOG:  database system is ready to accept connections
-[api] 服务监听 http://127.0.0.1:43117；夹具 P=25 名患者（createdAt 稳定排序）、A、B；基线 {"families":3,"patients":27,"memberships":3,"idem":0}
+[pg] 2026-12-05 11:43:51.219 CST [6985] LOG:  starting PostgreSQL 19.0 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
+[pg] 2026-12-05 11:43:51.219 CST [6985] LOG:  listening on IPv6 address "::1", port 57048
+2026-12-05 11:43:51.219 CST [6985] LOG:  listening on IPv4 address "127.0.0.1", port 57048
+[pg] 2026-12-05 11:43:51.221 CST [6985] LOG:  listening on Unix socket "/tmp/fh-pg-nhHLhZ/.s.PGSQL.57048"
+[pg] 2026-12-05 11:43:51.224 CST [6990] LOG:  database system was shut down at 2026-12-05 11:43:51 CST
+[pg] 2026-12-05 11:43:51.227 CST [6985] LOG:  database system is ready to accept connections
+[api] 服务监听 http://127.0.0.1:38393；夹具 P=25 名患者（createdAt 稳定排序）、A、B；基线 {"families":3,"patients":27,"memberships":3,"idem":0}
 [gradle] :app:testDebugUnitTest --tests app.familyhealth.device.Slice001DeviceTest --console=plain --no-daemon
 To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
 Daemon will be stopped at the end of the build 
@@ -99,7 +99,7 @@ Slice001DeviceTest > ac005_random_family_id_is_not_found_exactly_like_a_foreign_
 Slice001DeviceTest > ac005_foreign_family_is_not_found_without_leaking_details PASSED
 
 Slice001DeviceTest > ac003_ac004_list_paging_detail_and_create STANDARD_OUT
-    [rows] 列表首屏出现，用时 120ms
+    [rows] 列表首屏出现，用时 105ms
     [rows] 列表首屏出现，用时 30ms
 
 Slice001DeviceTest > ac003_ac004_list_paging_detail_and_create PASSED

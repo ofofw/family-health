@@ -1,17 +1,18 @@
 {
   "task": "TASK-002",
   "spec_digest": "23993a920997f746f3c2fbb14809a311c8465945625226da19dd1a498f59f416",
-  "code_digest": "b5e689423603c3aa26c83623ed1a1613476e73b646fc9716c265c1ee8b93dcf4",
+  "code_digest": "e408ff3b212dcfa2530a931f4513490054952c9f9de9c4bb7164f224753b2688",
   "cases": [
     "AC-003",
     "AC-004",
     "AC-005"
   ],
-  "timestamp": "2026-12-05T08:24:45.835592+08:00",
+  "timestamp": "2026-12-05T22:26:00.352621+08:00",
   "exit_code": 0,
   "id": "EV-TASK-002-INTEGRATION-005",
   "layer": "integration",
-  "command": "node tests/android/run-integration.mjs",
-  "output_path": "evidence/task-005-integration.log",
-  "environment": "构建机隔离目录，a221ed5 的 Android 客户端与测试。JDK 17、Android SDK 36、Gradle 8.14.3、真实 services/api + embedded PostgreSQL 与合成身份。36 个客户端单元、15 个集成、4 个应用单元通过，无跳过。上传重放含服务端成功后的连接丢失与残缺响应。"
+  "command": "Gradle :test-device:assembleDebug; node tests/android/run-integration.mjs; node tests/android/run-device.mjs --rehearse --mode normal; node tests/android/run-device.mjs --rehearse --mode large-font",
+  "output_path": "evidence/task-005-merge-check.log",
+  "environment": "构建机隔离目录，51281f4 的 Android 客户端与测试。JDK 17、Android SDK 36、Gradle 8.14.3、真实 services/api + embedded PostgreSQL 与合成身份。36 个客户端单元、15 个集成、4 个应用单元通过，无跳过。上传重放含服务端成功后的连接丢失与残缺响应。",
+  "note": "51281f4 合并后复跑，55 个单元/集成用例、普通与大字号各 5 个 JVM 界面用例全通过。归档传输到构建机，所以运行器 Git 来源提示无 .git；源代码对应本地干净提交 51281f4。设备测试包构建通过，实际设备验收仍由独立任务承担。"
 }

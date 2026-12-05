@@ -29,3 +29,5 @@ toolchain-002.json 与 toolchain-002.log 是 TASK-001 把 embedded-postgres 依�
 切片就绪审查不在本目录：reviews/001-slice-readiness.json（SLC-001）与 reviews/002-slice-readiness.json（SLC-002）绑定 spec_digest 与 task_definitions_digest，报告分别为 reviews/001-slice-readiness-*.md 与 reviews/002-slice-readiness.md；规约任一变化即过期，重绑 history 记在 JSON 内。
 
 TASK-005 的实现提交为 `a221ed5`。当前集成与独立审查记录见 `task-005-integration-005.json`、`task-005-review-005.json`。普通字号和大字号的两份 rehearsal 日志记录同一套界面用例在 JVM 的结果。合成文件来自既有测试 JPEG，网络故障由测试注入。TASK-002 与 TASK-005 共用 Android 代码范围，TASK-002 当前证据已换为 `task-002-integration-005.json`、`task-002-review-005.json`。两项任务的模拟器验收仍分别归入 TASK-007、TASK-008。
+
+51281f4 合并设备测试会话隔离修复后，TASK-002/005 当前证据已更新为代码摘要 e408ff3b…，完整构建与回归日志为 task-005-merge-check.log，增量独立审查 ready。
