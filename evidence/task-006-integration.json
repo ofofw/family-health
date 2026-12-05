@@ -1,0 +1,22 @@
+{
+  "id": "EV-TASK-006-INTEGRATION",
+  "layer": "integration",
+  "task": "TASK-006",
+  "spec_digest": "23993a920997f746f3c2fbb14809a311c8465945625226da19dd1a498f59f416",
+  "code_digest": "6410575495f8ab4b8714b34b713a622c8f290e33a92a9400a3cbb5c2517bc013",
+  "cases": [
+    "AC-102",
+    "AC-110",
+    "AC-120"
+  ],
+  "command": "node tests/android/run-integration.mjs; node tests/android/run-device.mjs --rehearse --mode normal; node tests/android/run-device.mjs --rehearse --mode large-font",
+  "exit_code": 0,
+  "output_path": "evidence/task-006-integration.log",
+  "timestamp": "2026-12-06T01:31:57+08:00",
+  "environment": "构建服务器 fhdev 工作区 /home/fhdev/fh-android-work（detach 8c16035，工作区干净）：JDK 17、Gradle 8.14.3 / AGP 8.13.2 / Kotlin 2.2.21 / Compose BOM 2025.12.01、Android SDK 36（仅 JVM 测试，无真机/模拟器）、Node v24.22.3、真实 services/api + embedded PostgreSQL（全新数据库）与合成身份。集成运行 RUNNER_EXIT=0：46 个客户端单元、17 个集成、4 个应用单元共 67 个通过，无跳过，写入增量与期望一致。JVM 排练（Robolectric，不是设备证据）normal 与 large-font 各 6 个界面用例通过（Slice001 5 个 + Slice002 1 个），数据库终态断言通过。",
+  "supporting_logs": [
+    "evidence/task-006-rehearsal-normal.log",
+    "evidence/task-006-rehearsal-large-font.log"
+  ],
+  "note": "TASK-006 Android 疑点核对：core-api 核对接口与 409 细分、待核对列表与核对页、版本冲突刷新提示、重新识别不覆盖人工结论；ReviewIntegrationTest 覆盖 AC-110（重跑：字段结论不变、驳回候选不回来、数值再次作为待核对提出）、并发编辑版本冲突无写入；Slice002DeviceTest 在 JVM 排练通过，其中两处对话框输入（填写日期、更正数值）因 Robolectric 下对话框内输入框使 Compose 永不空闲而改为经接口完成同一请求并重新进入页面核对显示，真机执行时走界面。AC 状态保持 specified：夹具身份、替身识别，不代表真实登录或真机验收（DEC-011、DEC-022）。"
+}

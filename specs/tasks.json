@@ -246,8 +246,10 @@
         "integration",
         "independent_review"
       ],
-      "evidence": [],
-      "note": "in_progress：实现已写入工作区——core-api 核对接口（DocumentApi.patch/confirm/dismiss/requestRecognition、409 细分 VersionConflict/StateConflict）、待核对列表与核对页（候选逐项 采纳/驳回/改填，数值 确认/更正/驳回，版本冲突刷新提示）、路由接线与返回刷新、设备用例 Slice002DeviceTest（JVM 排练）。下一步：服务器首编译、集成测试与排练，然后出证据与独立审查。 设备验收（AC-404）由 TASK-008 承担，不作本任务完成门槛（DEC-022）。",
+      "evidence": [
+        "evidence/task-006-integration.json"
+      ],
+      "note": "in_progress：实现与测试已提交（8c16035），服务器集成运行 RUNNER_EXIT=0（67 个单元/集成用例通过），JVM 排练 normal 与 large-font 各 6 个用例通过；待独立审查后转 done。设备验收（AC-404）由 TASK-008 承担，不作本任务完成门槛（DEC-022）。",
       "depends_on": [
         "TASK-004",
         "TASK-005"
