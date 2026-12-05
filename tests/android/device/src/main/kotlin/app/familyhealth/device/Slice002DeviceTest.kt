@@ -104,10 +104,10 @@ class Slice002DeviceTest : DeviceTestSupport() {
         }
         await { settledQueue() }
         click(compose.onNode(hasClickAction() and hasText(docName)))
-        // 旧页退场（标题只剩一个）且资料归属在场（医疗机构此时已是采纳后的定值，不再是候选）
+        // 旧页退场（顶栏标题只剩一个；医疗机构此时已是采纳后的定值，不再是候选）且数值区在场
         await {
-            compose.onAllNodes(hasText("核对资料")).fetchSemanticsNodes(atLeastOneRootRequired = false).size == 1 &&
-                compose.onAllNodes(hasText("甲家患者")).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+            compose.onAllNodes(hasText(docName)).fetchSemanticsNodes(atLeastOneRootRequired = false).size == 1 &&
+                compose.onAllNodes(hasText("血小板计数")).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
         }
     }
 
