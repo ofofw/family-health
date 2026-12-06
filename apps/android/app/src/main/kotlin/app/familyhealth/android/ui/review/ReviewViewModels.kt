@@ -94,7 +94,8 @@ class ReviewQueueViewModel(private val container: AppContainer, private val sess
 
     fun loadMore() {
         val cursor = _state.value.nextCursor ?: return
-        if (_state.value.loadingMore) return
+        // 刷新进行中：列表与游标即将被整体替换，此时追加的页会混进新列表（界面刷新中不提供“加载更多”，这里再守一道）
+        if (_state.value.loading || _state.value.loadingMore) return
         val started = generation
         _state.value = _state.value.copy(loadingMore = true, moreError = null)
         job = viewModelScope.launch {

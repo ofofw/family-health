@@ -72,6 +72,9 @@ dependencies {
     testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.androidx.test.ext.junit)
     testImplementation(libs.robolectric)
+    // 界面层 ViewModel 的单元测试（纯 JVM）：可切换的主线程调度器 + 假服务端
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.okhttp.mockwebserver)
 }
 
 val rehearsalArgs = providers.gradleProperty("fhArgs")
