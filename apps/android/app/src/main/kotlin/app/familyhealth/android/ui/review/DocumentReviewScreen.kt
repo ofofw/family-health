@@ -369,12 +369,12 @@ private fun FieldRow(
     }
 }
 
-/** 一条观察值：pending 明确标“待核对”，confirmed 才是事实，dismissed 标“已驳回”；pending 可 确认 / 更正 / 驳回，confirmed 与 dismissed 可更正。 */
+/** 一条观察值：pending 明确标“待核对”，confirmed 才是事实（dismissed 按契约不返回，万一返回标“已驳回”）；pending 可 确认 / 更正 / 驳回，其余可更正。 */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ObservationRow(obs: Observation, busy: Boolean, onConfirm: () -> Unit, onCorrect: () -> Unit, onDismiss: () -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        // 已驳回的数值留在页面上（原件仍可翻看），不计入待核对，也不再提供 确认 / 驳回
+        // 按现行契约已驳回的数值不出现在资料详情里；万一返回也标“已驳回”，不当作待核对
         val status = when (obs.status) {
             "confirmed" -> stringResource(R.string.review_observation_confirmed) + (obs.confirmedAt?.let { "（" + formatTimestamp(it) + "）" } ?: "")
             "dismissed" -> stringResource(R.string.review_observation_dismissed)

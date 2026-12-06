@@ -311,21 +311,22 @@ class Slice002DeviceTest : DeviceTestSupport() {
         assertTrue(memberApi.get(docId).needsReview)
         assertEquals(5, memberApi.get(docId).version)
 
-        // ---- 驳回一条再次提出的数值：经确认对话框；驳回后标为“已驳回”、不计入待核对，也不再提供 确认 / 驳回 ----
+        // ---- 驳回一条再次提出的数值：经确认对话框；驳回后不再出现在页面上（契约：dismissed 不出现在任何结果集），待核对只剩一条 ----
         assertButtons("驳回", 2) // 字段都已有结论，剩下的两条驳回都是待核对数值
         click(clickables("驳回")[0])
         await { compose.onAllNodes(hasText(observationDismissText)).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
         click(dialogButton("确认驳回"))
         await { compose.onAllNodes(hasText(summaryTwoOne)).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
-        compose.onNodeWithText("已驳回").assertExists()
         compose.onAllNodes(hasText("待核对")).assertCountEquals(1)
+        contains("已确认（").assertCountEquals(2)
         assertButtons("驳回", 1)
         assertButtons("确认", 1)
+        assertButtons("更正", 3) // 两条已确认 + 一条待核对：被驳回的那条不再出现
         compose.onAllNodes(hasText("全部确认", substring = true)).assertCountEquals(0)
         val afterDismiss = memberApi.get(docId)
+        assertEquals(3, afterDismiss.observations.size)
         assertEquals(2, afterDismiss.observations.count { it.status == "confirmed" })
         assertEquals(1, afterDismiss.observations.count { it.status == "pending" })
-        assertEquals(1, afterDismiss.observations.count { it.status == "dismissed" })
         assertTrue(afterDismiss.needsReview)
 
         // ---- 再跑一次识别：数值驳回不承诺“不再提出”——按现行服务端契约，被驳回的数值同样再次作为待核对提出；字段结论仍一字不变 ----
@@ -338,7 +339,7 @@ class Slice002DeviceTest : DeviceTestSupport() {
         }
         compose.onNodeWithText(summaryTwo).performScrollTo().assertIsDisplayed()
         compose.onAllNodes(hasText("待核对")).assertCountEquals(2)
-        compose.onNodeWithText("已驳回").assertExists()
+        assertButtons("更正", 4)
         contains("已确认（").assertCountEquals(2)
         compose.onNodeWithText("已驳回识别结果").assertExists()
         compose.onNodeWithText("影像报告").assertExists()
@@ -352,10 +353,10 @@ class Slice002DeviceTest : DeviceTestSupport() {
         await { compose.onAllNodes(hasText(allDone)).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
         contains("已确认（").assertCountEquals(4) // 两条原已确认 + 两条再次提出后确认
         clickables("确认").assertCountEquals(0)
-        compose.onNodeWithText("已驳回").assertExists() // 驳回的那条仍是已驳回，不计入已确认
+        assertButtons("更正", 4)
         val done = memberApi.get(docId)
-        assertEquals(4, done.observations.count { it.status == "confirmed" })
-        assertEquals(1, done.observations.count { it.status == "dismissed" })
+        assertEquals(4, done.observations.size) // 被驳回的那条不在结果集里（数据库里的行仍是 dismissed，见运行器 [db]）
+        assertTrue(done.observations.all { it.status == "confirmed" })
         assertEquals(5, done.version)
         assertFalse(done.needsReview)
 
