@@ -222,7 +222,7 @@
       "id": "TASK-006",
       "title": "Android 疑点核对",
       "slice": "SLC-002",
-      "status": "in_progress",
+      "status": "done",
       "blocking_decisions": [
         "DEC-006",
         "DEC-008",
@@ -247,9 +247,10 @@
         "independent_review"
       ],
       "evidence": [
-        "evidence/task-006-integration.json"
+        "evidence/task-006-integration.json",
+        "evidence/task-006-review.json"
       ],
-      "note": "in_progress：实现与测试已提交（3d25be0，含首轮审查派发中断前暴露问题的修补与待核对列表“加载更多”回归单测），服务器集成运行 RUNNER_EXIT=0（72 个单元/集成用例通过），JVM 排练 normal 与 large-font 各 6 个用例通过；待独立审查后转 done。设备验收（AC-404）由 TASK-008 承担，不作本任务完成门槛（DEC-022）。",
+      "note": "done（2026-12-06）：实现与测试提交 3d25be0（首编译修正、排练稳定性、设备用例、中断审查修补与待核对列表“加载更多”回归单测），构建服务器集成运行 RUNNER_EXIT=0（46 单元 + 17 集成 + 9 应用单元 = 72 个用例通过）、JVM 排练 normal 与 large-font 各 6 个用例通过（evidence/task-006-integration.json，代码摘要 6fa53977…）；第一轮独立审查 verdict=ready、无阻断项（reviews/006-implementation.md，evidence/task-006-review.json）：7 条声明属实、5 组变异全部红在预言处、独立复跑与绑定证据一致；排练分支（更正数值对话框在 JVM 排练经接口完成同一请求、冲突改走无输入框的界面路径）判定不构成验收期望削弱。IR6-01（README 终态描述滞后）随收口提交回改置 resolved；IR6-02/IR6-03/IR6T-01（info）open 备查，留待下次触碰 apps/android 代码的批次。上一次审查派发因模型限流中断、未成报告，不计轮次；其中间观察引出的修补在本轮独立核实。设备验收（AC-404）由 TASK-008 承担：两处排练分支（更正数值、按旧版本填写日期）须在模拟器上真实走通。done 不代表设备验收通过，AC 状态保持 specified（DEC-011、DEC-022）。",
       "depends_on": [
         "TASK-004",
         "TASK-005"
@@ -312,7 +313,7 @@
         "independent_review"
       ],
       "evidence": [],
-      "note": "blocked：依赖 TASK-005/TASK-006 的界面与设备用例，且需要 Android 模拟器环境（DEC-022）。设备用例随 TASK-005/006 写入 tests/android/device 并在 JVM 排练，本任务只负责在模拟器上出 device 证据、修复可读性缺陷并复验（AC-404）；AC-401 真机仍留 SLC-005。",
+      "note": "blocked：依赖 TASK-005/TASK-006 的界面与设备用例，且需要 Android 模拟器环境（DEC-022）。设备用例随 TASK-005/006 写入 tests/android/device 并在 JVM 排练，本任务只负责在模拟器上出 device 证据、修复可读性缺陷并复验（AC-404）；AC-401 真机仍留 SLC-005。 2026-12-06：TASK-006 done，前置任务已全部完成；仍阻断于环境——需要 Android 模拟器（服务器不装模拟器）。执行时须真实走通两处在 JVM 排练里绕开对话框输入框的路径（更正数值对话框、按旧版本填写日期对话框，见 reviews/006-implementation.md §8 与 tests/android/README.md），并复核 IR6T-01（用例按固定索引定位数值按钮，夹具固定时成立）。",
       "depends_on": [
         "TASK-005",
         "TASK-006"

@@ -55,3 +55,12 @@
 - `specs/tasks.json`：四任务 evidence 引用换为 review-11 / review-4 / review-3 / review-8，备注追加；TASK-002 in_progress → done，TASK-005 blocked → planned（依赖 TASK-002/TASK-003 均已 done）；TASK-007 的 note 承接 IR2-18 复验。定义字段未改（TASKDEF 自 `c55a2ea` 后未变）。
 - `evidence/baseline-check.{json,log}`：EV-SPEC-009，`python3 tools/check_specs.py && python3 -m unittest discover -s tools/tests -v`，门禁 FAIL = 0、检查器自测 36/36，2026-12-05T02:12:40+08:00；上一版 EV-SPEC-008 逐字节归档为 `baseline-check-008.{json,log}`。
 - 非规约文档同步（不在任何摘要内）：`evidence/README.md`（TASK-001/002/003/004 段与规约检查、归档段）、`docs/device-emulator-runbook.md`（§0、§2 现状速查、§4.3 注释、§8-2）、`tests/android/README.md:3`。
+
+## TASK-006 执行与收口（2026-12-06，DEC-022 新门槛下第一个完成的功能任务）
+
+- **实现**：提交链 `aa3108d`（转 in_progress）→ `c04e267`（首版实现）→ … → `3d25be0`（代码 HEAD；其间合并提交 `7aef077` 并入主代理的 `67e516e`），`git diff bf25f67 3d25be0 -- apps/android tests/android` 27 个文件 +2957/−202：待核对列表（分页、去重、刷新中不追加）与核对页（候选逐项采纳/驳回/改填、数值确认/更正/驳回、全部确认、重新识别不覆盖人工结论）、core-api 核对接口与 409 细分、版本冲突刷新提示、返回刷新与「待核对」入口；`ReviewApiTest`（10）、`ReviewIntegrationTest`（2）、`ReviewQueueViewModelTest`（5）、`Slice002DeviceTest` 与设备测试基类抽取。
+- **门槛执行**：完成门槛 = integration + independent_review（DEC-022）。设备用例随任务写入 `tests/android/device` 并在 JVM 排练通过（Robolectric，不是设备证据）；模拟器验收归 TASK-008（AC-404），AC 状态保持 specified。
+- **证据**：`evidence/task-006-integration.json`（构建服务器，代码 3d25be0，RUNNER_EXIT=0，46 单元 + 17 集成 + 9 应用单元 = 72，RESULT PASS；排练 normal/large-font 各 6 个用例，作 supporting_logs）；`evidence/task-006-review.json`（EV-TASK-006-REVIEW-1，verdict ready，无阻断项）。
+- **独立审查过程**：第一次派发因模型限流中断、未成报告（无 verdict，不计轮次）；审查员中断前写下的中间观察（数值驳回文案无用例、运行器注释与断言不一致、待核对列表「加载更多」竞态与重复键）先经 `6964aee`/`e285eee`/`b297052`/`f3fbecd`/`3d25be0` 修补并重新取证，第二次派发（`reviews/006-implementation.md`，日志 `evidence/task-006-review.log`，所审 `cb36bc1`）完成：7 条声明属实、5 组变异全部红在预言处、独立复跑与绑定证据一致、证据 JSON 逐字段为真。审查员对排练分支的判断：不构成验收期望削弱（被验证的行为链在排练中完整走界面；两处对话框输入由 TASK-008 在模拟器上真实执行）。
+- **遗留（均非阻断）**：IR6-01（README 终态描述滞后）随收口提交回改、未经审查员复核；IR6-02（三条无引用字符串资源）、IR6-03（KDoc 错位）、IR6T-01（用例固定索引定位）info open，留待下次触碰 apps/android 代码的批次。两处服务端观察只记录、不在本任务 allowed_paths：`documentDetail` 在 READ COMMITTED 下分语句读取可短暂不一致（测试侧已适配为同时等任务行与资料行）；PATCH 先字段校验再比版本（客户端以 basedOnVersion 的 stale 判断补上「刚被别人改过」提示）。
+- **重绑**：TASK-006 改动 TASK-002/005 共用代码范围，两任务原绑 `e408ff3b…` 的证据过期——同批重绑（进行中，随完成补记）。

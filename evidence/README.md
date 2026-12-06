@@ -31,3 +31,7 @@ toolchain-002.json 与 toolchain-002.log 是 TASK-001 把 embedded-postgres 依�
 TASK-005 的实现提交为 `a221ed5`。当前集成与独立审查记录见 `task-005-integration-005.json`、`task-005-review-005.json`。普通字号和大字号的两份 rehearsal 日志记录同一套界面用例在 JVM 的结果。合成文件来自既有测试 JPEG，网络故障由测试注入。TASK-002 与 TASK-005 共用 Android 代码范围，TASK-002 当前证据已换为 `task-002-integration-005.json`、`task-002-review-005.json`。两项任务的模拟器验收仍分别归入 TASK-007、TASK-008。
 
 51281f4 合并设备测试会话隔离修复后，TASK-002/005 当前证据已更新为代码摘要 e408ff3b…，完整构建与回归日志为 task-005-merge-check.log，增量独立审查 ready。
+
+TASK-006（SLC-002 Android 疑点核对）已产生 integration 与 independent_review 两层证据，任务 done（2026-12-06）：task-006-integration.json/.log（EV-TASK-006-INTEGRATION，layer=integration）是构建服务器上 `node tests/android/run-integration.mjs` 的结果（代码 HEAD 3d25be0：46 单元 + 17 集成 + 9 应用单元 = 72，失败 0、跳过 0，写入增量一致，RESULT PASS），cases 只声明 AC-102/110/120，不代表真机或模拟器；task-006-rehearsal-normal.log / -large-font.log 是同一次 `run-device.mjs --rehearse` 两模式的 JVM 排练（Robolectric，不是设备证据，只作 supporting_logs）。task-006-review.json/.log 与 reviews/006-implementation.md 是第一轮独立审查（claude-sonnet-5-5，verdict ready，无阻断项；IR6-01 随收口提交回改置 resolved，IR6-02/IR6-03/IR6T-01 为 info open）。上一次审查派发因模型限流中断、未成报告，不计轮次；其中间观察引出的修补在本轮独立核实。AC-102/110/120/404 状态保持 specified，模拟器验收由 TASK-008 承担。
+
+2026-12-06 TASK-006 改动了 TASK-002/005 共用的 Android 代码范围（apps/android/、tests/android/），两任务原绑 e408ff3b… 的证据过期，收口时同批重绑（重绑记录见下文，随重绑完成补记）。

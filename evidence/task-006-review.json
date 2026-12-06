@@ -1,0 +1,80 @@
+{
+  "id": "EV-TASK-006-REVIEW-1",
+  "layer": "independent_review",
+  "task": "TASK-006",
+  "spec_digest": "23993a920997f746f3c2fbb14809a311c8465945625226da19dd1a498f59f416",
+  "code_digest": "6fa53977b57fdba422c47c4238bf824abdedf0689bf42f10f325275e31f3f270",
+  "cases": [
+    "AC-102",
+    "AC-110",
+    "AC-120"
+  ],
+  "command": "第一轮实现审查（所审 cb36bc1，代码 3d25be0，基线 bf25f67）：三项摘要在干净导出上复算（--digest / --task-digest / --code-digest TASK-006）；主代理 7 条声明逐条核实（AC-110 重跑契约与「已驳回观察值不出现在结果集」、客户端 409 细分与幂等、PATCH 先校验再比版本下的 stale 判断、排练分支是否削弱验收、两处服务端观察、其他、中断审查修补 a/b/c）；增量 27 个文件逐文件审查（含未审合并提交 67e516e）；测试审查与 5 组变异验证（去 stale 判断 / VERSION_CONFLICT 误映射 / 数值驳回文案套用字段文案 / loadMore 去重与 loading 守卫各删一处 / 运行器终态期望改 1,3,4，全部红在预言处）；服务器一次性克隆 /home/fhdev/fh-rev-t6 独立复跑 node tests/android/run-integration.mjs（RUNNER_EXIT=0，72 PASSED，用例标题与绑定日志逐一一致）与 node tests/android/run-device.mjs --rehearse --mode normal（REHEARSE_EXIT=0，6/6）；本机 /tmp/fh-clean 服务端 npm run build + test:contract 4/4 + test:integration 43/43；证据 JSON 逐字段核对；完整命令与退出码见日志（64 行）",
+  "exit_code": 0,
+  "output_path": "evidence/task-006-review.log",
+  "timestamp": "2026-12-06T20:52:08+08:00",
+  "environment": "本机 Linux x86_64（1 CPU，无 Java/Android SDK：只读核对、摘要复算、门禁与 /tmp/fh-clean 上的服务端回归）；构建服务器 Linux x86_64（fhdev 用户）：JDK 17、Gradle 8.14.3 / AGP 8.13.2 / Kotlin 2.2.21、Android SDK 36（仅 JVM 测试，无真机/模拟器）、Node v24.22.3、PostgreSQL（embedded-postgres，仅测试）；一次性克隆 /home/fhdev/fh-rev-t6（自 /opt/family-health，detach cb36bc1），用完即删；受跟踪文件全程零改动（仅新建 reviews/006-implementation.md 与本日志）",
+  "reviewer": "claude-sonnet-5-5 via T3 delegate，独立于实现代理（主代理 pi/glm-5.4）",
+  "verdict": "ready",
+  "previous_review": null,
+  "previous_record": null,
+  "findings": [
+    {
+      "id": "IR6-01",
+      "severity": "medium",
+      "blocking": false,
+      "status": "resolved",
+      "title": "tests/android/README.md 终态描述与运行器断言不一致",
+      "detail": "README 写「资料 3 份在档且版本为 1/3/4、核对用例的数值 4 条已确认」，而 run-device.mjs 的 [db] 断言为版本 1,3,5 且 observations 为 confirmed 4 + dismissed 1（已驳回一条未提）。系中断审查修补（版本 4→5、新增界面驳回）漏改文档，TASK-008 执行者按 README 预期会误判。",
+      "recommendation": "收口提交把 README 该行改为「版本为 1/3/5、核对用例的数值 4 条已确认 + 1 条已驳回」。",
+      "evidence": "reviews/006-implementation.md §7；evidence/task-006-review.log；tests/android/run-device.mjs [db] 终态断言（变异 5 交叉实证）",
+      "disposition": "主代理在收口提交回改 tests/android/README.md 该行（.md 不进代码摘要，CODE 6fa53977… 不变）；未经审查员复核，下次触碰该文件或 TASK-008 审查时复核。",
+      "review_rounds": [
+        1
+      ]
+    },
+    {
+      "id": "IR6-02",
+      "severity": "info",
+      "blocking": false,
+      "status": "open",
+      "title": "三条新增字符串资源无引用",
+      "detail": "review_confirmed、review_unknown、review_patient_required 在 apps/android 源码中零引用（只在 strings.xml 出现）。",
+      "recommendation": "下次触碰时删除或注明保留原因。",
+      "evidence": "reviews/006-implementation.md §7；evidence/task-006-review.log",
+      "disposition": "留待下次触碰 apps/android 代码的批次一并处理（范围内任何代码改动都会作废当前证据，需重新取证与审查）；不影响行为。",
+      "review_rounds": [
+        1
+      ]
+    },
+    {
+      "id": "IR6-03",
+      "severity": "info",
+      "blocking": false,
+      "status": "open",
+      "title": "DocumentReviewScreen.kt「更正数值」KDoc 错位",
+      "detail": "「更正数值：数值必填……」的 KDoc 描述的是 CorrectDialog，却紧贴 Dismissal 类声明，未附着任何声明。",
+      "recommendation": "挪到 CorrectDialog 上方。",
+      "evidence": "reviews/006-implementation.md §7；evidence/task-006-review.log",
+      "disposition": "同 IR6-02，留待下次触碰 apps/android 代码的批次；纯注释。",
+      "review_rounds": [
+        1
+      ]
+    },
+    {
+      "id": "IR6T-01",
+      "severity": "info",
+      "blocking": false,
+      "status": "open",
+      "title": "Slice002DeviceTest 以固定索引定位数值按钮",
+      "detail": "click(clickables(\"驳回\")[3]) 等按「3 个候选字段 + 2 条数值」的位置顺序取按钮，依赖夹具恒有 3 个字段候选；注释已说明，夹具固定时正确，夹具变化会静默点错对象。",
+      "recommendation": "可选：按行内文字组合定位，或在夹具变更检查单里记一笔。",
+      "evidence": "reviews/006-implementation.md §7；evidence/task-006-review.log",
+      "disposition": "夹具固定时不触发；TASK-008 审查或夹具变更时复核。",
+      "review_rounds": [
+        1
+      ]
+    }
+  ],
+  "note": "TASK-006 第一轮独立审查（reviews/006-implementation.md）：待核对列表与核对页（候选逐项采纳/驳回/改填、数值确认/更正/驳回、全部确认、重新识别不覆盖人工结论）、core-api 核对接口与 409 细分、版本冲突刷新提示对切片 002 规约、openapi 契约与 AC-102/110/120 逐项对齐；7 条声明全部属实；未经审查的合并提交与中断审查引出的修补均独立核实未引入问题；排练分支（更正数值经接口完成同一请求并重新进入页面核对显示、「按旧版本写入」的冲突改走无输入框的界面路径）被判定不构成验收期望削弱——被验证的行为链在排练中完整走界面，对话框输入由 TASK-008/AC-404 在模拟器上真实执行；变异 5 组全部红在预言处；独立复跑与绑定证据一致；证据 JSON 真实且绑定当前摘要；无假 PASS/假证据、规约硬矛盾或硬规则违反。verdict ready，无阻断项；4 条 findings：IR6-01（medium，README 终态描述滞后）随收口提交回改置 resolved（未经审查员复核）；IR6-02/IR6-03/IR6T-01（info）open 备查，留待下次触碰 apps/android 代码的批次。上一次审查派发因模型限流中断、未成报告，不计审查轮次；其中间观察引出的修补（6964aee/e285eee/b297052/f3fbecd/3d25be0）在本轮独立核实。只代表实现代码与证据的独立审查：done 不代表设备验收通过，AC-102/110/120/404 状态保持 specified；模拟器验收由 TASK-008 承担（DEC-011、DEC-022）。"
+}
