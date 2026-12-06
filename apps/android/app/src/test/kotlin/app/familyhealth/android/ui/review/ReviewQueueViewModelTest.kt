@@ -3,6 +3,7 @@ package app.familyhealth.android.ui.review
 import app.familyhealth.android.AppContainer
 import app.familyhealth.core.ApiError
 import app.familyhealth.core.Session
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
@@ -19,6 +20,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
 import java.util.concurrent.TimeUnit
 
 /** 把列表里的资料按夹具编号列出（夹具 id 的末 12 位）。 */
@@ -31,7 +33,9 @@ private fun json(body: String) = MockResponse().setResponseCode(200).setBody(bod
  * 追加下一页并推进游标；两页里出现同一份资料时只保留一条（列表以 id 作键，重复会让列表崩溃）；
  * 刷新进行中不追加（旧游标的页会混进刚刷新出来的列表）；“加载更多”还没回来就开始了刷新，这一页不再追加。
  * 主线程换成可手动推进的测试调度器；网络请求由真实线程发往假服务端。
+ * 用 Robolectric 运行：OkHttp 初始化时会探测 Android 平台（android.util.Log），纯 JVM 下会报“not mocked”。
  */
+@RunWith(AndroidJUnit4::class)
 class ReviewQueueViewModelTest {
     private val scheduler = TestCoroutineScheduler()
     private val main = StandardTestDispatcher(scheduler)
