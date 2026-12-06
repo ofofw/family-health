@@ -236,7 +236,8 @@ class Slice002DeviceTest : DeviceTestSupport() {
 
         // ---- 多人同时核对之二：别人又改了一次（版本 4 → 5），自己再按旧版本写入 → 409 版本冲突、不写入，刷新后提示并保留已有结论 ----
         memberApi.patch(docId, 4, ReviewField.INSTITUTION to FieldAction.set("妇幼保健院"))
-        assertButtons("改选", 2) // 归属成员、已采纳的资料类型
+        assertButtons("改选", 2) // 归属成员、已采纳的资料类型（单选）
+        assertButtons("改填", 1) // 别人采纳后的医疗机构（填写）
         if (Rehearsal.active) {
             // JVM 排练不能操作对话框里的输入框（Robolectric 下对话框里的输入框让 Compose 永不空闲；排练限制，不是产品问题）：
             // 同一冲突改走没有输入框的界面路径——按旧版本“改选”资料类型（单选对话框），同样经界面的 409 处理；填写日期的界面路径在真机执行

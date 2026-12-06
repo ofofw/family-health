@@ -124,6 +124,7 @@
     <string name="review_dismiss_confirm_action">确认驳回</string>
     <string name="review_observation_dismiss_text">驳回后这条数值不再出现在待核对里，也不进入趋势与摘要；原件仍保留，随时可以翻看。</string>
     <string name="review_change_action">改选</string>
+    <string name="review_refill_action">改填</string>
     <string name="review_fill_action">填写</string>
     <string name="review_choose_action">选择</string>
     <string name="review_confirm_action">确认</string>
