@@ -249,7 +249,7 @@
       "evidence": [
         "evidence/task-006-integration.json"
       ],
-      "note": "in_progress：实现与测试已提交（b297052，含首轮审查派发中断前暴露问题的修补），服务器集成运行 RUNNER_EXIT=0（67 个单元/集成用例通过），JVM 排练 normal 与 large-font 各 6 个用例通过；待独立审查后转 done。设备验收（AC-404）由 TASK-008 承担，不作本任务完成门槛（DEC-022）。",
+      "note": "in_progress：实现与测试已提交（3d25be0，含首轮审查派发中断前暴露问题的修补与待核对列表“加载更多”回归单测），服务器集成运行 RUNNER_EXIT=0（72 个单元/集成用例通过），JVM 排练 normal 与 large-font 各 6 个用例通过；待独立审查后转 done。设备验收（AC-404）由 TASK-008 承担，不作本任务完成门槛（DEC-022）。",
       "depends_on": [
         "TASK-004",
         "TASK-005"
