@@ -1,0 +1,60 @@
+TASK-002/005 重绑审查（reviews/002-implementation-9.md 与 reviews/005-rebind-t6.md）命令与退出码汇总
+审查日期：2026-12-06（+08:00）。审查员：claude-sonnet-5-5 via T3 delegate（独立于实现代理）。
+本机 /workspace/t3dev/family-health @ 500bc96e6b8c2b1e0c0ce3accbbeac420d2edd2a（工作树干净，未修改任何受跟踪文件）。
+
+== 一、本机（只读：git / python3 tools/check_specs.py）==
+git status --short                                                     → 无受跟踪文件改动（仅既有未跟踪目录）
+git rev-parse HEAD                                                     → 500bc96e6b8c2b1e0c0ce3accbbeac420d2edd2a  EXIT=0
+git rev-parse 3d25be0                                                  → 3d25be01dfcc18f5d8765cab234a55900fa04b81  EXIT=0
+git log --oneline bf25f67..3d25be0                                     → 24 个提交（含合并 7aef077 并入 67e516e）  EXIT=0
+git diff --stat bf25f67 3d25be0 -- apps/android tests/android          → 27 files changed, 2957 insertions(+), 202 deletions(-)  EXIT=0
+git diff --name-status bf25f67 3d25be0 -- apps/android tests/android   → 27 个文件清单（与审查输入一致；其中不含 PatientListController.kt 与 InputValidation.kt）  EXIT=0
+git diff --stat bf25f67 3d25be0 -- services tests/integration specs/contracts → 空输出（零改动）  EXIT=0
+git diff bf25f67 3d25be0 -- core-api/{ApiError,Model,HttpFamilyApi}.kt → 逐 hunk 过目（401/404/422/400 逐字未动；409 按 code 细分，else 兜底 IdempotencyConflict 不变）  EXIT=0
+git diff bf25f67 3d25be0 -- core-api/{PatientListController,InputValidation}.kt → 空输出（零改动）  EXIT=0
+git diff bf25f67 3d25be0 -- ui/{AppRoot,components,FamilyScreen,Intake,PatientScreen}.kt / strings.xml / DocumentApi.kt → 逐 hunk 过目  EXIT=0
+git show bf25f67:tests/android/device/.../Slice001DeviceTest.kt        → 重构前全文（5 用例），与现行 Slice001DeviceTest.kt + DeviceTestSupport.kt 逐断言比对  EXIT=0
+git show a221ed5:tests/android/device/.../Slice001DeviceTest.kt        → TASK-005 时代 ac119 用例对照  EXIT=0
+git grep -n accessGeneration bf25f67 -- apps/android                   → 会话失效代次机制前后逐行一致（仅行号位移）  EXIT=0
+git show 51281f4 / git show 2f471da                                    → CLEAR_TASK 会话隔离修复内容确认（launchApp 的 FLAG_ACTIVITY_CLEAR_TASK 与 @Before disconnect，现均在 DeviceTestSupport 原样保留）  EXIT=0
+python3 tools/check_specs.py --code-digest TASK-002                    → 6fa53977b57fdba422c47c4238bf824abdedf0689bf42f10f325275e31f3f270  EXIT=0
+python3 tools/check_specs.py                                           → 8 FAIL，全部为「TASK-002/TASK-005 缺当前代码证据」（4+4，与重绑前门禁现状一致）  EXIT=0
+python3 -c json.load（evidence/task-00{2,5}-{integration,review}-005.json）→ 四份绑定记录 code_digest 均为 e408ff3b…（bf25f67 基线）  EXIT=0
+evidence/task-006-integration.log 结构化核对                            → 单元 46（HttpFamilyApiTest 11 + IdempotentCreateTest 5 + InputValidationTest 8 + PatientListControllerTest 11 + ReviewApiTest 10）+ 集成 17（Slice001IntegrationTest 14 + IntakeIntegrationTest 1 + ReviewIntegrationTest 2）+ 应用单元 9（CurrentCreateTest 4 + ReviewQueueViewModelTest 5）= 72 全 PASSED、RESULT PASS、RUNNER_EXIT=0  EXIT=0
+
+== 二、构建服务器一次性克隆（root@1.15.62.20，全部经 sudo -u fhdev -H，只动手在克隆内）==
+df -h /home                                                            → 2.7G 可用
+sudo -u fhdev -H git clone -q /opt/family-health /home/fhdev/fh-rev-t25 && cd … && sudo -u fhdev -H git checkout -q --detach 500bc96e6b8c2b1e0c0ce3accbbeac420d2edd2a && git rev-parse HEAD
+                                                                       → 500bc96e6b8c2b1e0c0ce3accbbeac420d2edd2a  EXIT=0
+cd tests/integration && sudo -u fhdev -H env PATH=/opt/node-v24.22.3-linux-x64/bin:$PATH npm ci --silent     → NPM_CI_INTEGRATION_EXIT=0
+cd ../../services/api && … npm ci --silent                                                                  → NPM_CI_API_EXIT=0
+… npm run build                                                                                             → API_BUILD_EXIT=0
+-- 基线排练（未变异）--
+cd /home/fhdev/fh-rev-t25 && sudo -u fhdev -H env JAVA_HOME=/opt/jdk-17 ANDROID_HOME=/opt/android-sdk ANDROID_SDK_ROOT=/opt/android-sdk PATH=/opt/node-v24.22.3-linux-x64/bin:/opt/jdk-17/bin:/usr/bin:/bin node tests/android/run-device.mjs --rehearse --mode normal
+                                                                       → REHEARSE_EXIT=0；Slice001DeviceTest 5 + Slice002DeviceTest 1 全 PASSED；RESULT PASS（与 evidence/task-006-rehearsal-normal.log 一致）
+-- 变异 1（诊断：基类触控阈值 48→100dp；UI 侧同步把 PatientRow 行高压到 24dp 以探测触控边界来源）--
+sudo -u fhdev -H python3（DeviceTestSupport.kt: MIN_TOUCH = 48.dp → 100.dp）                      → DIAG_THRESHOLD_APPLIED  EXIT=0
+sudo -u fhdev -H python3（FamilyScreen.kt:203 PatientRow .heightIn(min = 56.dp) → .heightIn(max = 24.dp)）→ M1A_APPLIED  EXIT=0
+… node tests/android/run-device.mjs --rehearse --mode normal           → REHEARSE_EXIT=4；6 用例 3 PASSED 3 FAILED；RESULT FAIL (4)
+  红点（均在 DeviceTestSupport.assertTouchTargetAtLeast48dp 的 fail，调用点 Slice001DeviceTest.kt:124 / :247 与 Slice002DeviceTest.kt:134）：
+    ✗ ac003_ac004_list_paging_detail_and_create   实际 411.0 x 48.0.dp（种子患者01 行；布局 size=1233x72px≈23dp，触控边界被 Material3 扩展回 48dp）
+    ✗ ac401_invalid_credential_is_explained_and_can_be_corrected   实际 58.0 x 56.0.dp（「重试」按钮）
+    ✗ ac102_ac110_ac120_reviewPage_confirmsCandidatesOneByOne      实际 411.0 x 88.0.dp（待核对入口行）
+  控制组 ac005_random、ac005_foreign、ac119（无触控断言用例）保持 PASSED
+  结论：material3 1.4.0 无 enforcement CompositionLocal（unzip -l classes.jar | grep MinimumInteractive → 仅 MinimumInteractiveModifier 等，无 LocalMinimumInteractiveModeEnforcement），clickable 触控边界 ≥48dp 为框架级兜底 → 产品侧布局变异无法把触控目标压到 <48dp
+-- 变异 2（m1b 对照：提示词字面的断言空操作，UI 压小保留）--
+sudo -u fhdev -H python3（DeviceTestSupport.kt: assertTouchTargetAtLeast48dp 函数体清空为注释）    → M1B_APPLIED_V2 body emptied  EXIT=0
+  （第一次尝试以「函数体开头 return」实现 → Kotlin 编译错「Variable 'height'/'width' must be initialized」→ compileDebugUnitTestKotlin FAILED，REHEARSE_EXIT=2，RESULT FAIL (2)；系变异写法被确定性初始化检查拦下，非用例行为，改为整体清空后重跑）
+… node tests/android/run-device.mjs --rehearse --mode normal           → REHEARSE_EXIT=0；6/6 PASSED；RESULT PASS
+  结论：同样的 UI 状态，断言生效时红（变异 1）、空操作后绿（变异 2）→ 红确实归因于基类断言；证明重构后基类触控断言对 TASK-002 用例（ac003_ac004、ac401）真实执行、阈值真实参与比较、能红
+-- 变异 3（m2：TASK-005 范围，去掉上传项的 prepared 原件冻结，即第一轮审查修复的反向回归）--
+sudo -u fhdev -H git checkout -- tests/android/device/…/DeviceTestSupport.kt（克隆内恢复基类）     → EXIT=0
+sudo -u fhdev -H python3（Intake.kt: 「val data = item.prepared ?: withContext(Dispatchers.IO) { prepare(ctx, item.uri, file) }.also { item.prepared = it }」→「val data = withContext(Dispatchers.IO) { prepare(ctx, item.uri, file) }」）→ M2_APPLIED  EXIT=0
+… node tests/android/run-device.mjs --rehearse --mode normal           → REHEARSE_EXIT=4；Slice001 4 PASSED + ac119_batch_retry_then_delete_and_restore FAILED；RESULT FAIL (4)
+  红点：ac119 ComposeTimeoutException: Condition still not satisfied after 15000 ms（重试需重新读取已被用例删除的 fixture URI → 归档失败，两份文件在档断言不成立）；其余用例全绿
+  结论：重绑后的排练套件仍咬 TASK-005 当年修复的核心行为（重试冻结原件、不得重新读取 URI）
+== 三、清理 ==
+rm -rf /home/fhdev/fh-rev-t25 /tmp/rev-t25-*；ls /home/fhdev/ /tmp/ | grep rev-t25 → 无输出（已删净）；df -h / → 2.7G（回到审查前水位）
+本机 /tmp 无 rev-t25-*（ls | grep rev-t25 无输出）
+本机未运行任何 Gradle（无 Java/Android SDK）；主仓库零改动（git status 复核无受跟踪文件改动）
+本轮未独立复跑 node tests/android/run-integration.mjs（72 用例集成层全量运行）：采信 evidence/task-006-review.log 第 5 节的独立复跑记录（RUNNER_EXIT=0、72 PASSED、逐用例标题比对一致）——理由：同一代码摘要上该复跑已完成且逐用例核对，磁盘（2.7G）与时长约束下把一次性克隆的额度优先用于变异验证；作为补偿，本轮基线排练（REHEARSE_EXIT=0，6/6）已在自建一次性克隆上独立复现运行器与测试套件在 500bc96 树上的正常工作。

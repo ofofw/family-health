@@ -31,6 +31,6 @@ python3 -m unittest discover -s tools/tests -v
 
 现有产品原型和旧开发规格保留在工作区 output，作为设计输入和历史证据。发生冲突时先按当前用户意图修订规约，不能把旧原型行为当作新实现的规范。
 
-服务端 SLC-001/SLC-002 的全部 21 个操作已由 TASK-001/003/004 实现并各有三层证据（夹具身份、本地目录存储、替身识别：不代表真实登录、真实 OCR 识别质量或真机）。下一步：TASK-005/006（Android 批量收纳、疑点核对）的前置是 TASK-002，TASK-002 等 AC-403 模拟器三模式证据。DEC-003 已定为腾讯云；DEC-005（登录方式）、DEC-007（有效期）仍 open，不阻断本地实现与集成测试，但阻断真实部署；不得用测试认证替身证明真实登录已经验收。其他功能先保持边界规约，轮到实现时再细化契约和用例。变更历史见 changes/。
+服务端 SLC-001/SLC-002 的全部 21 个操作已由 TASK-001/003/004 实现并各有三层证据（夹具身份、本地目录存储、替身识别：不代表真实登录、真实 OCR 识别质量或真机）。Android 侧 TASK-002（SLC-001 客户端首切片）、TASK-005（批量收纳）、TASK-006（疑点核对）已按 DEC-022 的门槛（integration + independent_review）完成，三任务证据绑在同一代码摘要；设备用例已随任务写入并只在 JVM 排练通过，模拟器验收尚未做——下一步 TASK-007（AC-403）与 TASK-008（AC-404）需要 Android 模拟器环境（构建服务器不装模拟器，DEC-020）。DEC-003 已定为腾讯云；DEC-005（登录方式）、DEC-007（有效期）仍 open，不阻断本地实现与集成测试，但阻断真实部署；不得用测试认证替身证明真实登录已经验收。其他功能先保持边界规约，轮到实现时再细化契约和用例。变更历史见 changes/。
 
-最近一次规约检查记录：[实际检查输出](evidence/baseline-check.log)与[快照记录](evidence/baseline-check.json)；规约摘要与检查器测试数以该记录为准（EV-SPEC-008，TASK-004 收口：PASS + 36 项检查器测试；规约摘要自 CHG-007 起未变）。工具链事实验证见 [toolchain-002](evidence/toolchain-002.json)。历史快照记录归档为 baseline-check-001~007。
+最近一次规约检查记录：[实际检查输出](evidence/baseline-check.log)与[快照记录](evidence/baseline-check.json)；规约摘要与检查器测试数以该记录为准（EV-SPEC-010，TASK-006 收口：PASS + 36 项检查器测试；规约摘要自 CHG-008 起未变）。工具链事实验证见 [toolchain-002](evidence/toolchain-002.json)。历史快照记录归档为 baseline-check-001~009。

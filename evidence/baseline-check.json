@@ -1,5 +1,5 @@
 {
-  "id": "EV-SPEC-009",
+  "id": "EV-SPEC-010",
   "layer": "spec_check",
   "task": null,
   "spec_digest": "23993a920997f746f3c2fbb14809a311c8465945625226da19dd1a498f59f416",
@@ -9,7 +9,7 @@
   "command": "python3 tools/check_specs.py && python3 -m unittest discover -s tools/tests -v",
   "exit_code": 0,
   "output_path": "evidence/baseline-check.log",
-  "timestamp": "2026-12-05T02:12:40+08:00",
+  "timestamp": "2026-12-06T21:48:18+08:00",
   "environment": "Python 3.12.3 on Linux; no product service or device",
-  "note": "CHG-008（Android 设备验收与功能任务解绑、幂等重放读法澄清与解析器口径钉住，DEC-022）收口后的规约检查与 36 项检查器测试（检查器本体自 CHG-006 起未改）。规约批次 c55a2ea 使 SPEC 摘要由 6f0bffd4… 变为 23993a92…、TASKDEF 由 762973e9… 变为 bddf222b…；仅测试的实现提交 ff807f2 使 TASK-001/003/004 范围 code_digest 变为 0ffddea6…（TASK-002/005~008 范围 2cab66ef… 不变）。全部证据重绑并经独立审查：两份切片就绪记录重绑 + rebind_ready 复核；task-001/003/004 的 contract/integration 在干净检出 ff807f2 同一次运行重绑（契约 4/4、集成 43/43）；task-002-integration 在服务器工作克隆干净检出 ff807f2 重跑（36+14+4，RESULT PASS）；独立审查记录换绑为 task-001-review-11.json（第十一轮）、task-003-review-4.json（第四轮）、task-004-review-3.json（第三轮）、task-002-review-8.json（第八轮），均 ready、0 阻断。TASK-002 转 done（完成门槛 integration + independent_review），TASK-005 由 blocked 转 planned；TASK-007/TASK-008（模拟器设备验收 AC-403/AC-404）blocked 等模拟器环境。门禁 FAIL 归零；上一版 EV-SPEC-008 已归档为 baseline-check-008.*。不是 AC 产品验收通过：45 个 AC 状态全部保持 specified，真实 OCR 识别质量与任何 Android 设备行为均未验证。"
+  "note": "TASK-006（SLC-002 Android 疑点核对）实现、独立审查与收口后的规约检查与 36 项检查器测试（检查器本体自 CHG-006 起未改）。规约摘要自 CHG-008 起未变（SPEC 23993a92…、TASKDEF bddf222b…），本记录只因任务运行态变化而重跑：TASK-006 由 in_progress 转 done（实现提交 3d25be0，构建服务器集成运行 72 个单元/集成用例通过 + 第一轮独立审查 ready、无阻断项）；TASK-002/005 因与 TASK-006 共用 Android 代码范围而重绑（同一次运行 integration-10 + 增量独立审查均 ready），三任务代码摘要同为 6fa53977…；TASK-007/TASK-008（模拟器设备验收 AC-403/AC-404）blocked 等模拟器环境。门禁 FAIL 归零；上一版 EV-SPEC-009 已逐字节归档为 baseline-check-009.*。不是 AC 产品验收通过：45 个 AC 状态全部保持 specified，真实 OCR 识别质量与任何 Android 设备行为均未验证。"
 }

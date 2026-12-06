@@ -16,9 +16,9 @@ TASK-002（SLC-001 Android 客户端首切片）已产生 integration 与 indepe
 
 独立审查另保存 findings 和 reviewer，不能仅用一个 exit_code 自证；日志语义、来源及是否独立仍需人工或独立Agent核验。此目录不保存真实患者资料、凭证或完整模型输入。
 
-baseline-check-003.json 与 baseline-check-003.log 是 CHG-003 重绑（digest 82fffdbb…）时的归档记录，baseline-check-004.json 与 baseline-check-004.log 是 CHG-004 重绑（digest 1725eccf…）时的归档记录，baseline-check-005.json 与 baseline-check-005.log 是 CHG-005 重绑（digest 65e2ef64…）时的归档记录，baseline-check-006/007/008.* 分别是 CHG-006 收口（f0a03e04…）、CHG-007 收口（6f0bffd4…）、TASK-004 收口（EV-SPEC-008，仍 6f0bffd4…）时的归档记录，均已过期，仅供追溯。
+baseline-check-003.json 与 baseline-check-003.log 是 CHG-003 重绑（digest 82fffdbb…）时的归档记录，baseline-check-004.json 与 baseline-check-004.log 是 CHG-004 重绑（digest 1725eccf…）时的归档记录，baseline-check-005.json 与 baseline-check-005.log 是 CHG-005 重绑（digest 65e2ef64…）时的归档记录，baseline-check-006/007/008.* 分别是 CHG-006 收口（f0a03e04…）、CHG-007 收口（6f0bffd4…）、TASK-004 收口（EV-SPEC-008，仍 6f0bffd4…）时的归档记录；baseline-check-009.* 是 CHG-008 收口（EV-SPEC-009，digest 23993a92…，与当前摘要相同、仅任务运行态已变）时的归档记录。均已过期，仅供追溯。
 
-baseline-check.json 与 baseline-check.log 是本轮实际规约检查记录（EV-SPEC-009，CHG-008 收口，digest 23993a92…、TASKDEF bddf222b…，PASS + 36 项检查器测试），layer为spec_check、task为空、cases为空，不能用于把任何产品任务或AC场景标为完成。
+baseline-check.json 与 baseline-check.log 是本轮实际规约检查记录（EV-SPEC-010，TASK-006 收口，digest 23993a92…、TASKDEF bddf222b…，PASS + 36 项检查器测试），layer为spec_check、task为空、cases为空，不能用于把任何产品任务或AC场景标为完成。
 
 baseline-check-001.json 与 baseline-check-001.log 是 CHG-002 之前、规约快照 3ae958d1… 的归档记录，已过期，仅供追溯，不能支撑任何当前状态。
 
@@ -28,10 +28,10 @@ toolchain-002.json 与 toolchain-002.log 是 TASK-001 把 embedded-postgres 依�
 
 切片就绪审查不在本目录：reviews/001-slice-readiness.json（SLC-001）与 reviews/002-slice-readiness.json（SLC-002）绑定 spec_digest 与 task_definitions_digest，报告分别为 reviews/001-slice-readiness-*.md 与 reviews/002-slice-readiness.md；规约任一变化即过期，重绑 history 记在 JSON 内。
 
-TASK-005 的实现提交为 `a221ed5`。当前集成与独立审查记录见 `task-005-integration-005.json`、`task-005-review-005.json`。普通字号和大字号的两份 rehearsal 日志记录同一套界面用例在 JVM 的结果。合成文件来自既有测试 JPEG，网络故障由测试注入。TASK-002 与 TASK-005 共用 Android 代码范围，TASK-002 当前证据已换为 `task-002-integration-005.json`、`task-002-review-005.json`。两项任务的模拟器验收仍分别归入 TASK-007、TASK-008。
+TASK-005 的实现提交为 `a221ed5`。51281f4 合并后的记录为 `task-005-integration-005.json`、`task-005-review-005.json`；2026-12-06 TASK-006 改动共用代码范围后重绑，当前记录为 `task-005-integration-t6.json`、`task-005-review-t6.json`（见下文）。普通字号和大字号的两份 rehearsal 日志记录同一套界面用例在 JVM 的结果。合成文件来自既有测试 JPEG，网络故障由测试注入。TASK-002 与 TASK-005 共用 Android 代码范围，TASK-002 当时的证据为 `task-002-integration-005.json`、`task-002-review-005.json`，现亦已重绑（见下文）。两项任务的模拟器验收仍分别归入 TASK-007、TASK-008。
 
-51281f4 合并设备测试会话隔离修复后，TASK-002/005 当前证据已更新为代码摘要 e408ff3b…，完整构建与回归日志为 task-005-merge-check.log，增量独立审查 ready。
+51281f4 合并设备测试会话隔离修复后，TASK-002/005 当时的证据更新为代码摘要 e408ff3b…，完整构建与回归日志为 task-005-merge-check.log，增量独立审查 ready。
 
 TASK-006（SLC-002 Android 疑点核对）已产生 integration 与 independent_review 两层证据，任务 done（2026-12-06）：task-006-integration.json/.log（EV-TASK-006-INTEGRATION，layer=integration）是构建服务器上 `node tests/android/run-integration.mjs` 的结果（代码 HEAD 3d25be0：46 单元 + 17 集成 + 9 应用单元 = 72，失败 0、跳过 0，写入增量一致，RESULT PASS），cases 只声明 AC-102/110/120，不代表真机或模拟器；task-006-rehearsal-normal.log / -large-font.log 是同一次 `run-device.mjs --rehearse` 两模式的 JVM 排练（Robolectric，不是设备证据，只作 supporting_logs）。task-006-review.json/.log 与 reviews/006-implementation.md 是第一轮独立审查（claude-sonnet-5-5，verdict ready，无阻断项；IR6-01 随收口提交回改置 resolved，IR6-02/IR6-03/IR6T-01 为 info open）。上一次审查派发因模型限流中断、未成报告，不计轮次；其中间观察引出的修补在本轮独立核实。AC-102/110/120/404 状态保持 specified，模拟器验收由 TASK-008 承担。
 
-2026-12-06 TASK-006 改动了 TASK-002/005 共用的 Android 代码范围（apps/android/、tests/android/），两任务原绑 e408ff3b… 的证据过期，收口时同批重绑（重绑记录见下文，随重绑完成补记）。
+2026-12-06 TASK-006 收口重绑：TASK-006 改动了 TASK-002/005 共用的 Android 代码范围（apps/android/、tests/android/），两任务原绑 e408ff3b… 的证据过期。integration 层两任务绑到同一次运行——`task-002-integration-t6.json` / `task-005-integration-t6.json`（EV-TASK-002/005-INTEGRATION-T6，日志共用 `evidence/task-006-integration.log`：72 用例含 TASK-002 全部 53 个单元/集成用例与 TASK-005 的验收锚点用例，排练日志只作 supporting_logs）。independent_review 层是同一次派发的增量审查（claude-sonnet-5-5，均 ready、无阻断项）：`task-002-review-9.json`（EV-TASK-002-REVIEW-9，第九轮，报告 `reviews/002-implementation-9.md`）与 `task-005-review-t6.json`（EV-TASK-005-REVIEW-T6，报告 `reviews/005-rebind-t6.md`），共用日志 `evidence/task-0025-rebind-t6.log`（服务器一次性克隆上的基线排练与三组变异）。结论：两任务既有验收断言与审查结论未被削弱，重构为 `DeviceTestSupport` 基类属等价搬迁，67e516e 是让 ac119 在真机可执行的修复；IR2-19/20 改挂起到 TASK-007。两任务代码摘要均为 6fa53977…；旧记录（-005 系列、task-002-review-8 及更早）绑旧摘要，仅作追溯。

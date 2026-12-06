@@ -1,0 +1,23 @@
+{
+  "task": "TASK-005",
+  "spec_digest": "23993a920997f746f3c2fbb14809a311c8465945625226da19dd1a498f59f416",
+  "code_digest": "6fa53977b57fdba422c47c4238bf824abdedf0689bf42f10f325275e31f3f270",
+  "cases": [
+    "AC-107",
+    "AC-114",
+    "AC-119"
+  ],
+  "timestamp": "2026-12-06T20:23:25+08:00",
+  "exit_code": 0,
+  "id": "EV-TASK-005-INTEGRATION-T6",
+  "layer": "integration",
+  "command": "node tests/android/run-integration.mjs; node tests/android/run-device.mjs --rehearse --mode normal; node tests/android/run-device.mjs --rehearse --mode large-font",
+  "output_path": "evidence/task-006-integration.log",
+  "environment": "构建服务器 fhdev 工作区 /home/fhdev/fh-android-work（detach 3d25be0，工作区干净）：JDK 17、Gradle 8.14.3 / AGP 8.13.2 / Kotlin 2.2.21 / Compose BOM 2025.12.01、Android SDK 36（仅 JVM 测试，无真机/模拟器）、Node v24.22.3、真实 services/api + embedded PostgreSQL（全新数据库）与合成身份。集成运行 RUNNER_EXIT=0：46 个客户端单元、17 个集成、9 个应用单元（4 个界面状态 + 5 个待核对列表 ViewModel，后者在 Robolectric 下对接 MockWebServer）共 72 个通过，无跳过，写入增量与期望一致。JVM 排练（Robolectric，不是设备证据）normal 与 large-font 各 6 个界面用例通过（Slice001 5 个 + Slice002 1 个），数据库终态断言通过（上传会话 3 个 saved、资料 3 份在档、版本 1/3/5、观察值 4 条已确认 + 1 条已驳回）。",
+  "supporting_logs": [
+    "evidence/task-006-rehearsal-normal.log",
+    "evidence/task-006-rehearsal-large-font.log"
+  ],
+  "note": "TASK-006 收口重绑：TASK-006 改动两任务共用的 Android 代码范围后，在构建服务器对代码 HEAD 3d25be0 重跑的完整 Android 测试集（与 task-006-integration.json 同一次运行 integration-10，日志共用）：46 单元 + 17 集成 + 9 应用单元 = 72 个用例全部通过、无跳过，含本任务全部既有单元/集成用例（验收锚点 IntakeIntegrationTest.repeatedUploadAndTrashRoundTrip 等，无用例消失或改名）；绑定日志经 TASK-006 审查员在服务器一次性克隆独立复跑一致（RUNNER_EXIT=0、逐用例标题比对）。JVM 排练（Robolectric）normal 与 large-font 各 6 个界面用例通过，只作 supporting_logs（DEC-022：不是设备证据）。cases 只声明 AC-107/AC-114/AC-119，不代表真机或模拟器。",
+  "previous_record": "evidence/task-005-integration-005.json"
+}
