@@ -69,12 +69,14 @@ class ReviewQueueViewModel(private val container: AppContainer, private val sess
     private val _state = MutableStateFlow(ReviewQueueState())
     val state: StateFlow<ReviewQueueState> = _state.asStateFlow()
     private var job: Job? = null
+    private var generation = 0 // 每次 refresh 递增；“加载更多”的回调只对发起时的那一代生效
 
     init {
         refresh()
     }
 
     fun refresh() {
+        generation += 1
         job?.cancel()
         _state.value = _state.value.copy(loading = true, error = null, moreError = null)
         job = viewModelScope.launch {
@@ -93,11 +95,19 @@ class ReviewQueueViewModel(private val container: AppContainer, private val sess
     fun loadMore() {
         val cursor = _state.value.nextCursor ?: return
         if (_state.value.loadingMore) return
+        val started = generation
         _state.value = _state.value.copy(loadingMore = true, moreError = null)
         job = viewModelScope.launch {
             try {
                 val page = docs.listNeedsReview(cursor)
-                _state.value = _state.value.copy(loadingMore = false, items = _state.value.items + page.items, nextCursor = page.nextCursor)
+                // 其间已开始刷新：丢弃这一页，不把旧游标的页追加进新列表
+                if (started != generation) {
+                    _state.value = _state.value.copy(loadingMore = false)
+                    return@launch
+                }
+                // 同一份资料只出现一次（列表按 id 作键，重复会让列表崩溃）
+                val fresh = page.items.filter { doc -> _state.value.items.none { it.id == doc.id } }
+                _state.value = _state.value.copy(loadingMore = false, items = _state.value.items + fresh, nextCursor = page.nextCursor)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {

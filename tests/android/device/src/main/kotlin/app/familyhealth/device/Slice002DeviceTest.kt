@@ -15,11 +15,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import app.familyhealth.core.ApiError
 import app.familyhealth.core.ConfirmationItem
 import app.familyhealth.core.DocumentApi
 import app.familyhealth.core.IdempotencyKeys
-import app.familyhealth.core.PartialDate
 import app.familyhealth.core.FieldAction
 import app.familyhealth.core.ReviewDocument
 import app.familyhealth.core.ReviewField
@@ -40,7 +38,8 @@ import org.junit.runner.RunWith
  * 真机界面测试（SLC-002 疑点核对）：家庭页的待核对入口 → 待核对列表 → 核对页：候选逐项 驳回（经确认对话框）/ 采纳，
  * 多人同时核对时的版本冲突提示，数值 更正 / 确认，重新识别不覆盖人工结论；返回后来源列表已刷新。含触控目标与读屏语义断言，
  * 三模式（normal / large-font / talkback）复用同一份用例。
- * JVM 排练不能操作对话框里的输入框（Robolectric 限制）：两处对话框输入（填写日期、更正数值）在排练里经接口完成同一请求并重新进入页面核对显示，真机走界面。
+ * JVM 排练不能操作对话框里的输入框（Robolectric 限制）：更正数值在排练里经接口完成同一请求并重新进入页面核对显示；“按旧版本写入”的冲突在排练里
+ * 改走没有输入框的界面路径（改选资料类型），同样经界面的 409 处理；真机走填写日期对话框。
  *
  * 待核对的资料经接口准备（替身识别器按原件 sha256 给出固定的候选与数值）：上传归档的界面路径已由 Slice001 的 ac119 覆盖，
  * 这里只验证核对界面；界面上的每次改动都再经接口核对服务端确实如此。
@@ -54,8 +53,11 @@ class Slice002DeviceTest : DeviceTestSupport() {
     private val summaryNone = "已确认 0 项数值；2 项待核对（不进入趋势与摘要）"
     private val summaryOne = "已确认 1 项数值；1 项待核对（不进入趋势与摘要）"
     private val summaryTwo = "已确认 2 项数值；2 项待核对（不进入趋势与摘要）"
+    private val summaryTwoOne = "已确认 2 项数值；1 项待核对（不进入趋势与摘要）"
     private val allDone = "这份资料已全部核对"
     private val conflictNotice = "这份资料刚被别人改过，已刷新到最新内容；请核对后再操作"
+    private val fieldDismissText = "驳回后这条识别结果不再出现，重跑识别也不会再提出来；原件仍保留，随时可以翻看。"
+    private val observationDismissText = "驳回后这条数值不再出现在待核对里，也不进入趋势与摘要；原件仍保留，随时可以翻看。"
 
     private fun api(credential: String, familyId: String) =
         DocumentApi(OkHttpClient(), Session(Session.parseBaseUrl(apiUrl)!!, credential), familyId)
@@ -194,10 +196,22 @@ class Slice002DeviceTest : DeviceTestSupport() {
         assertButtons("改选", 1)
         assertButtons("重新识别", 1)
 
+        // ---- 数值驳回的确认对话框：只说“不再出现在待核对里”，不得套用字段候选的“重跑也不会再提出来”（数值重跑会再次提出）；取消不改任何状态 ----
+        click(clickables("驳回")[3]) // 三个候选字段之后是两条数值
+        await { compose.onAllNodes(hasText(observationDismissText)).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+        compose.onNode(hasAnyAncestor(isDialog()) and hasText("驳回")).assertExists()
+        compose.onNodeWithText(observationDismissText).assertExists()
+        compose.onAllNodes(hasAnyAncestor(isDialog()) and hasText("重跑", substring = true)).assertCountEquals(0)
+        click(dialogButton("取消"))
+        await { compose.onAllNodes(hasText(observationDismissText)).fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty() }
+        assertButtons("驳回", 5)
+        assertTrue(memberApi.get(docId).observations.all { it.status == "pending" })
+
         // ---- 驳回不可撤销：先经确认对话框；驳回后该字段不再有 采纳 / 驳回 ----
         click(clickables("驳回")[0]) // 第一个候选字段：日期
         await { compose.onAllNodes(hasText("确认驳回")).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
-        compose.onNodeWithText("驳回后这条识别结果不再出现，重跑识别也不会再提出来；原件仍保留，随时可以翻看。").assertExists()
+        compose.onNodeWithText(fieldDismissText).assertExists()
+        compose.onAllNodes(hasText(observationDismissText)).assertCountEquals(0)
         dialogButton("确认驳回").assertTouchTargetAtLeast48dp()
         click(dialogButton("确认驳回"))
         await { compose.onAllNodes(hasText("已驳回识别结果")).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
@@ -220,33 +234,32 @@ class Slice002DeviceTest : DeviceTestSupport() {
         clickables("采纳").assertCountEquals(0)
         assertEquals(4, memberApi.get(docId).version)
 
-        // ---- 多人同时核对之二：别人又改了一次（版本 4 → 5），自己再按旧版本填写日期 → 409 版本冲突、不写入，刷新后仍是已驳回 ----
+        // ---- 多人同时核对之二：别人又改了一次（版本 4 → 5），自己再按旧版本写入 → 409 版本冲突、不写入，刷新后提示并保留已有结论 ----
         memberApi.patch(docId, 4, ReviewField.INSTITUTION to FieldAction.set("妇幼保健院"))
+        assertButtons("改选", 2) // 归属成员、已采纳的资料类型
         if (Rehearsal.active) {
             // JVM 排练不能操作对话框里的输入框（Robolectric 下对话框里的输入框让 Compose 永不空闲；排练限制，不是产品问题）：
-            // 经接口按旧版本重放同一请求，核对契约（409 版本冲突）与终态；界面路径在真机执行
-            val stale = try {
-                memberApi.patch(docId, 4, ReviewField.DATE to FieldAction.set(PartialDate("day", "2025-10-24")))
-                null
-            } catch (e: ApiError.VersionConflict) {
-                e
-            }
-            assertNotNull("按旧版本填写日期应得 409 版本冲突", stale)
-            assertEquals(5, stale!!.currentVersion)
+            // 同一冲突改走没有输入框的界面路径——按旧版本“改选”资料类型（单选对话框），同样经界面的 409 处理；填写日期的界面路径在真机执行
+            click(clickables("改选")[1])
+            await { compose.onAllNodes(hasText("选择资料类型")).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+            click(dialogButton("检验报告"))
+            await { compose.onAllNodes(hasText("选择资料类型")).fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty() }
         } else {
             click(clickables("填写")[0]) // 日期已驳回，可重新填写
             await { compose.onAllNodes(hasText("填写日期")).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
             compose.onNode(hasAnyAncestor(isDialog()) and hasSetTextAction()).performTextReplacement("2025-10-24")
             click(dialogButton("确定"))
-            await {
-                compose.onAllNodes(hasText("填写日期")).fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty() &&
-                    contains(conflictNotice).fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty()
-            }
-            await { contains(conflictNotice).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+            await { compose.onAllNodes(hasText("填写日期")).fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty() }
         }
-        compose.onNodeWithText("已驳回识别结果").assertExists() // 自己的填写没有生效
+        // 提交时先清掉上一次的提示：这次的提示只能来自本次写入的 409
+        await { contains(conflictNotice).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+        compose.onNodeWithText("已驳回识别结果").assertExists() // 日期：别人的两次改动都不涉及它，仍是已驳回
+        compose.onNodeWithText("影像报告").assertExists() // 自己按旧版本的写入没有生效
         val afterConflict = memberApi.get(docId)
         assertEquals("dismissed", afterConflict.fields.date.status)
+        assertEquals("confirmed", afterConflict.fields.documentType.status)
+        assertEquals("imaging_report", afterConflict.fields.documentType.value)
+        assertEquals("妇幼保健院", afterConflict.fields.institution.value)
         assertEquals(5, afterConflict.version)
 
         // ---- 更正数值：对话框里改值，确认后以人工值为准并记录确认时间 ----
@@ -297,6 +310,40 @@ class Slice002DeviceTest : DeviceTestSupport() {
         assertTrue(memberApi.get(docId).needsReview)
         assertEquals(5, memberApi.get(docId).version)
 
+        // ---- 驳回一条再次提出的数值：经确认对话框；驳回后标为“已驳回”、不计入待核对，也不再提供 确认 / 驳回 ----
+        assertButtons("驳回", 2) // 字段都已有结论，剩下的两条驳回都是待核对数值
+        click(clickables("驳回")[0])
+        await { compose.onAllNodes(hasText(observationDismissText)).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+        click(dialogButton("确认驳回"))
+        await { compose.onAllNodes(hasText(summaryTwoOne)).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+        compose.onNodeWithText("已驳回").assertExists()
+        compose.onAllNodes(hasText("待核对")).assertCountEquals(1)
+        assertButtons("驳回", 1)
+        assertButtons("确认", 1)
+        compose.onAllNodes(hasText("全部确认", substring = true)).assertCountEquals(0)
+        val afterDismiss = memberApi.get(docId)
+        assertEquals(2, afterDismiss.observations.count { it.status == "confirmed" })
+        assertEquals(1, afterDismiss.observations.count { it.status == "pending" })
+        assertEquals(1, afterDismiss.observations.count { it.status == "dismissed" })
+        assertTrue(afterDismiss.needsReview)
+
+        // ---- 再跑一次识别：数值驳回不承诺“不再提出”——按现行服务端契约，被驳回的数值同样再次作为待核对提出；字段结论仍一字不变 ----
+        click(compose.onNodeWithText("重新识别"))
+        val rerunAgain = awaitRecognition(memberApi, docId, checkNotNull(rerun.recognition.task).id)
+        assertEquals("complete", rerunAgain.recognitionStatus)
+        await {
+            compose.onAllNodes(hasText("待核对")).fetchSemanticsNodes(atLeastOneRootRequired = false).size == 2 &&
+                runCatching { compose.onNodeWithText("重新识别").assertIsEnabled() }.isSuccess
+        }
+        compose.onNodeWithText(summaryTwo).performScrollTo().assertIsDisplayed()
+        compose.onAllNodes(hasText("待核对")).assertCountEquals(2)
+        compose.onNodeWithText("已驳回").assertExists()
+        contains("已确认（").assertCountEquals(2)
+        compose.onNodeWithText("已驳回识别结果").assertExists()
+        compose.onNodeWithText("影像报告").assertExists()
+        compose.onNodeWithText("妇幼保健院").assertExists()
+        assertTrue(memberApi.get(docId).needsReview)
+
         // ---- 全部确认：两条再次提出的数值一次确认完 ----
         val confirmAll = compose.onNodeWithText("全部确认（2 项）")
         confirmAll.assert(hasRole(Role.Button)).assertTouchTargetAtLeast48dp()
@@ -304,7 +351,12 @@ class Slice002DeviceTest : DeviceTestSupport() {
         await { compose.onAllNodes(hasText(allDone)).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
         contains("已确认（").assertCountEquals(4) // 两条原已确认 + 两条再次提出后确认
         clickables("确认").assertCountEquals(0)
-        assertFalse(memberApi.get(docId).needsReview)
+        compose.onNodeWithText("已驳回").assertExists() // 驳回的那条仍是已驳回，不计入已确认
+        val done = memberApi.get(docId)
+        assertEquals(4, done.observations.count { it.status == "confirmed" })
+        assertEquals(1, done.observations.count { it.status == "dismissed" })
+        assertEquals(5, done.version)
+        assertFalse(done.needsReview)
 
         // ---- 返回：待核对列表已刷新，核对完的资料不再出现；再返回家庭页 ----
         click(compose.onNodeWithText("返回"))

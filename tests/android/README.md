@@ -40,7 +40,7 @@ node tests/android/run-device.mjs --rehearse --mode large-font
 - 排练固定在 API 35（`apps/android/app/src/test/resources/robolectric.properties`）：Robolectric 在 API 36 上要求 Java 21，与仓库锁定的 JDK 17 冲突。
 - Robolectric 首次运行要下载 `android-all-instrumented` 运行时镜像，地址经 `FH_ROBOLECTRIC_REPO` → `-ProbolectricRepoUrl` 传入，属环境级配置，不写进仓库。
 - 排练专有分支全部收在用例里的 `Rehearsal` 对象，经反射调用 `app.familyhealth.android.RehearsalHooks`（只在 `app` 的测试源码里，设备测试包中不存在）；用例主体不分叉。
-- 排练不能操作对话框里的输入框：Robolectric 下 `Dialog` 内的文本框会让 Compose 永不空闲（`AppNotIdleException`，屏幕上的文本框不受影响；排练限制，不是产品问题）。`Slice002DeviceTest` 的两处对话框输入（填写日期、更正数值）在排练里改为经接口完成同一请求并重新进入页面核对显示，真机执行时走对话框界面。
+- 排练不能操作对话框里的输入框：Robolectric 下 `Dialog` 内的文本框会让 Compose 永不空闲（`AppNotIdleException`，屏幕上的文本框不受影响；排练限制，不是产品问题）。`Slice002DeviceTest` 里“更正数值”的对话框输入在排练中改为经接口完成同一请求并重新进入页面核对显示；“按旧版本写入”的冲突在排练中改走没有输入框的界面路径（改选资料类型的单选对话框），同样经界面的 409 处理。真机执行时都走对话框界面，两条路径的终态断言相同。
 
 - 运行器临时改设备设置（字体缩放、无障碍服务、充电时常亮），结束后恢复原值；原值打印在 `[adb] 现场原值` 一行，进程被强杀时按它手工还原。默认保留已安装的调试包便于手工复查读屏，`--uninstall` 结束后卸载。
 - 模式必须名副其实：`talkback` 模式下设备没装 TalkBack 直接失败（退出码 6）；用例开头断言系统“触摸浏览”状态与模式一致（talkback 必须开、其余必须关），不一致即失败而不是降级跑。TalkBack 的实际朗读内容仍需录屏/人工确认，自动化只能证明无障碍树与触控目标。

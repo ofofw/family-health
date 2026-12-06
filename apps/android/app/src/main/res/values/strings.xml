@@ -135,6 +135,7 @@
     <string name="review_patient_pending">尚未确定归属成员</string>
     <string name="review_observation_pending">待核对</string>
     <string name="review_observation_confirmed">已确认</string>
+    <string name="review_observation_dismissed">已驳回</string>
     <string name="review_observation_value">%1$s %2$s</string>
     <string name="review_observation_ref">参考范围 %1$s</string>
     <string name="review_flag_normal">正常</string>
