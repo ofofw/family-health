@@ -12,7 +12,7 @@
 
 状态流：切片 outline → specified → ready；任务 blocked/planned → in_progress → done。ready 依赖当前快照的语义审查记录；done 还要求任务定义的验证层全部存在、退出码为0、覆盖其验收ID且hash匹配。需要外部条件时标 blocked，但不阻塞不依赖它的任务。
 
-证据层次：spec_check、contract、integration、device、independent_review。不同层不能替代。device 层口径见 DEC-011/DEC-022：模拟器证据只支撑写明模拟器的验收用例（AC-403、AC-404），须标明来源；真机用例（AC-401）只认真机；模拟器三模式设备验收按切片设独立的设备验收任务，需要环境时标 blocked，不作为 Android 功能任务的完成门槛。code_digest 一律在干净检出上计算（排除项含 .kotlin、local.properties 等本地产物）。规约检查器验证证据结构和快照，不判定日志语义真实或业务正确。独立审查应读取实现、契约和测试而不是只读实现者总结；角色切换的自审不可冒充独立AI审查。
+证据层次：spec_check、contract、integration、device、independent_review。不同层不能替代。device 层口径见 DEC-011/DEC-022：模拟器证据只支撑写明模拟器的验收用例（AC-403、AC-404），须标明来源；真机用例（AC-401）只认真机；模拟器设备验收（环境与模式按 DEC-023/DEC-024：现为用户 VPS 上的 Android 10 模拟器，只跑 normal 模式；系统放大字体与 TalkBack 不在验收范围）按切片设独立的设备验收任务，需要环境时标 blocked，不作为 Android 功能任务的完成门槛。code_digest 一律在干净检出上计算（排除项含 .kotlin、local.properties 等本地产物）。规约检查器验证证据结构和快照，不判定日志语义真实或业务正确。独立审查应读取实现、契约和测试而不是只读实现者总结；角色切换的自审不可冒充独立AI审查。
 
 工作区尚无提交时，以清单中的相对路径和SHA256绑定版本。除 specs/tasks.json 的运行态内容外，specs、AGENTS 及规约检查工具任意变化导致旧规约快照证据失效——tasks.json 只保存任务状态、证据引用与备注，其任务定义由门禁按当前内容结构化实时校验，因此任务状态流转不作废就绪审查；该文件结构固定——顶层只能含 tasks，任务对象只能是定义字段与 status/evidence/note，未知键响亮失败。实现证据还需绑定该切片真实源码范围；代码清单内出现符号链接（被排除的组件内部除外）时摘要不可信，门禁响亮失败。未来任务收敛后可细分依赖hash，但不能省略依赖。
 

@@ -258,13 +258,15 @@
     },
     {
       "id": "TASK-007",
-      "title": "Android 模拟器三模式验收（家庭档案）",
+      "title": "Android 模拟器验收（家庭档案）",
       "slice": "SLC-001",
-      "status": "blocked",
+      "status": "planned",
       "blocking_decisions": [
         "DEC-006",
         "DEC-008",
-        "DEC-011"
+        "DEC-011",
+        "DEC-023",
+        "DEC-024"
       ],
       "requirements": [
         "RQ-001",
@@ -282,20 +284,22 @@
         "independent_review"
       ],
       "evidence": [],
-      "note": "blocked：需要可运行 Android 模拟器的环境（AVD fh-api35，执行手册 docs/device-emulator-runbook.md）；本机不能跑 Gradle/模拟器，服务器构建机不装模拟器（DEC-020）。CHG-008 自 TASK-002 移交（DEC-022）：设备用例 tests/android/device 已就绪（用例名沿用 ac401_*），环境就绪后按手册出 device 证据并复验 IR2-18（亮屏/锁屏行为）；AC-401 真机仍留 SLC-005。 第八轮审查移交（2026-12-05）：IR2-18（亮屏/锁屏前置只在假 adb 上演练，未经真实 Android 系统）由本任务承接复验——出 device 证据时核对运行器常亮与用例开头的亮屏断言在模拟器三模式下的实际行为，结论记入本任务 note 与 device 证据 note；IR2-19/20（运行器日志精度）留待下次触碰 tests/android/run-device.mjs（属本任务 allowed_paths）。设备用例实际名为 ac003_ac004_list_paging_detail_and_create、ac005_foreign_family_is_not_found_without_leaking_details、ac005_random_family_id_is_not_found_exactly_like_a_foreign_one、ac401_invalid_credential_is_explained_and_can_be_corrected（上文「沿用 ac401_*」指命名承自 ac401 时代，执行时以实际用例名为准）。 2026-12-06：承接 IR2-19/IR2-20（由 TASK-002 第九轮审查改挂起到本任务）：pm path 的 bare catch 把「设备中途离线」与「未装 TalkBack」合并为空串；退出码 6/1 路径不打 RESULT FAIL 行。两项只在真机/模拟器路径行使，在本任务范围内修复并可被真实验证（最小修法见 reviews/002-implementation-9.md §7）；修复属代码改动，会使 TASK-002/005/006 的证据作废，须随本任务的设备证据一并重取。",
+      "note": "当前（2026-12-07 CHG-009 / DEC-023~025）：环境已由用户提供——VPS 上的 AVD fh-api29（Android 10 / API 29，emulator 37.3.10，无 KVM），只跑 normal 模式；状态 blocked → planned。下一步：用户在 VPS 触发 node tests/android/run-device.mjs --mode normal（HEAD 不早于 CHG-009 规约提交、工作区干净，手册 docs/device-emulator-runbook.md），带回日志与报告；主代理核对来源后登记 device 证据（cases=[AC-403]）并送独立审查，缺陷由主代理修复（DEC-025）。运行器与设备用例注释里的「三模式」表述待下次触碰这些文件时同步（现在改会变代码摘要）。2026-12-05 在该模拟器上的 normal 5/5 是旧代码（bf25f67+补丁）的探路记录，不作证据。以下为历史备注，仅作追溯：blocked：需要可运行 Android 模拟器的环境（AVD fh-api35，执行手册 docs/device-emulator-runbook.md）；本机不能跑 Gradle/模拟器，服务器构建机不装模拟器（DEC-020）。CHG-008 自 TASK-002 移交（DEC-022）：设备用例 tests/android/device 已就绪（用例名沿用 ac401_*），环境就绪后按手册出 device 证据并复验 IR2-18（亮屏/锁屏行为）；AC-401 真机仍留 SLC-005。 第八轮审查移交（2026-12-05）：IR2-18（亮屏/锁屏前置只在假 adb 上演练，未经真实 Android 系统）由本任务承接复验——出 device 证据时核对运行器常亮与用例开头的亮屏断言在模拟器三模式下的实际行为，结论记入本任务 note 与 device 证据 note；IR2-19/20（运行器日志精度）留待下次触碰 tests/android/run-device.mjs（属本任务 allowed_paths）。设备用例实际名为 ac003_ac004_list_paging_detail_and_create、ac005_foreign_family_is_not_found_without_leaking_details、ac005_random_family_id_is_not_found_exactly_like_a_foreign_one、ac401_invalid_credential_is_explained_and_can_be_corrected（上文「沿用 ac401_*」指命名承自 ac401 时代，执行时以实际用例名为准）。 2026-12-06：承接 IR2-19/IR2-20（由 TASK-002 第九轮审查改挂起到本任务）：pm path 的 bare catch 把「设备中途离线」与「未装 TalkBack」合并为空串；退出码 6/1 路径不打 RESULT FAIL 行。两项只在真机/模拟器路径行使，在本任务范围内修复并可被真实验证（最小修法见 reviews/002-implementation-9.md §7）；修复属代码改动，会使 TASK-002/005/006 的证据作废，须随本任务的设备证据一并重取。",
       "depends_on": [
         "TASK-002"
       ]
     },
     {
       "id": "TASK-008",
-      "title": "Android 模拟器三模式验收（收纳与核对）",
+      "title": "Android 模拟器验收（收纳与核对）",
       "slice": "SLC-002",
-      "status": "blocked",
+      "status": "planned",
       "blocking_decisions": [
         "DEC-006",
         "DEC-008",
-        "DEC-011"
+        "DEC-011",
+        "DEC-023",
+        "DEC-024"
       ],
       "requirements": [
         "RQ-001",
@@ -313,7 +317,7 @@
         "independent_review"
       ],
       "evidence": [],
-      "note": "blocked：依赖 TASK-005/TASK-006 的界面与设备用例，且需要 Android 模拟器环境（DEC-022）。设备用例随 TASK-005/006 写入 tests/android/device 并在 JVM 排练，本任务只负责在模拟器上出 device 证据、修复可读性缺陷并复验（AC-404）；AC-401 真机仍留 SLC-005。 2026-12-06：TASK-006 done，前置任务已全部完成；仍阻断于环境——需要 Android 模拟器（服务器不装模拟器）。执行时须真实走通两处在 JVM 排练里绕开对话框输入框的路径（更正数值对话框、按旧版本填写日期对话框，见 reviews/006-implementation.md §8 与 tests/android/README.md），并复核 IR6T-01（用例按固定索引定位数值按钮，夹具固定时成立）。",
+      "note": "当前（2026-12-07 CHG-009 / DEC-023~025）：前置任务均已 done，环境已由用户提供——VPS 上的 AVD fh-api29（Android 10 / API 29，无 KVM），只跑 normal 模式；状态 blocked → planned。下一步同 TASK-007：用户在 VPS 触发 normal 模式运行，主代理核对来源后登记 device 证据（cases=[AC-404]）、修复缺陷并送独立审查（DEC-025）。以下为历史备注，仅作追溯：blocked：依赖 TASK-005/TASK-006 的界面与设备用例，且需要 Android 模拟器环境（DEC-022）。设备用例随 TASK-005/006 写入 tests/android/device 并在 JVM 排练，本任务只负责在模拟器上出 device 证据、修复可读性缺陷并复验（AC-404）；AC-401 真机仍留 SLC-005。 2026-12-06：TASK-006 done，前置任务已全部完成；仍阻断于环境——需要 Android 模拟器（服务器不装模拟器）。执行时须真实走通两处在 JVM 排练里绕开对话框输入框的路径（更正数值对话框、按旧版本填写日期对话框，见 reviews/006-implementation.md §8 与 tests/android/README.md），并复核 IR6T-01（用例按固定索引定位数值按钮，夹具固定时成立）。",
       "depends_on": [
         "TASK-005",
         "TASK-006"

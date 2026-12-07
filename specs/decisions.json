@@ -75,7 +75,7 @@
       "status": "adopted",
       "authority": "user",
       "title": "设备层证据口径",
-      "decision": "AC-401 原文（真机）一字不动，留给 SLC-005 发布前验收；新增 AC-403「Android 模拟器三模式」作为 TASK-002 的 device 层证据口径。模拟器证据必须标明来源（AVD 配置、系统指纹、有无 KVM、启动命令），不冒充真机；模拟器 ≠ 真机，HTML 模拟 ≠ 验收。经用户 2026-12-03 选定提案 A；可逆，改回真机口径须用户确认。 2026-12-04 CHG-008 修订（DEC-022）：「作为 TASK-002 的 device 层证据口径」改为由独立的设备验收任务 TASK-007 承担，功能任务不以设备层为完成门槛；本决策其余口径（模拟器来源标注、不冒充真机、AC-401 留 SLC-005）不变。"
+      "decision": "AC-401（真机）留给 SLC-005 发布前验收；新增 AC-403（当时名为「Android 模拟器三模式」，CHG-009 起名为「Android 模拟器」）作为 TASK-002 的 device 层证据口径。模拟器证据必须标明来源（AVD 配置、系统指纹、有无 KVM、启动命令），不冒充真机；模拟器 ≠ 真机，HTML 模拟 ≠ 验收。经用户 2026-12-03 选定提案 A；可逆，改回真机口径须用户确认。 2026-12-04 CHG-008 修订（DEC-022）：「作为 TASK-002 的 device 层证据口径」改为由独立的设备验收任务 TASK-007 承担，功能任务不以设备层为完成门槛；本决策其余口径（模拟器来源标注、不冒充真机、AC-401 留 SLC-005）不变。 2026-12-07 CHG-009 修订（DEC-023、DEC-024）：模拟器验收环境改为用户 VPS 上的 AVD fh-api29（system-images;android-29;default;x86_64，无 KVM），模式只跑 normal；AC-403/404 的标题与给定/当/则按此改写，AC-401 的给定去掉系统放大字体与 TalkBack；来源标注、不冒充真机、AC-401 留 SLC-005 的口径不变。"
     },
     {
       "id": "DEC-012",
@@ -138,7 +138,7 @@
       "status": "adopted",
       "authority": "engineering",
       "title": "Android 工具链与模拟器（TASK-002）",
-      "decision": "Gradle 8.14.3 / AGP 8.13.2 / Kotlin 2.2.21 / Compose BOM 2025.12.01 / JDK 17 / compileSdk 36 / minSdk 29 / OkHttp 5.4.0 / Robolectric 4.18.1；模拟器 emulator 37.3.10 + system-images;android-35;google_apis;x86_64（r9），AVD fh-api35；构建机只读，不在其上装模拟器。版本经服务器冒烟锁定（TASK-002 note）。"
+      "decision": "Gradle 8.14.3 / AGP 8.13.2 / Kotlin 2.2.21 / Compose BOM 2025.12.01 / JDK 17 / compileSdk 36 / minSdk 29 / OkHttp 5.4.0 / Robolectric 4.18.1；模拟器 emulator 37.3.10 + system-images;android-35;google_apis;x86_64（r9），AVD fh-api35；构建机只读，不在其上装模拟器。版本经服务器冒烟锁定（TASK-002 note）。 2026-12-07 CHG-009 修订（DEC-023）：模拟器一项改为 emulator 37.3.10 + system-images;android-29;default;x86_64（r8），AVD fh-api29，部署在用户自有的 VPS 上（与构建机同一台机器，独立 SDK 副本，无 KVM、软件模拟），由用户自行部署与触发；原「android-35 google_apis / fh-api35」与「构建机只读、不在其上装模拟器」不再作为验收前提。工具链版本不变。"
     },
     {
       "id": "DEC-021",
@@ -152,7 +152,28 @@
       "status": "adopted",
       "authority": "user",
       "title": "Android 设备验收与功能任务解绑",
-      "decision": "Android 功能任务的完成门槛为 integration + independent_review（对真实 services/api 的集成；JVM/Robolectric 排练与 HTML 模拟不作证据）。模拟器三模式设备验收按切片设独立的设备验收任务（SLC-001 → TASK-007 / AC-403；SLC-002 → TASK-008 / AC-404）：需要 Android 模拟器环境时标 blocked，不阻塞不依赖它的功能任务；设备用例随功能任务写入 tests/android/device 并在 JVM 排练，设备验收任务只负责在模拟器上出 device 证据、修复发现的可读性缺陷并复验。真机 AC-401 仍是 SLC-005 发布门槛，不以模拟器证据替代。用户 2026-12-04 在三个选项中选定「改规约让 Android 侧先推进」；把同一口径推广到 TASK-005/006（同一切片的后续 Android 任务会遇到同一外部条件）由主代理按同一依据执行并在此记录。可逆：恢复「设备层为功能任务完成门槛」须用户确认。"
+      "decision": "Android 功能任务的完成门槛为 integration + independent_review（对真实 services/api 的集成；JVM/Robolectric 排练与 HTML 模拟不作证据）。模拟器设备验收（模式见 DEC-023/024，现为 normal 一种）按切片设独立的设备验收任务（SLC-001 → TASK-007 / AC-403；SLC-002 → TASK-008 / AC-404）：需要 Android 模拟器环境时标 blocked，不阻塞不依赖它的功能任务；设备用例随功能任务写入 tests/android/device 并在 JVM 排练，设备验收任务只负责在模拟器上出 device 证据、修复发现的可读性缺陷并复验。真机 AC-401 仍是 SLC-005 发布门槛，不以模拟器证据替代。用户 2026-12-04 在三个选项中选定「改规约让 Android 侧先推进」；把同一口径推广到 TASK-005/006（同一切片的后续 Android 任务会遇到同一外部条件）由主代理按同一依据执行并在此记录。可逆：恢复「设备层为功能任务完成门槛」须用户确认。 2026-12-07 CHG-009 修订（DEC-023、DEC-024）：「模拟器三模式设备验收」改为「模拟器 normal 模式设备验收」（环境见 DEC-023、模式见 DEC-024），任务划分与本决策其余口径不变。"
+    },
+    {
+      "id": "DEC-023",
+      "status": "adopted",
+      "authority": "user",
+      "title": "设备验收环境：用户 VPS 上的 Android 10 模拟器",
+      "decision": "设备层验收（AC-403、AC-404）在用户自有的腾讯云 VPS 上执行——该机与构建服务器是同一台机器，模拟器由用户以独立 SDK 副本自行部署与维护：emulator 37.3.10 + system-images;android-29;default;x86_64（r8，AOSP 镜像，无 Google 应用），AVD fh-api29（1080x2340@440dpi，2 核 1536MB），宿主机无 KVM、软件模拟，冷启动约 3–4 分钟。主代理不部署任何测试环境、不再要求用户另找机器；该机同时承担构建与集成运行，设备运行与 Gradle 构建一次只跑一个、开跑前后相互知会。用户 2026-12-07 在两个选项（1 改规约匹配这台 VPS；2 把 VPS 补到规约原写的 API 35 镜像并安装 TalkBack）中选定「1」。DEC-011 的口径不变：模拟器 ≠ 真机，证据标明来源，不冒充 AC-401。可逆：改用别的镜像或 AVD 时改回 AC-403/404 的给定与本条并重新取证。"
+    },
+    {
+      "id": "DEC-024",
+      "status": "adopted",
+      "authority": "user",
+      "title": "设备验收去掉系统放大字体与 TalkBack",
+      "decision": "AC-401（真机）与 AC-403/AC-404（模拟器）的验收范围去掉「系统放大字体」与「TalkBack」：给定只保留雾紫视觉，模拟器只跑 normal 模式；运行器的 large-font / talkback 两种模式保留为可选的加严检查，不进验收。依据：用户 2026-12-06 明确去掉字体放大验收，2026-12-07 选定把 TalkBack 一并去掉的选项 1。现实现没有禁用系统字体缩放，也没有对无障碍服务做特殊处理，触控目标 ≥48dp 的检查保留；但这两项自此没有验收证据，不得声称已验证。两位老人日后需要放大字体或读屏时，另立真机验收用例。可逆：把两项加回验收用例的给定并重新取证。"
+    },
+    {
+      "id": "DEC-025",
+      "status": "adopted",
+      "authority": "user",
+      "title": "设备测试的执行与提交分工",
+      "decision": "设备测试由用户在其 VPS 上触发（入口 tests/android/run-device.mjs，步骤见 docs/device-emulator-runbook.md），带回日志、运行器报告与 junit 结果；测试侧只反馈缺陷，不提交、不推送代码，缺陷由主代理在原环境修复并走正常的证据与独立审查流程。带回的结果由主代理核对来源（AVD 配置、系统指纹、有无 KVM、启动命令）后登记为 device 层证据。依据：用户 2026-12-06 的决定——此前测试侧直推 main 的提交 67e516e 造成合并与证据重绑，自此不再发生。"
     }
   ]
 }

@@ -1,6 +1,6 @@
 # 家庭病历管理规约工程
 
-本文件供人阅读项目概览、查找资料和运行检查。AI 的执行入口是 [AGENTS.md](AGENTS.md)，本文件不是 AI 的前置阅读要求。当前状态：SLC-001（家庭与患者）服务端已实现并有三层证据，Android 客户端实现已通过六轮独立审查、差设备层证据（AC-403 模拟器三模式）；SLC-002（收纳、识别与核对）规约已通过独立就绪审查（ready）。
+本文件供人阅读项目概览、查找资料和运行检查。AI 的执行入口是 [AGENTS.md](AGENTS.md)，本文件不是 AI 的前置阅读要求。当前状态：SLC-001（家庭与患者）、SLC-002（收纳、识别与核对）的服务端与 Android 客户端均已实现并有三层证据，Android 三个任务（TASK-002/005/006）已按 DEC-022 的门槛完成；设备验收（TASK-007 / AC-403、TASK-008 / AC-404）等用户在其 VPS 的 Android 10 模拟器上以 normal 模式跑出 device 证据（CHG-009，DEC-023~025）。
 
 了解产品可查看 [产品边界](specs/product.md)、[执行流程](specs/workflow.md)、[首切片](specs/slices/001-family-access.md) 和 [第二切片](specs/slices/002-intake-recognition-review.md)。AI 的具体阅读与执行顺序只在 AGENTS.md 中规定。
 
@@ -16,7 +16,7 @@
 | 视觉令牌 | [design-tokens.json](specs/design-tokens.json) |
 | 当前审查及遗留事项 | [基线审查](reviews/001-baseline.md) |
 
-操作手册（非规约，仅供人参考）：[TASK-002 设备层模拟器执行手册](docs/device-emulator-runbook.md)——在没有真机的机器上用 Android 模拟器运行设备用例三模式。按 DEC-011：模拟器证据只支撑 AC-403（模拟器三模式），AC-401（真机）留给发布前验收，二者不互相冒充。
+操作手册（非规约，仅供人参考）：[Android 设备层模拟器执行手册](docs/device-emulator-runbook.md)——在用户自己的 VPS（与构建服务器同一台机器）上用已装好的 Android 10 模拟器（AVD fh-api29）以 normal 模式运行设备用例，步骤、退出码与带回清单都在里面。按 DEC-011：模拟器证据只支撑 AC-403/404（模拟器、normal 模式），AC-401（真机）留给发布前验收，二者不互相冒充。
 
 在本目录运行：
 
@@ -31,6 +31,6 @@ python3 -m unittest discover -s tools/tests -v
 
 现有产品原型和旧开发规格保留在工作区 output，作为设计输入和历史证据。发生冲突时先按当前用户意图修订规约，不能把旧原型行为当作新实现的规范。
 
-服务端 SLC-001/SLC-002 的全部 21 个操作已由 TASK-001/003/004 实现并各有三层证据（夹具身份、本地目录存储、替身识别：不代表真实登录、真实 OCR 识别质量或真机）。Android 侧 TASK-002（SLC-001 客户端首切片）、TASK-005（批量收纳）、TASK-006（疑点核对）已按 DEC-022 的门槛（integration + independent_review）完成，三任务证据绑在同一代码摘要；设备用例已随任务写入并只在 JVM 排练通过，模拟器验收尚未做——下一步 TASK-007（AC-403）与 TASK-008（AC-404）需要 Android 模拟器环境（构建服务器不装模拟器，DEC-020）。DEC-003 已定为腾讯云；DEC-005（登录方式）、DEC-007（有效期）仍 open，不阻断本地实现与集成测试，但阻断真实部署；不得用测试认证替身证明真实登录已经验收。其他功能先保持边界规约，轮到实现时再细化契约和用例。变更历史见 changes/。
+服务端 SLC-001/SLC-002 的全部 21 个操作已由 TASK-001/003/004 实现并各有三层证据（夹具身份、本地目录存储、替身识别：不代表真实登录、真实 OCR 识别质量或真机）。Android 侧 TASK-002（SLC-001 客户端首切片）、TASK-005（批量收纳）、TASK-006（疑点核对）已按 DEC-022 的门槛（integration + independent_review）完成，三任务证据绑在同一代码摘要；设备用例已随任务写入并只在 JVM 排练通过，模拟器验收尚未做——下一步 TASK-007（AC-403）与 TASK-008（AC-404）在用户 VPS 上的 Android 10 模拟器上以 normal 模式取证（CHG-009：DEC-023 环境、DEC-024 去掉系统放大字体与 TalkBack、DEC-025 测试由用户触发且测试侧只反馈不提交）。DEC-003 已定为腾讯云；DEC-005（登录方式）、DEC-007（有效期）仍 open，不阻断本地实现与集成测试，但阻断真实部署；不得用测试认证替身证明真实登录已经验收。其他功能先保持边界规约，轮到实现时再细化契约和用例。变更历史见 changes/。
 
 最近一次规约检查记录：[实际检查输出](evidence/baseline-check.log)与[快照记录](evidence/baseline-check.json)；规约摘要与检查器测试数以该记录为准（EV-SPEC-010，TASK-006 收口：PASS + 36 项检查器测试；规约摘要自 CHG-008 起未变）。工具链事实验证见 [toolchain-002](evidence/toolchain-002.json)。历史快照记录归档为 baseline-check-001~009。

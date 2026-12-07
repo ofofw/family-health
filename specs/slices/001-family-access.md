@@ -1,6 +1,6 @@
 # SLC 001 家庭与患者授权
 
-状态 ready，表示规约已完成语义审查。服务端语言与工具链已采纳（DEC-004、DEC-010），TASK-001 进入实现；Android 最低版本与 Compose 已采纳（DEC-006、DEC-008），TASK-002 待 TASK-001 完成后实现。TASK-002 的设备验收原计划包含 AC-401（真机）；CHG-006 起改为 AC-403「Android 模拟器三模式」（DEC-011），AC-401 真机原文留给 SLC-005 发布前验收。CHG-008 起（DEC-022）AC-403 由独立的设备验收任务 TASK-007 承担：TASK-002 的完成门槛为 integration + independent_review，设备验收在需要模拟器环境时标 blocked、不阻塞 TASK-005。边界备注（IR2-06）：客户端幂等键只在应用进程内存活（DEC-021）——进程被回收后的重试视为新的逻辑创建，可能重复建档，需人工删除；服务端幂等语义不受影响。运行证据以 tasks.json 与 evidence/ 为准，本文不声称任何验收已通过。权威操作见 contracts/openapi.json，期望结果见 acceptance.json 的 AC-001 至 AC-014。
+状态 ready，表示规约已完成语义审查。服务端语言与工具链已采纳（DEC-004、DEC-010），TASK-001 进入实现；Android 最低版本与 Compose 已采纳（DEC-006、DEC-008），TASK-002 待 TASK-001 完成后实现。TASK-002 的设备验收原计划包含 AC-401（真机）；CHG-006 起改为 AC-403「Android 模拟器」（DEC-011；CHG-009 前名为「Android 模拟器三模式」），AC-401 真机留给 SLC-005 发布前验收。CHG-008 起（DEC-022）AC-403 由独立的设备验收任务 TASK-007 承担：TASK-002 的完成门槛为 integration + independent_review，设备验收在需要模拟器环境时标 blocked、不阻塞 TASK-005。CHG-009 起（DEC-023、DEC-024）模拟器验收环境为用户 VPS 上的 Android 10 模拟器（AVD fh-api29），只跑 normal 模式，系统放大字体与 TalkBack 不再是验收项（AC-401 的给定同步只保留雾紫视觉）。边界备注（IR2-06）：客户端幂等键只在应用进程内存活（DEC-021）——进程被回收后的重试视为新的逻辑创建，可能重复建档，需人工删除；服务端幂等语义不受影响。运行证据以 tasks.json 与 evidence/ 为准，本文不声称任何验收已通过。权威操作见 contracts/openapi.json，期望结果见 acceptance.json 的 AC-001 至 AC-014。
 
 用户结果：一个已认证账号能创建家庭及家人档案，并只在其当前有效家庭范围内查看档案。没有手机号的孩子也可被建档。其他家人的档案不因名称相同被合并。
 
@@ -14,4 +14,4 @@
 
 最重要反例：两家庭混搭路径、撤销后旧会话与幂等重放、并发同键、管理员资格写入失败、越权字段、非法真实日期。实际用例覆盖情况以脚本测试绑定记录为准，目前全部为specified。
 
-可逆技术决定由AI记录于 decisions.json。TASK-001 源码位于 services/api/，契约与集成测试位于 tests/integration/，真实命令见 tasks.json；TASK-007（Android 模拟器三模式验收，AC-403）需要外部模拟器环境，状态见 tasks.json。测试用身份夹具与数据库夹具仅用于验证本切片边界，不代表真实登录、邀请流程或真机验收。
+可逆技术决定由AI记录于 decisions.json。TASK-001 源码位于 services/api/，契约与集成测试位于 tests/integration/，真实命令见 tasks.json；TASK-007（Android 模拟器验收，AC-403）在用户的模拟器环境出 device 证据（DEC-023、DEC-025），状态见 tasks.json。测试用身份夹具与数据库夹具仅用于验证本切片边界，不代表真实登录、邀请流程或真机验收。

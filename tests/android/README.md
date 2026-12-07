@@ -14,10 +14,10 @@ TASK-002（SLC-001 Android 家庭档案连接首切片，已 done）的测试与
 # 仓库根：真实 services/api（embedded PostgreSQL）+ Android 客户端 JVM 测试
 node tests/android/run-integration.mjs            # 默认用 apps/android/gradlew；可用 --gradle / FH_GRADLE 指定
 
-# 设备（真机或 Android 模拟器，DEC-011）：需要 adb 可见设备、JDK 17、Android SDK；设备经 adb reverse 访问本机端口。模拟器三模式作为正式 device 证据（AC-403；CHG-008 起由设备验收任务 TASK-007 承担，不再是 TASK-002 的完成门槛）的做法见 docs/device-emulator-runbook.md
+# 设备（真机或 Android 模拟器，DEC-011）：需要 adb 可见设备、JDK 17、Android SDK；设备经 adb reverse 访问本机端口。模拟器 normal 模式作为正式 device 证据（AC-403/404；CHG-008 起由设备验收任务 TASK-007/008 承担，CHG-009 起环境为用户 VPS 上的 Android 10 模拟器、只跑 normal 模式，DEC-023/024）的做法见 docs/device-emulator-runbook.md
 node tests/android/run-device.mjs --mode normal        # 字体 1.0，触摸浏览关闭
-node tests/android/run-device.mjs --mode large-font    # 字体 2.0，触摸浏览关闭
-node tests/android/run-device.mjs --mode talkback      # 字体 2.0 + TalkBack 开启（设备需装有 TalkBack）
+node tests/android/run-device.mjs --mode large-font    # 字体 2.0，触摸浏览关闭（CHG-009 起不进验收，可选的加严检查，DEC-024）
+node tests/android/run-device.mjs --mode talkback      # 字体 2.0 + TalkBack 开启（设备需装有 TalkBack；CHG-009 起不进验收，可选的加严检查）
 
 # JVM 排练（Robolectric）：不需要设备，JDK 17 + Android SDK 即可；先自查同一批用例与界面逻辑
 export FH_ROBOLECTRIC_REPO=https://mirrors.cloud.tencent.com/nexus/repository/maven-public/   # 可选：android-all 镜像
@@ -34,7 +34,7 @@ node tests/android/run-device.mjs --rehearse --mode large-font
 
 ### JVM 排练不是设备证据
 
-- 排练只回答“用例与界面逻辑在 JVM 上是否自洽”：同一份 `device/` 用例原样跑在 Robolectric 上，连的仍是真实 `services/api` 与全新数据库，写入增量照常核对。它不能证明真机上的触控、系统字体缩放、TalkBack 与截图观感；设备层结论以设备运行（真机或模拟器）为准：AC-403「Android 模拟器三模式」与 AC-404（收纳与核对）是设备验收任务 TASK-007 / TASK-008 的 device 证据口径（CHG-008 / DEC-022，不是功能任务的完成门槛），AC-401 只认真机（DEC-011）。
+- 排练只回答“用例与界面逻辑在 JVM 上是否自洽”：同一份 `device/` 用例原样跑在 Robolectric 上，连的仍是真实 `services/api` 与全新数据库，写入增量照常核对。它不能证明真机上的触控、系统字体缩放、TalkBack 与截图观感；设备层结论以设备运行（真机或模拟器）为准：AC-403「Android 模拟器」与 AC-404（收纳与核对）是设备验收任务 TASK-007 / TASK-008 的 device 证据口径（CHG-008 / DEC-022，不是功能任务的完成门槛；CHG-009 起只跑 normal 模式，DEC-023/024），AC-401 只认真机（DEC-011）。
 - 报告写在 `tests/android/device/build/reports/rehearsal-<mode>.json`（`kind: "rehearsal"`），与设备报告 `device-<mode>.json`（`kind: "device"`）不同名；排练报告不进 `evidence/`。
 - 排练开不了 TalkBack：`--rehearse --mode talkback` 直接按用法错误退出（退出码 1），不降级成普通模式。用例开头同样断言“触摸浏览”关闭，TalkBack 开着时设备模式会临时关闭、结束后恢复，排练不碰任何设备设置。
 - 排练固定在 API 35（`apps/android/app/src/test/resources/robolectric.properties`）：Robolectric 在 API 36 上要求 Java 21，与仓库锁定的 JDK 17 冲突。
@@ -59,4 +59,4 @@ Gradle 自己的退出码不直接外传——构建失败、安装失败与用�
 - 每次运行都启动独立的 services/api 与全新数据库并重播夹具，所以三个模式各跑一次运行器即可；设备用例会新建 1 位成员，运行器按写入增量核对（只允许 patients +1），并核对资料终态（上传会话 3 个已归档、资料 3 份在档且版本为 1/3/5、核对用例的数值 4 条已确认、1 条已驳回）。
 - 核对用例（SLC-002）的待核对资料经接口准备（`tests/android/api/src/test/resources/report.webp`，替身识别器给出固定候选与数值），界面上的每次改动再经接口核对；上传归档的界面路径由 ac119 覆盖。
 - 应用单测与排练结果都不进构建缓存、不做 up-to-date 判断（结果依赖运行器注入的地址与夹具），每次都真跑。
-- 设备用例覆盖的每个验收条目（AC-003/004/005、AC-102/110/120，以及三模式下复用的 AC-401 凭证场景）在 normal 模式全量断言——用例名里的 `ac401_*` 是场景出处，设备口径声明只在证据的 `cases` 字段；large-font / talkback 模式重跑同一批用例，证明字体放大与读屏开启时界面仍可用。
+- 设备用例覆盖的每个验收条目（AC-003/004/005、AC-102/110/120，以及复用 AC-401 凭证场景的用例）在 normal 模式全量断言——用例名里的 `ac401_*` 是场景出处，设备口径声明只在证据的 `cases` 字段；large-font / talkback 模式重跑同一批用例，是可选的加严检查，自 CHG-009 起不进验收（DEC-024）。
