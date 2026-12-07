@@ -2,7 +2,7 @@
   "id": "EV-TASK-004-INTEGRATION",
   "layer": "integration",
   "task": "TASK-004",
-  "spec_digest": "67d10e420d93b516fbd82b5f2634191bcc34d3db3053f60bd4228ceadb063b46",
+  "spec_digest": "f5766001ea16688e6f5de8c7c8ca0fc8ce4a3c0a8e21581f4b2065c5c57c428b",
   "code_digest": "0ffddea6cd3543be9f9f5b021a2ebb0c55f3cf7190200d890b3fbbbf6bcd70c9",
   "cases": [
     "AC-102",

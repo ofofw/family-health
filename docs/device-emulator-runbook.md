@@ -12,7 +12,7 @@
 - **AC-403 / AC-404 是模拟器用例**（给定：雾紫视觉，在 Android 模拟器 emulator 37.3.10 + android-29 default x86_64 r8、AVD fh-api29、宿主机无 KVM 上；当：以 normal 模式…），由 TASK-007 / TASK-008 承担。证据必须标明来源：AVD 配置、系统指纹、有无 KVM、启动命令。
 - 模拟器 ≠ 真机，JVM（Robolectric）排练 ≠ 设备证据，HTML 原型模拟 ≠ 验收。三者不互相冒充。
 - TASK-002/005/006 已经 done（门槛是 integration + independent_review，DEC-022）；**done 不等于设备验收通过**——设备用例目前只在 JVM 排练通过。
-- 历史：2026-12-03（CHG-006）新增 AC-403 作为模拟器口径；12-04（CHG-008）把设备验收解绑成 TASK-007/008，当时写的是「API 35 google_apis 镜像 + normal / large-font / talkback 三模式」；12-05 测试侧在 API 29 模拟器上探路（normal 5/5、large-font 5/5、talkback 因镜像没有 TalkBack 退出码 6，代码是 bf25f67 加补丁）；12-06 至 12-07（CHG-009）用户决定：验收去掉系统放大字体与 TalkBack、环境就用 VPS 上现有的模拟器、测试由用户触发且测试侧只反馈不提交。
+- 历史：2026-12-03（CHG-006）新增 AC-403 作为模拟器口径；12-04（CHG-008）把设备验收解绑成 TASK-007/008，当时写的是「API 35 google_apis 镜像 + normal / large-font / talkback 三模式」；12-05 测试侧在 API 29 模拟器上探路（normal 5/5、large-font 5/5、talkback 因镜像没有 TalkBack 退出码 6，代码是 bf25f67 加补丁）；12-07（CHG-009）用户决定：验收去掉系统放大字体与 TalkBack、环境就用 VPS 上现有的模拟器、测试由用户触发且测试侧只反馈不提交。
 
 ## 1. 现状速查【已核实 2026-12-07】
 

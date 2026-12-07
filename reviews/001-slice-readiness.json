@@ -2,7 +2,7 @@
   "slice": "SLC-001",
   "verdict": "ready",
   "reviewer": "CHG-008 重绑复核 claude-sonnet-5-5 via T3 delegate，verdict rebind_ready（reviews/008-readiness-rebind.md；SLC-001 契约四操作与切片行为条款逐字节未变；TASKDEF 变化 = TASK-002 去 AC-403 与 device 门槛 + 新增 TASK-007/008，逐字段核对未放宽其他门槛、未触碰 AGENTS.md 规则 2 红线；重绑后契约 4/4、集成 43/43 经审查员独立复跑一致；7 项非阻断 IR8R-01~07）；CHG-007 重绑复核 claude-sonnet-5-5 (Claude Code)，verdict rebind_ready（reviews/007-readiness-rebind.md；SLC-001 四操作与引用组件逐字节未变，仅描述/版本号/去状态化措辞变化；TASKDEF 不变；重绑后契约 4/4、集成 14/14 经审查员独立复跑一致；4 项非阻断 IR7R-01~04）；CHG-006 重绑复核 claude-sonnet-5-5 (Claude Code)，verdict rebind_ready（reviews/002-slice-readiness.md §3；同批 SLC-002 就绪审查 ready、检查器变更 a–f 成立）；重绑审查 claude-sonnet-5-5 (Claude Code)，CHG-005 第五轮 verdict rebind_ready（IR4-03/IR3-05 加固成立；同批 TASK-001 第六轮复核 ready）；重绑审查 claude-sonnet-5-5 (Claude Code)，CHG-004 第四轮 verdict rebind_ready（阻断项 IR4-01 修复后经 TASK-001 第五轮实现复核 ready）；CHG-003 第二轮 rebind_ready / 第一轮 blocked（IR3-01，修复后重审）；CHG-002 rebind_ready；基线审查 独立AI审查 sdd_baseline_review",
-  "spec_digest": "67d10e420d93b516fbd82b5f2634191bcc34d3db3053f60bd4228ceadb063b46",
+  "spec_digest": "f5766001ea16688e6f5de8c7c8ca0fc8ce4a3c0a8e21581f4b2065c5c57c428b",
   "scope": {
     "operations": [
       "createFamily",
@@ -404,6 +404,16 @@
       "timestamp": "2026-12-07T22:05:28+08:00",
       "summary": "CHG-009（DEC-023~025：设备验收环境改为用户 VPS 上的 Android 10 模拟器 AVD fh-api29，只跑 normal 模式，验收去掉系统放大字体与 TalkBack；设备测试由用户触发、测试侧只反馈不提交）后的重绑。SLC-001 契约四操作与切片行为条款逐字节未变；变化在 AC-401 的给定、AC-403 的标题/给定/当/则、任务清单（TASK-007 标题、状态 blocked → planned、阻塞决策加 DEC-023/024、note）与切片首尾段的设备口径说明；openapi.json 未改。重绑后契约 4/4、集成 43/43（本机干净检出 04d3f1a）。",
       "evidence": "changes/009-device-acceptance-environment.md；evidence/task-001-contract.log；evidence/task-001-integration.log"
+    },
+    {
+      "spec_digest": "f5766001ea16688e6f5de8c7c8ca0fc8ce4a3c0a8e21581f4b2065c5c57c428b",
+      "task_definitions_digest": "9ef68f118c2c4dd78b9249436453457e8be26980e30dc8d318ab51f537985d51",
+      "reviewer": "主代理（CHG-009 勘误后换规约摘要；独立复核结论见下一条）",
+      "change": "CHG-009",
+      "verdict": "rebind",
+      "timestamp": "2026-12-07T22:16:06+08:00",
+      "summary": "CHG-009 勘误：DEC-024/025 所引用户决定的日期由 2026-12-06 更正为 2026-12-07（会话记录时间戳为准），DEC-023/024/025 补入用户原话，changes/009 第 2 节改为逐字入档。规约语义未变（设备验收环境、只跑 normal、测试分工同上一条），只有 decisions.json 的文字变化使规约摘要变化，故换绑到本条摘要；任务定义摘要、代码摘要与运行证据不变。",
+      "evidence": "changes/009-device-acceptance-environment.md"
     }
   ],
   "resolution_owner": "主代理",
