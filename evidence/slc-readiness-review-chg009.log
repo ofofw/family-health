@@ -1,0 +1,85 @@
+=== CHG-009 切片就绪重绑独立审查 命令输出汇总 ===
+日期: 2026-12-07
+## HEAD
+7e7c8b2f35e24db20a9c16e480c70f1698abf652
+?? evidence/slc-readiness-review-chg009.log
+## SPEC digest
+f5766001ea16688e6f5de8c7c8ca0fc8ce4a3c0a8e21581f4b2065c5c57c428b
+## TASKDEF digest
+9ef68f118c2c4dd78b9249436453457e8be26980e30dc8d318ab51f537985d51
+## CODE digests
+TASK-001 0ffddea6cd3543be9f9f5b021a2ebb0c55f3cf7190200d890b3fbbbf6bcd70c9
+TASK-002 6fa53977b57fdba422c47c4238bf824abdedf0689bf42f10f325275e31f3f270
+TASK-003 0ffddea6cd3543be9f9f5b021a2ebb0c55f3cf7190200d890b3fbbbf6bcd70c9
+TASK-004 0ffddea6cd3543be9f9f5b021a2ebb0c55f3cf7190200d890b3fbbbf6bcd70c9
+TASK-005 6fa53977b57fdba422c47c4238bf824abdedf0689bf42f10f325275e31f3f270
+TASK-006 6fa53977b57fdba422c47c4238bf824abdedf0689bf42f10f325275e31f3f270
+TASK-007 6fa53977b57fdba422c47c4238bf824abdedf0689bf42f10f325275e31f3f270
+TASK-008 6fa53977b57fdba422c47c4238bf824abdedf0689bf42f10f325275e31f3f270
+## G: check_specs.py (HEAD)
+FAIL: TASK-001 证据规约快照过期
+FAIL: TASK-001 证据规约快照过期
+FAIL: TASK-002 证据规约快照过期
+FAIL: TASK-002 证据规约快照过期
+FAIL: TASK-003 证据规约快照过期
+FAIL: TASK-003 证据规约快照过期
+FAIL: TASK-004 证据规约快照过期
+FAIL: TASK-004 证据规约快照过期
+FAIL: TASK-005 证据规约快照过期
+FAIL: TASK-005 证据规约快照过期
+FAIL: TASK-006 证据规约快照过期
+FAIL: TASK-006 证据规约快照过期
+CHECK_SPECS_EXIT=1
+## G: unittest discover
+-  'TASK-006 证据规约快照过期']
+
+----------------------------------------------------------------------
+Ran 36 tests in 96.611s
+
+FAILED (failures=1)
+UNITTEST_EXIT=0
+## G: unittest 失败用例名
+FAIL: test_baseline (test_check_specs.SpecificationChecks.test_baseline)
+FAILED (failures=1)
+## G: 副本模拟换新后 check_specs
+PASS: 规约结构、ID映射、本地契约引用、示例及完成证据规则一致。
+SPEC_SHA256=f5766001ea16688e6f5de8c7c8ca0fc8ce4a3c0a8e21581f4b2065c5c57c428b
+TASK_DEFINITIONS_SHA256=9ef68f118c2c4dd78b9249436453457e8be26980e30dc8d318ab51f537985d51
+产品实现/集成/真机：未验证。本检查不能替代独立语义审查。
+CHECK_SPECS_EXIT=0
+Ran 36 tests in 94.787s
+
+OK
+UNITTEST_TAIL_EXIT=0
+
+## A. 规约批次范围与生成物新鲜度
+- git diff --stat add092d 04d3f1a：10 文件（README.md、changes/009、docs/device-emulator-runbook.md、specs/acceptance.json、specs/decisions.json、specs/slices/001、specs/slices/002、specs/tasks.json、specs/workflow.md、tests/android/README.md）；openapi.json、contract.generated.json、apps/android/、tests/android/ 代码、tools/ 零改动
+- cd /tmp/fh-clean/services/api && npm run build → BUILD_OK；git diff --exit-code src/http/contract.generated.json → 无输出（生成物逐字节新鲜）
+
+## C. 重绑后运行证据（/tmp/fh-clean @ 04d3f1a，origin fetch 后）
+- npm run test:contract：tests 4 / pass 4 / fail 0
+- npm run test:integration：tests 43 / pass 43 / fail 0（slc001 15 + slc002 12 + slc002-review 16）
+- 逐用例标题剥离耗时后与 evidence/task-001-contract.log、task-001-integration.log diff 为空；task-001/003/004 的 contract/integration 日志逐字节相同（同一次运行）
+- evidence/task-001-integration.log 与主代理复跑日志 /tmp/fh-chg009-integration.log 逐字节相同（即重绑所绑的运行）
+
+## D. 首跑失败独立核实
+- evidence/chg009-integration-attempt1-failed.log：tests 43 / pass 42 / fail 1；唯一失败 AC-103（slc002-review.test.mjs:426），报错 "terminating connection due to administrator command"（pg-protocol parseErrorMessage），日志中无断言失败输出；该实例 postgres 于 21:50:30.403 收到 fast shutdown request（SIGINT），用例 ✖ 于其后落盘
+- tests/integration/harness.mjs stop()：app.close() → pool.end() → pg.stop()（如主代理所述）
+- tests/integration/node_modules/pg-pool/index.js（3.14.0）end()：ending 分支 _pulseQueue 对 idle 客户端调 _remove(client)（不传回调）——_clients 同步清空后立即 _endCallback()，client.end() 的 TCP 关闭仍在途 → pool.end() 在连接真正关闭前返回
+- embedded-postgres dist/index.js stop()：非 Windows 路径 this.process.kill('SIGINT') → postgres fast shutdown（日志 "received fast shutdown request"）
+- pg-pool makeIdleListener：已归还连接收到错误时 pool.emit('error', err, client)；夹具 Pool（harness.mjs new Pool(...)）未挂 error 监听 → EventEmitter 'error' 无监听即抛 → 未捕获异常被 node:test 记到当时活跃用例（AC-103，正处 finally 收尾）
+- 复现率估计：主代理 7 次（1 败 + 复跑 43/43 + 单文件 16/16 ×3 + 全量 43/43 ×2）+ 本审查 4 次（43/43 ×4）= 11 次运行 1 次失败
+- git -C /tmp/fh-clean status --short 跑后为空
+
+## G. 门禁与检查器自测
+- python3 tools/check_specs.py（HEAD 7e7c8b2）：12 FAIL，仅一类「证据规约快照过期」×TASK-001~006 各 2（六份独立审查记录绑旧摘要）
+- python3 -m unittest discover -s tools/tests：36 项，FAIL: test_baseline（基线记录绑旧摘要，预期中间态）[注：前文 UNITTEST_EXIT=0 系管道取了 tail 退出码，实际 FAILED (failures=1)]
+- 副本 /tmp/fh-rev-r9 @ 7e7c8b2 模拟换新（六份审查记录 spec_digest→f5766001…、code_digest→各任务当前值）：check_specs.py PASS 0 FAIL、SPEC/TASKDEF 摘要打印与所审一致；unittest 36/36 OK；副本已删除
+
+## E. 证据记录与 I. JSON 格式
+- 九份重绑记录 spec_digest=f5766001…、code_digest 与实算一致、exit_code=0；task-002/005/006 三份在 027aed0 变化 = spec_digest + note 追加重绑说明段（运行数据字段 timestamp/exit_code/output_path/cases/code_digest/environment 零变化）；7e7c8b2 仅换 spec_digest
+- timestamp（22:05:28+08:00）为记录写入时间，晚于运行（日志内 pg 时间戳 21:49~21:51）；note/environment 明确绑定运行来源，无冒充
+- 本批改动 JSON 共 14 份，全部为 json.dumps(indent=2, ensure_ascii=False)+'\n' 规范格式（逐字节比对）
+
+## 授权原话核对（t3_thread_read，线程 f2630982-7333-49b0-a51d-90e4fac88f9d）
+- 10:24（run 88 请求 02:24:31Z=10:24+0800）三条结构经 10:27 回复逐条对应核实；13:45「TalkBack是啥…」（pos 5543，05:45:57Z）逐字一致；13:51「不需要字体放大的功能」（pos 5551，05:51:58Z）逐字一致；13:53 主代理预告范围原文含「AC-401/403/404 去掉『系统放大字体』（以及 TalkBack，如果也去掉）」（pos 5557）；19:13「我自己在腾讯云的 vps 上触发测试…」（pos 5559，11:13:52Z=19:13+0800）逐字一致；19:15 两选项原文（pos 5561）与 changes/009 §2 引文一致（内层引号「」→『』为嵌套排版）；21:23「1」（pos 5563，13:23:47Z=21:23+0800）；changes/009 §1「T3 的设备工具在本环境被关闭」经 device_list 被拒记录（pos 5539）佐证

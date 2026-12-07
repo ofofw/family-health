@@ -1,7 +1,7 @@
 {
   "slice": "SLC-002",
   "verdict": "ready",
-  "reviewer": "CHG-008 重绑复核 claude-sonnet-5-5 via T3 delegate（独立于实现代理），verdict rebind_ready（reviews/008-readiness-rebind.md：幂等重放明文化与契约、实现、新用例三方一致，AC-404/TASK-008 与 AC-403/TASK-002 先例同构，无内部硬矛盾；重绑后集成 43/43 经审查员独立复跑一致）；CHG-007 重绑复核 claude-sonnet-5-5 via T3 delegate（独立于实现代理），verdict rebind_ready（reviews/007-readiness-rebind.md：两处澄清自洽、无内部硬矛盾，生成物与路径/操作/schema 形状逐字节未变）；claude-sonnet-5-5 via T3 delegate（独立于实现代理 pi/glm-5.4）；CHG-006 就绪审查 verdict ready（reviews/002-slice-readiness.md，0 阻断，IR6-01~08）",
+  "reviewer": "CHG-009 重绑复核 claude-sonnet-5-5 via T3 delegate（独立于实现代理），verdict rebind_ready（reviews/009-readiness-rebind.md：切片行为条款、契约与澄清句逐字节未变，AC-404/TASK-008 与 AC-403/TASK-007 逐字段同构、无内部硬矛盾；重绑后集成 43/43 经审查员独立复跑一致）；CHG-008 重绑复核 claude-sonnet-5-5 via T3 delegate（独立于实现代理），verdict rebind_ready（reviews/008-readiness-rebind.md：幂等重放明文化与契约、实现、新用例三方一致，AC-404/TASK-008 与 AC-403/TASK-002 先例同构，无内部硬矛盾；重绑后集成 43/43 经审查员独立复跑一致）；CHG-007 重绑复核 claude-sonnet-5-5 via T3 delegate（独立于实现代理），verdict rebind_ready（reviews/007-readiness-rebind.md：两处澄清自洽、无内部硬矛盾，生成物与路径/操作/schema 形状逐字节未变）；claude-sonnet-5-5 via T3 delegate（独立于实现代理 pi/glm-5.4）；CHG-006 就绪审查 verdict ready（reviews/002-slice-readiness.md，0 阻断，IR6-01~08）",
   "spec_digest": "f5766001ea16688e6f5de8c7c8ca0fc8ce4a3c0a8e21581f4b2065c5c57c428b",
   "task_definitions_digest": "9ef68f118c2c4dd78b9249436453457e8be26980e30dc8d318ab51f537985d51",
   "scope": {
@@ -196,7 +196,17 @@
       "timestamp": "2026-12-07T22:16:06+08:00",
       "summary": "CHG-009 勘误：DEC-024/025 所引用户决定的日期由 2026-12-06 更正为 2026-12-07（会话记录时间戳为准），DEC-023/024/025 补入用户原话，changes/009 第 2 节改为逐字入档。规约语义未变（设备验收环境、只跑 normal、测试分工同上一条），只有 decisions.json 的文字变化使规约摘要变化，故换绑到本条摘要；任务定义摘要、代码摘要与运行证据不变。",
       "evidence": "changes/009-device-acceptance-environment.md"
+    },
+    {
+      "spec_digest": "f5766001ea16688e6f5de8c7c8ca0fc8ce4a3c0a8e21581f4b2065c5c57c428b",
+      "task_definitions_digest": "9ef68f118c2c4dd78b9249436453457e8be26980e30dc8d318ab51f537985d51",
+      "reviewer": "claude-sonnet-5-5 via T3 delegate（独立于实现代理）",
+      "change": "CHG-009",
+      "verdict": "rebind_ready",
+      "report": "reviews/009-readiness-rebind.md",
+      "timestamp": "2026-12-07T22:52:16+08:00",
+      "summary": "CHG-009 重绑的独立复核（所审 7e7c8b2）：切片行为条款、契约与澄清句逐字节未变，AC-119/120 的 then 未改；变化在 AC-404 的标题/给定/当/则、TASK-008 的 title/status/blocking_decisions/note 与切片首尾段的设备口径说明，与 AC-403/TASK-007 逐字段同构；AC-404 保留「全部通过且无跳过」「证据标明模拟器来源」「不冒充 AC-401 真机」三要素且来源标注多列启动命令（加严不是放宽）；重绑后集成 43/43 经审查员在干净克隆独立复跑一致。非阻断 IR9R-01~06 记在 SLC-001 就绪记录的 findings（证据卫生、文档与流程类，非切片问题）。"
     }
   ],
-  "limitations": "审查员只读、变红实验在 /tmp 副本，未运行 Gradle/Android、未在构建服务器复核 contract/integration；未重审 SLC-001 基线语义与完整 OpenAPI 合规；未审 SLC-003~006 细化质量；IR6-03/05 的澄清角度由主代理选定（clear 清空候选、重放遇删除 404），与审查员建议的另一种读法（clear 不清候选）不同，实现 TASK-003/004 时须按当前契约文本；IR6 修订未经审查员二次复核。 CHG-008：审查员只读、复跑与模拟在一次性副本（已删），未运行 Gradle/Android；未重审 SLC-002 基线语义与完整 OpenAPI 合规，未审 TASK-005~008 的实现质量（尚未实现）；审查员评估授权范围（把同一口径推广到 TASK-005/006 并新立 AC-404/TASK-008）时依据的是主代理任务书里的选项转述，逐字原文由主代理在复核后取回并记入 changes/008，未经审查员按原文二次评估。"
+  "limitations": "审查员只读、变红实验在 /tmp 副本，未运行 Gradle/Android、未在构建服务器复核 contract/integration；未重审 SLC-001 基线语义与完整 OpenAPI 合规；未审 SLC-003~006 细化质量；IR6-03/05 的澄清角度由主代理选定（clear 清空候选、重放遇删除 404），与审查员建议的另一种读法（clear 不清候选）不同，实现 TASK-003/004 时须按当前契约文本；IR6 修订未经审查员二次复核。 CHG-008：审查员只读、复跑与模拟在一次性副本（已删），未运行 Gradle/Android；未重审 SLC-002 基线语义与完整 OpenAPI 合规，未审 TASK-005~008 的实现质量（尚未实现）；审查员评估授权范围（把同一口径推广到 TASK-005/006 并新立 AC-404/TASK-008）时依据的是主代理任务书里的选项转述，逐字原文由主代理在复核后取回并记入 changes/008，未经审查员按原文二次评估。 CHG-009：审查员只读、复跑与换绑模拟在一次性副本（已删），未运行 Gradle/Android、未在构建服务器或 VPS 复核；未重审 SLC-002 基线语义与完整 OpenAPI 合规，未审 TASK-007/008 的设备验收质量（尚未执行）；AC-404 去掉系统放大字体与 TalkBack 的授权依据同 SLC-001 记录所述（三句未区分真机与模拟器的原话加 13:53 的范围预告，用户未显式逐条确认）。"
 }
