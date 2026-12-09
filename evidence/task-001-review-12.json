@@ -1,0 +1,192 @@
+{
+  "id": "EV-TASK-001-REVIEW-12",
+  "layer": "independent_review",
+  "task": "TASK-001",
+  "spec_digest": "f5766001ea16688e6f5de8c7c8ca0fc8ce4a3c0a8e21581f4b2065c5c57c428b",
+  "code_digest": "0ffddea6cd3543be9f9f5b021a2ebb0c55f3cf7190200d890b3fbbbf6bcd70c9",
+  "cases": [
+    "AC-001",
+    "AC-002",
+    "AC-003",
+    "AC-004",
+    "AC-005",
+    "AC-006",
+    "AC-007",
+    "AC-008",
+    "AC-009",
+    "AC-010",
+    "AC-011",
+    "AC-012",
+    "AC-013",
+    "AC-014"
+  ],
+  "command": "独立核对 CHG-009 范围、快照和证据，干净检出复跑契约及集成测试，命令见共用日志。",
+  "exit_code": 0,
+  "output_path": "evidence/task-004-review-4.log",
+  "timestamp": "2026-12-09T11:19:03.960485+08:00",
+  "environment": "Linux 干净检出；审查 HEAD 4a977ce，契约与集成在 04d3f1a 复跑。",
+  "reviewer": "claude-sonnet-5-5 via T3 delegate，独立于实现代理（主代理 pi/glm-5.4）",
+  "verdict": "ready",
+  "previous_review": "reviews/001-implementation-11.md",
+  "previous_record": "evidence/task-001-review-11.json",
+  "note": "本轮报告 reviews/001-implementation-12.md，契约 4/4，集成 43/43，ready。",
+  "findings": [
+    {
+      "id": "IR8I-01",
+      "severity": "info",
+      "blocking": false,
+      "status": "resolved",
+      "title": "畸形 URL（无效百分号编码）绕过统一错误处理、返回 Fastify 原生 400（缺必备响应头、非 Error 契约体）：41487c5 起既有行为，随 TASK-003 的 IR3-01 一并修复",
+      "detail": "2e0d704 的 app.ts 改动未触及该路径（无 frameworkErrors 配置），本轮探针实测复现。不在本轮增量引入，不影响 ready。",
+      "recommendation": "随 IR3-01 在下一批代码改动修复并补用例。",
+      "evidence": "reviews/001-implementation-8.md；reviews/003-implementation.md IR3-01；reviews/001-implementation-10.md §F；reviews/001-implementation-11.md §F；evidence/task-004-review-3.log",
+      "disposition": "41dcd39 frameworkErrors 修复未回退，AC-010 断言在位；第十一轮复跑 43/43 再确认。",
+      "review_rounds": [
+        8,
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "id": "IR9I-01",
+      "severity": "info",
+      "blocking": false,
+      "status": "open",
+      "title": "共享层本轮事项与 TASK-003 第二轮同源（IR3-05 日志含路径文本、IR3-06 证据 environment 残留、IR3T-04 直连注入两项未断言）",
+      "detail": "app.ts 与 tests/integration 属两任务共同范围，三项在 TASK-001 范围同样成立，均为 info 非阻断。",
+      "recommendation": "随同一修复处理，不另立路径。",
+      "evidence": "reviews/001-implementation-9.md §3；reviews/001-implementation-10.md §F；reviews/001-implementation-11.md §F；evidence/task-004-review-3.log",
+      "disposition": "IR3-05（日志含路径文本，app.ts:72 仍在）与 IR3T-04（直连注入两项未断言，slc001 本轮只新增解析口径用例、未补）维持备查；IR3-06 已清理维持。",
+      "review_rounds": [
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "id": "IR2-02",
+      "severity": "low",
+      "blocking": false,
+      "status": "open",
+      "title": "IR1-03 的缓存键修复无回归锁定断言（当前契约无同名字段对，黑盒红例不可构造）",
+      "detail": "contract.test.mjs:116 新增断言只覆盖『契约未定义参数抛错』分支；若缓存键退回 param:${field}（按字段名静默复用，即 IR1-03 描述的原始风险），现有全部断言无一变红：createFamily 与 createPatient 的 Idempotency-Key 引用同一 $ref schema（复用无害），pageSize/cursor 字段名互异（无碰撞）。IR1-03 的修复正确但属白盒实现细节，无测试护栏；这是当前契约形态下黑盒测试的固有限制，不判修复不完整。",
+      "recommendation": "后续契约若出现同名参数且 schema 不同，补一条『跨操作参数校验器互不串用』断言；或与 IR2-01 同批以白盒方式锁定缓存键格式。",
+      "disposition": "contract.ts 本轮零改动；黑盒红例仍不可构造，维持（固有限制）。",
+      "review_rounds": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "evidence": "；reviews/001-implementation-10.md §F；reviews/001-implementation-11.md §F；evidence/task-004-review-3.log"
+    },
+    {
+      "id": "IR4-04",
+      "severity": "info",
+      "blocking": false,
+      "title": "范围外（scripts/、ci/、.github/、根构建清单）与排除面（.md/.env*/dist 等）内变化不作废任务证据——CHG-004 明文的有意边",
+      "detail": "范围外（scripts/、ci/、.github/、根构建清单）与排除面（.md/.env*/dist 等）内变化不作废任务证据——CHG-004 明文的有意边界（流程约束，非门禁约束），登记为已知边界。",
+      "recommendation": "维持现状（有意边界）。",
+      "evidence": "changes/004-scoped-code-digest.md“范围摘要边界”节；AGENTS.md 规则 7；reviews/001-implementation-10.md §F；reviews/001-implementation-11.md §F；evidence/task-004-review-3.log",
+      "status": "open",
+      "disposition": "范围外改动不作废（就绪审查登记）：有意边界，本轮无相关改动。",
+      "review_rounds": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "id": "IR5-04",
+      "severity": "info",
+      "blocking": false,
+      "title": "（info，已知边界延续，与 IR4-04 同族）exclude_names/suffixes/prefixes 无结构钉住；但任何滥用同时改变代码清单与 SP",
+      "detail": "（info，已知边界延续，与 IR4-04 同族）exclude_names/suffixes/prefixes 无结构钉住；但任何滥用同时改变代码清单与 SPEC（snapshot-inputs.json 入规约快照）→ 证据全作废 + 重绑须独立审查，滥用必留痕。维持现状。",
+      "recommendation": "维持现状（有意边界）。",
+      "evidence": "reviews/001-slice-readiness-5.md §(2) e11；reviews/001-implementation-10.md §F；reviews/001-implementation-11.md §F；evidence/task-004-review-3.log",
+      "status": "open",
+      "disposition": "排除面不作废（同族）：有意边界，本轮无相关改动。",
+      "review_rounds": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "id": "IR7I-03",
+      "severity": "info",
+      "blocking": false,
+      "status": "open",
+      "title": "生成器 deref 整节点替换会丢弃 $ref 的同级键：openapi.json Error.conflict 的同级 description（「仅 VERSION_CONFLICT 时返回」）在生成物中被 VersionConflictDetail 的 description 取代",
+      "detail": "纯文档字段，无校验影响；生成物与规约 JSON 语义一致。",
+      "recommendation": "接受为生成器既有语义，无需改动；若将来依赖同级 description 做校验再议。",
+      "evidence": "reviews/001-implementation-7.md；reviews/001-implementation-10.md §F；reviews/001-implementation-11.md §F；evidence/task-004-review-3.log",
+      "disposition": "gen-contract.mjs 本轮零改动，生成物重新生成逐字节未变，接受备查不变。",
+      "review_rounds": [
+        7,
+        8,
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "id": "IR10I-01",
+      "severity": "info",
+      "blocking": false,
+      "status": "resolved",
+      "review_rounds": [
+        10,
+        11
+      ],
+      "title": "解析器统一改变 SLC-001 对契约外输入的角落行为（与 TASK-004 IR4-04 / TASK-003 IR3-07 同源）",
+      "detail": "text/plain 等非 JSON Content-Type 携带有效 JSON 体按 JSON 解析（此前 body 为字符串 → 422 body invalid）；DELETE + application/json + 空体按无请求体继续（此前 400）。双版本探针实证；与 app.ts 注释声明意图一致，契约合规客户端行为零变化。",
+      "recommendation": "下次触碰 tests/integration 时补两条断言钉住新语义。",
+      "evidence": "reviews/001-implementation-10.md §F；evidence/task-004-review-2.log 第 9 步；reviews/001-implementation-11.md §F；evidence/task-004-review-3.log",
+      "disposition": "已兑现：ff807f2 在 slc001 新增「请求体解析口径」用例，钉住 text/plain 等非 JSON Content-Type 的合法 JSON 体按 JSON 解析（201 + Idempotency-Replayed: false + 可读回）与语法错误 400 / 非对象 422 / 空体 400 的映射；DELETE 空体角落由 slc002 新用例钉住。变异：MUT-1（恢复内置解析器）红于 422 body invalid、MUT-2（空体当 {}）红于 422 displayName required、MUT-1b（空体分支报错）红于 DELETE 400≠200；契约合规客户端行为零变化（43/43）。第十一轮核实。"
+    },
+    {
+      "id": "IR11I-01",
+      "severity": "info",
+      "blocking": false,
+      "status": "open",
+      "title": "切片 002 新澄清句「对象被清除时其键记录一并清除，之后同键 404」的「对象」若广读覆盖会话级键，与既有钉住行为有措辞张力（与 TASK-003 IR3-08 / TASK-004 IR4-05 同源）",
+      "detail": "CHG-008 落进切片 002「观察值与版本」的句子用「对象」指代资料。若广读为覆盖全部带幂等键写入，则上传会话级键不满足：purgeExpiredUploadSessions 对过期 30 天的未保存会话硬删键记录（非墓碑），之后同键是全新会话（201）而非 404——这是 openapi.json x-idempotency.deletion 明文区分的资料级（墓碑、同键 404）与会话级（清除）两条路径，slc002.test.mjs:717 既有用例钉住「同键再来是全新会话（不是重放）」。句子的枚举（五个文档级操作）、上下文（回收站）与例外措辞（「资料已删除或已清除」）都指文档域，按上下文读无矛盾；实现与契约一致，无代码问题。",
+      "recommendation": "下次触碰规约时把「对象」收紧为「资料」或补一句会话例外；改切片文本会变 SPEC 摘要，须与下一批规约改动合批并重绑。",
+      "evidence": "reviews/001-implementation-11.md §B/§F；evidence/task-004-review-3.log 第 6 节",
+      "disposition": "接受备查：留到下一批规约改动（SLC-003~006 细化）合批收紧措辞，届时重绑；本轮不改切片文本。",
+      "review_rounds": [
+        11
+      ]
+    },
+    {
+      "id": "IR12I-01",
+      "severity": "info",
+      "blocking": false,
+      "status": "open",
+      "title": "关库信号说明需区分 postmaster 接收 SIGINT 和后端接收 SIGTERM",
+      "evidence": "reviews/001-implementation-12.md"
+    }
+  ]
+}

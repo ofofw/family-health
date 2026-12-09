@@ -1,0 +1,140 @@
+TASK-001 第十二轮 / TASK-003 第五轮 / TASK-004 第四轮 独立审查命令与输出汇总（三报告共用）
+审查角色：claude-sonnet-5-5（T3 委托独立审查代理），独立于实现代理（主代理）
+日期：2026-12-07（+0800）；全程只读审查：受跟踪文件零改动，仅新建三份报告与本日志
+环境：Linux x86_64（本机，1 CPU）；Node v24.22.3 (/opt/node-v24.22.3-linux-x64)；PostgreSQL 19.0（embedded-postgres 19.0.0-beta.20，仅测试夹具）；未运行 Gradle；会编译/起库的命令一律串行执行
+
+============================================================ 0. 所审版本与工作区
+$ git -C /workspace/t3dev/family-health rev-parse HEAD
+4a977cec09e283e6764eebe8c2248d4f69108d3a
+$ git -C /workspace/t3dev/family-health status --short --untracked-files=normal
+（空——受跟踪文件无改动；审查开始时仓库无未跟踪文件）
+
+============================================================ 1. 三项摘要复算（干净检出 /tmp/rev-c9a，detached worktree @ 4a977ce，用后已删）
+$ cd /workspace/t3dev/family-health && git worktree add -q --detach /tmp/rev-c9a 4a977cec09e283e6764eebe8c2248d4f69108d3a
+$ cd /tmp/rev-c9a && python3 tools/check_specs.py --digest
+f5766001ea16688e6f5de8c7c8ca0fc8ce4a3c0a8e21581f4b2065c5c57c428b        [SPEC，与任务书一致；上轮 23993a92…]
+$ python3 tools/check_specs.py --task-digest
+9ef68f118c2c4dd78b9249436453457e8be26980e30dc8d318ab51f537985d51        [TASKDEF，与任务书一致；上轮 bddf222b…]
+$ python3 tools/check_specs.py --code-digest TASK-001 / TASK-003 / TASK-004
+0ffddea6cd3543be9f9f5b021a2ebb0c55f3cf7190200d890b3fbbbf6bcd70c9  ×3    [三者同值，与任务书一致；自 ff807f2（CHG-008）起未变]
+
+============================================================ 2. 范围核对（声明 1、2）
+$ git -C <repo> diff 439bc8f 4a977ce --stat -- services/api tests/integration
+（空输出，exit 0 —— 代码零改动属实）
+$ git -C <repo> diff ff807f2 4a977ce --stat -- services/api tests/integration
+（空输出 —— 自 CHG-008 实现提交 ff807f2 起代码未变，CODE 摘要不变的原因核实）
+$ git -C <repo> diff 439bc8f 4a977ce --stat -- specs
+ specs/acceptance.json                         | 18 ++++-----
+ specs/decisions.json                          | 27 +++++++++++--
+ specs/slices/001-family-access.md             |  4 +-
+ specs/slices/002-intake-recognition-review.md |  4 +-
+ specs/tasks.json                              | 58 ++++++++++++++++-----------
+ specs/workflow.md                             |  2 +-
+（恰为任务书列举的 6 文件；specs/contracts/openapi.json 无 diff）
+$ git -C <repo> diff 439bc8f 4a977ce --stat | tail -3
+ 100 files changed（其余全在 evidence/ reviews/ changes/ docs/ apps/android/ tests/android/，与提交叙述一致）
+
+tasks.json 程序化比对（python3，git show 439bc8f:specs/tasks.json vs 现行）：
+  TASK-001/003/004：id/title/slice/cases/required_evidence/allowed_paths/depends_on/blocking_decisions 全部 SAME（逐字段）
+  TASK-002/005/006：定义字段 SAME；仅 status（in_progress→done）/evidence/note 记账字段变（CHG-008 收口，不入 TASKDEF 摘要——TASKDEF 只哈希 8 个定义字段，tools/check_specs.py TASK_DEFINITION_FIELDS 实读确认）
+  TASK-007/008：定义字段变化 = title（去「三模式」）+ blocking_decisions（加 DEC-023/024）；status blocked→planned、note（「TASKDEF 变化只来自 TASK-007/008」表述精确成立）
+
+acceptance.json 程序化比对：
+  三任务 31 条 cases（TASK-001 AC-001~014；TASK-003 AC-101/107/108/113/114/117/118；TASK-004 AC-102/103/105/109/110/111/112/115/116/121）验收文本零变化
+  全 acceptance 仅 AC-401（given）/AC-403、AC-404（title/given/when/then）变化；三者 slice=SLC-005，不在任何已完成任务的 cases 里
+  AC-403 的 then 较旧版多列来源项「启动命令」——加严非放宽
+
+生成物：/tmp/fh-clean/services/api npm run build && npm run test:contract && npm run test:integration 后
+$ git -C /tmp/fh-clean status --short
+（空 —— 生成物重新生成逐字节一致；契约测试「生成物新鲜」用例亦绿）
+
+============================================================ 3. 证据真伪核对（声明 3）
+$ cmp evidence/chg009-integration-attempt1-failed.log /tmp/fh-chg009-integration-attempt1-failed.log
+（无输出 —— 逐字节一致）
+$ cmp evidence/task-001-integration.log evidence/task-003-integration.log   → 一致
+$ cmp evidence/task-001-integration.log evidence/task-004-integration.log   → 一致（三任务集成日志同一运行）
+$ cmp evidence/task-001-contract.log evidence/task-003-contract.log         → 一致
+$ cmp evidence/task-001-contract.log evidence/task-004-contract.log         → 一致（契约日志同一次运行）
+$ cmp evidence/task-001-integration.log /tmp/fh-chg009-integration.log
+（无输出 —— 绑定集成日志即主代理复跑控制台日志：run2，INTEGRATION_EXIT=0，43/43）
+运行序列（/tmp/fh-chg009-run.sh、run.out、run2.out 对照）：run1 @ 04d3f1a，dirty_before=0 → npm ci×2 exit 0 → build+contract exit 0（绑定契约日志，4/4）→ integration exit 1（42/43，日志如实保留为 attempt1-failed.log）→ dirty_end=0；run2 仅复跑 test:integration exit 0（绑定集成日志，pg 启动时间戳 2026-12-07 22:03:41）
+$ git -C <repo> diff 027aed0 7e7c8b2 -- evidence/task-001-integration.json
+（仅 spec_digest：67d10e42… → f5766001…）
+$ python3 比对 7e7c8b2 vs 4a977ce 九份运行证据逐字段
+task-001-contract / task-001-integration / task-002-integration-t6 / task-003-contract / task-003-integration /
+task-004-contract / task-004-integration / task-005-integration-t6 / task-006-integration：changed fields = ['note'] ×9
+$ git -C <repo> diff 04d3f1a 7e7c8b2 -- specs/decisions.json
+（DEC-023/024/025 仅日期更正 12-06→12-07 与用户原话逐字补入，决策语义零变化）
+
+绑定日志 vs CHG-008 时期日志（git show 027aed0^:evidence/task-001-integration.log）：
+  两份均 429 行、43 个结果行；python 剥离耗时后逐用例标题（顺序+内容）完全一致，differing titles: NONE
+  全文 diff 差异仅为：时间戳（2026-12-05 00:33 CST → 2026-12-07 22:03 CST）、进程号、端口、临时目录名（/tmp/fh-pg-XXXXXX）、耗时、[pg] 前缀交错的缓冲噪声 —— 与声明 3 一致，无其他差异
+  两份统计行一致：ℹ tests 43 / pass 43 / fail 0
+attempt1 失败日志 vs 绑定日志：43 个用例标题一致（唯一差异 AC-103 的 ✔→✖；failing tests 区重复列出 AC-103 一次）
+
+六份记录字段核对（python3 逐字段）：
+  spec_digest=f5766001… ×6；code_digest=0ffddea6… ×6；exit_code=0 ×6
+  timestamp=2026-12-07T22:05:28+08:00 ×6（= 记录写入时刻，三份 .log 的 mtime 同为 22:05:28；运行时刻见日志内 pg 时间戳 21:49~21:51 / 22:03~22:04；记录无把写入时间说成运行时间的表述）
+  output_path 与实际日志相符；cases 与任务定义一致（无 AC-403/404 夹带）
+  environment 如实写明「本机干净检出 /tmp/fh-clean @ 04d3f1a」，无「服务器/真机」冒充；cases 只声明服务端验收
+
+============================================================ 4. 回归（/tmp/fh-clean @ 04d3f1a，工作区干净）
+$ export PATH=/opt/node-v24.22.3-linux-x64/bin:$PATH && cd /tmp/fh-clean/services/api
+$ npm run build && npm run test:contract && npm run test:integration
+契约：ℹ tests 4 / pass 4 / fail 0（4 个用例标题与 evidence/task-001-contract.log 逐条一致）
+集成：ℹ tests 43 / pass 43 / fail 0（duration_ms 70597）
+FINAL_EXIT=0
+$ git -C /tmp/fh-clean status --short
+（空）
+逐用例标题比对（python 剥离耗时）：契约 4/4 identical=True；集成 43/43 identical=True（与 evidence/task-001-{contract,integration}.log）
+另跑 2 次全量集成（复现率抽样）：FLAKE_RUN_1 EXIT=0（43/43）、FLAKE_RUN_2 EXIT=0（43/43）
+复现率合计：主代理 7 次（1 次失败）+ 就绪复核 4 次 + 本审查 3 次 = 14 次 1 次失败
+
+============================================================ 5. 首跑失败独立判断（读 evidence/chg009-integration-attempt1-failed.log + 相关源码）
+日志事实：
+  ✖ 唯一失败 = AC-103（slc002-review.test.mjs:426），error: terminating connection due to administrator command，
+    栈纯 pg-protocol（parser.js parseErrorMessage → Socket.onStreamRead），无任何 AssertionError/断言失败输出
+    （grep -c 'AssertionError|assert.fail|期望|expected' = 0）
+  时间线：21:50:30.403 该用例自己的 postgres 实例（端口 57893，/tmp/fh-pg-k3eDYT，21:50:29.756 启动）
+    收到 fast shutdown request → 21:50:30.405 aborting any active transactions → 21:50:30.412 FATAL 57P01
+    （DETAIL: Signal sent by PID 490521 = postmaster）→ 紧接 ✖ AC-103（用例时长 2260ms，正处其 finally 收尾）
+  统计：ℹ tests 43 / pass 42 / fail 1 / cancelled 0 / skipped 0
+因果链逐环源码核实（全部属实）：
+  1) tests/integration/harness.mjs stop()（:79-85）：await app.close() → await pool.end() → await pg.stop()，顺序属实；
+     Pool（:49）创建后全程未挂 error 监听
+  2) pg-pool 3.14.0（tests/integration/node_modules/pg-pool/index.js）：
+     end()（:488）置 ending=true → _pulseQueue()；ending 分支（:133-146）先对 _idle 逐个 _remove（:172-186：
+     同步清空 _clients，client.end(cb) 的回调尚未执行）→ !this._clients.length 成立 → 立即 _endCallback()
+     —— pool.end() 在底层连接真正关闭前返回，属实
+  3) embedded-postgres 19.0.0-beta.20 dist/index.js stop()（:240-272）：非 Windows 路径 this.process.kill('SIGINT')
+     —— postgres SIGINT = fast shutdown，与日志「received fast shutdown request」吻合，属实
+  4) fast shutdown 下 postmaster 向各后端发 SIGTERM，后端在处理客户端 Terminate 前退出并回 FATAL 57P01
+     （日志 DETAIL 行「Signal sent by PID 490521」= postmaster）；连接归还后的 idle client 收到该错误经
+     pg-pool makeIdleListener（:52-64）走 pool.emit('error', err)——Pool 无 error 监听 → EventEmitter 抛出
+     → 未捕获异常 → node:test 记到当时活跃用例（AC-103，正处 finally；日志「test at slc002-review.test.mjs:426:1」实证）
+  5) slc002-review.test.mjs:426 AC-103 用例结构：独立 harness（h2 = startHarness()）+ try/finally，finally 中
+     await h2.stop() —— SIGINT 只源于用例自身被 await 的收尾
+假 PASS 可能性判断（D-3）：
+  --test-concurrency=1 下用例串行、互不重叠；postgres 只可能在用例自己的 finally 中被 SIGINT；
+  用例进行中 postgres 不可能死亡 → 「请求因连接被杀而失败、恰好落进期望错误分支」无发生路径；
+  after/清理钩子若吞失败也会响亮报错。未捕获异常只会把某个用例标红（理论上若 socket 数据处理滞后
+  可能错记到相邻用例——仍是响亮失败，绝不产生假 PASS）。AC-103 用例本体在其余各次运行逐字断言通过。
+结论：首跑失败 = 夹具收尾竞态的假失败（响亮标红，不掩盖产品或断言缺陷）；以复跑 43/43 重绑成立；
+  note 的机制描述与代码逐环相符（「无法从日志确认用例本体」的保守措辞如实）；加固延后到下一批可接受
+  （TASK-007/008 的 device 证据走 VPS 上 Android 运行器，不经此夹具，无先后依赖）。
+
+============================================================ 6. 门禁与检查器自测（只读运行，预期中间态）
+$ python3 tools/check_specs.py
+FAIL ×12：TASK-001~006 各「证据规约快照过期」×2 —— 全部来自六份仍绑 23993a92… 的独立审查记录
+（task-001-review-11 / task-003-review-4 / task-004-review-3 / task-002-review-9 / task-005-review-t6 / task-006-review），无其他类别
+$ python3 -m unittest discover -s tools/tests
+Ran 36 tests in 152.751s — FAILED (failures=1)：仅 test_baseline（失败明细即上述 12 条 validate 错误）
+副本实验（/tmp/fh-rev-c9b = /tmp/rev-c9a 副本，去 .git；仅把六份审查记录 spec_digest → f5766001…）：
+  python3 tools/check_specs.py → PASS（0 FAIL）
+  python3 -m unittest discover -s tools/tests → Ran 36 tests — OK（36/36）
+  → 实证：换绑六份审查记录即门禁归零；test_baseline 的失败成因是同 12 条错误，与 baseline-check.json 无关
+副本已删除（rm -rf /tmp/fh-rev-c9b，复核不存在）
+
+============================================================ 7. 清理
+$ git -C /workspace/t3dev/family-health worktree remove --force /tmp/rev-c9a && rm -f /tmp/rev-c9a-*.log /tmp/chg008-era-integration.log
+（一次性 worktree 与临时对照文件已删除；/tmp/fh-clean 未动：受跟踪文件零改动，跑后 git status 为空）
