@@ -1,15 +1,15 @@
 {
-  "id": "EV-SPEC-010",
+  "id": "EV-SPEC-011",
   "layer": "spec_check",
   "task": null,
-  "spec_digest": "23993a920997f746f3c2fbb14809a311c8465945625226da19dd1a498f59f416",
-  "task_definitions_digest": "bddf222b5a9949393da1cd1f1cb3f71971baa286bab8eb49fc9349784252d43d",
+  "spec_digest": "f5766001ea16688e6f5de8c7c8ca0fc8ce4a3c0a8e21581f4b2065c5c57c428b",
+  "task_definitions_digest": "9ef68f118c2c4dd78b9249436453457e8be26980e30dc8d318ab51f537985d51",
   "code_digest": null,
   "cases": [],
   "command": "python3 tools/check_specs.py && python3 -m unittest discover -s tools/tests -v",
   "exit_code": 0,
   "output_path": "evidence/baseline-check.log",
-  "timestamp": "2026-12-06T21:48:18+08:00",
+  "timestamp": "2026-12-09T11:45:31.336889+08:00",
   "environment": "Python 3.12.3 on Linux; no product service or device",
-  "note": "TASK-006（SLC-002 Android 疑点核对）实现、独立审查与收口后的规约检查与 36 项检查器测试（检查器本体自 CHG-006 起未改）。规约摘要自 CHG-008 起未变（SPEC 23993a92…、TASKDEF bddf222b…），本记录只因任务运行态变化而重跑：TASK-006 由 in_progress 转 done（实现提交 3d25be0，构建服务器集成运行 72 个单元/集成用例通过 + 第一轮独立审查 ready、无阻断项）；TASK-002/005 因与 TASK-006 共用 Android 代码范围而重绑（同一次运行 integration-10 + 增量独立审查均 ready），三任务代码摘要同为 6fa53977…；TASK-007/TASK-008（模拟器设备验收 AC-403/AC-404）blocked 等模拟器环境。门禁 FAIL 归零；上一版 EV-SPEC-009 已逐字节归档为 baseline-check-009.*。不是 AC 产品验收通过：45 个 AC 状态全部保持 specified，真实 OCR 识别质量与任何 Android 设备行为均未验证。"
+  "note": "CHG-009 六任务增量审查收口。TASK-007/008 等待用户 VPS 的 Android 10 模拟器 normal 模式设备证据。"
 }

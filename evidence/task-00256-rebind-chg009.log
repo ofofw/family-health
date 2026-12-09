@@ -1,0 +1,176 @@
+# CHG-009 三任务重绑独立审查（TASK-002 第十轮 / TASK-005 重绑 / TASK-006 第二轮）命令与输出汇总
+# 审查员：独立审查员（claude-sonnet-5-5 via T3 delegate），独立于实现代理。只读审查：未改动任何受跟踪文件，
+# 摘要复算与门禁/自测/模拟实验全部在一次性 detached worktree（用后删除）完成。UTF-8。
+# 生成时间：2026-12-09T11:34:52+0800
+
+## [1] 所审 HEAD 与工作区状态
+$ git rev-parse HEAD
+30ccd964834fd97bb8f81bf2928a9c1ee83f60cb
+exit=0
+$ git status --porcelain   # 受跟踪文件无改动（输出应为空）
+?? evidence/task-00256-rebind-chg009.log
+exit=0 (空输出=干净)
+
+## [2] 提交链（新→旧）
+$ git log --oneline -6
+30ccd96 登记 CHG-009 服务端三项增量独立审查
+4a977ce CHG-009 就绪重绑独立复核 rebind_ready（reviews/009-readiness-rebind.md，SLC-001/SLC-002 均 ready 维持；0 阻断，IR9R-01~06 非阻断）：两份就绪记录追加复核 history、findings 与 limitations；修 evidence/README.md 设备层段（IR9R-01）、三份集成记录 note 的信号名 SIGTERM→SIGINT（IR9R-04）、六任务 note 仍写的勘误前中间摘要（勘误脚本漏同步）；九份运行证据 note 补勘误换绑溯源句；changes/009 §7 填就绪复核结论
+7e7c8b2 CHG-009 勘误：用户决定的日期更正为 2026-12-07 并逐字入档（重绑记录换到勘误后的规约摘要）
+027aed0 CHG-009 证据重绑（中间态：独立审查待出）
+04d3f1a CHG-009 规约批次：设备验收环境改为用户 VPS 上的 Android 10 模拟器（AVD fh-api29），只跑 normal 模式，去掉系统放大字体与 TalkBack
+add092d TASK-006 收口重绑：TASK-002/005 证据绑到当前代码摘要（增量审查均 ready）
+exit=0
+
+## [3] 三项摘要复算（干净检出 /tmp/rev-c9b-log @ HEAD）
+exit(worktree add)=0
+$ python3 tools/check_specs.py --digest
+f5766001ea16688e6f5de8c7c8ca0fc8ce4a3c0a8e21581f4b2065c5c57c428b
+exit=0
+$ python3 tools/check_specs.py --task-digest
+9ef68f118c2c4dd78b9249436453457e8be26980e30dc8d318ab51f537985d51
+exit=0
+$ python3 tools/check_specs.py --code-digest TASK-002
+6fa53977b57fdba422c47c4238bf824abdedf0689bf42f10f325275e31f3f270
+exit=0
+$ python3 tools/check_specs.py --code-digest TASK-005
+6fa53977b57fdba422c47c4238bf824abdedf0689bf42f10f325275e31f3f270
+exit=0
+$ python3 tools/check_specs.py --code-digest TASK-006
+6fa53977b57fdba422c47c4238bf824abdedf0689bf42f10f325275e31f3f270
+exit=0
+$ python3 tools/check_specs.py --code-digest TASK-007
+6fa53977b57fdba422c47c4238bf824abdedf0689bf42f10f325275e31f3f270
+exit=0
+$ python3 tools/check_specs.py --code-digest TASK-008
+6fa53977b57fdba422c47c4238bf824abdedf0689bf42f10f325275e31f3f270
+exit=0
+$ git worktree remove --force /tmp/rev-c9b-log
+exit=0 （一次性 worktree 已删除）
+
+## [4] 范围核对：代码零改动与证据日志零改动
+$ git diff 3d25be0 HEAD --stat -- apps/android tests/android
+ tests/android/README.md | 12 ++++++------
+ 1 file changed, 6 insertions(+), 6 deletions(-)
+exit=0
+$ git diff add092d HEAD --stat -- services/api tests/integration specs/contracts/openapi.json   # 应为空
+exit=0 (空输出=未改)
+$ git diff add092d HEAD -- evidence/task-006-integration.log evidence/task-006-rehearsal-normal.log evidence/task-006-rehearsal-large-font.log   # 应为空
+exit=0 (空输出=逐字节未变)
+
+## [5] 规约变化范围
+$ git diff add092d HEAD --stat -- specs
+ specs/acceptance.json                         | 18 ++++++-------
+ specs/decisions.json                          | 27 ++++++++++++++++---
+ specs/slices/001-family-access.md             |  4 +--
+ specs/slices/002-intake-recognition-review.md |  4 +--
+ specs/tasks.json                              | 38 +++++++++++++++------------
+ specs/workflow.md                             |  2 +-
+ 6 files changed, 59 insertions(+), 34 deletions(-)
+exit=0
+
+## [6] 三任务定义字段比对（程序化，git show add092d:specs/tasks.json vs 现行）
+TASK-002: 定义字段 diff = 无; cases=['AC-003', 'AC-004', 'AC-005']; status=done
+TASK-005: 定义字段 diff = 无; cases=['AC-107', 'AC-114', 'AC-119']; status=done
+TASK-006: 定义字段 diff = 无; cases=['AC-102', 'AC-110', 'AC-120']; status=done
+TASK-001: 全部变化字段 = ['evidence', 'note']
+TASK-002: 全部变化字段 = ['note']
+TASK-003: 全部变化字段 = ['evidence', 'note']
+TASK-004: 全部变化字段 = ['evidence', 'note']
+TASK-005: 全部变化字段 = ['note']
+TASK-006: 全部变化字段 = ['note']
+TASK-007: 全部变化字段 = ['blocking_decisions', 'note', 'status', 'title']
+TASK-008: 全部变化字段 = ['blocking_decisions', 'note', 'status', 'title']
+TASK-007: required_evidence=['device', 'independent_review'] blocking=['DEC-006', 'DEC-008', 'DEC-011', 'DEC-023', 'DEC-024']
+TASK-008: required_evidence=['device', 'independent_review'] blocking=['DEC-006', 'DEC-008', 'DEC-011', 'DEC-023', 'DEC-024']
+exit=0
+
+## [7] 验收场景比对（acceptance.json：add092d vs 现行）
+总用例数: 45 | 变化的用例: ['AC-401', 'AC-403', 'AC-404']
+AC-401 slice = SLC-005 status = specified
+AC-403 slice = SLC-005 status = specified
+AC-404 slice = SLC-005 status = specified
+exit=0
+
+## [8] 当前门禁（预期中间态）
+$ python3 tools/check_specs.py
+FAIL: TASK-002 证据规约快照过期
+FAIL: TASK-002 证据规约快照过期
+FAIL: TASK-005 证据规约快照过期
+FAIL: TASK-005 证据规约快照过期
+FAIL: TASK-006 证据规约快照过期
+FAIL: TASK-006 证据规约快照过期
+GATE_EXIT=1
+$ python3 -m unittest discover -s tools/tests
+----------------------------------------------------------------------
+Ran 36 tests in 94.613s
+
+FAILED (failures=1)
+UNITTEST_EXIT=1
+（初稿此行误记 0：管道取了 tail 的退出码；另一次带 PIPESTATUS 的复跑确认真实退出码为 1，失败同为 test_baseline 1 项——预期中间态。）
+
+## [9] 模拟收口：三份审查记录换新后在一次性 worktree 副本里复跑门禁与自测
+simulated renewal: evidence/task-002-review-9.json
+simulated renewal: evidence/task-005-review-t6.json
+simulated renewal: evidence/task-006-review.json
+$ python3 tools/check_specs.py   # 副本里应为 0 FAIL
+PASS: 规约结构、ID映射、本地契约引用、示例及完成证据规则一致。
+SPEC_SHA256=f5766001ea16688e6f5de8c7c8ca0fc8ce4a3c0a8e21581f4b2065c5c57c428b
+TASK_DEFINITIONS_SHA256=9ef68f118c2c4dd78b9249436453457e8be26980e30dc8d318ab51f537985d51
+产品实现/集成/真机：未验证。本检查不能替代独立语义审查。
+GATE_EXIT=0
+$ python3 -m unittest discover -s tools/tests   # 副本里应为 36/36
+Ran 36 tests in 91.532s
+
+OK
+UNITTEST_EXIT=0
+exit=0 （副本已删除）
+
+## [10] 证据记录核对（三份 integration 记录关键字段）
+<stdin>:6: SyntaxWarning: invalid escape sequence '\$'
+evidence/task-002-integration-t6.json | spec_digest = f5766001ea16688e… | code_digest = 6fa53977b57fdba4… | cases = ['AC-003', 'AC-004', 'AC-005'] | exit_code = 0 | timestamp = 2026-12-06T20:23:25+08:00
+evidence/task-005-integration-t6.json | spec_digest = f5766001ea16688e… | code_digest = 6fa53977b57fdba4… | cases = ['AC-107', 'AC-114', 'AC-119'] | exit_code = 0 | timestamp = 2026-12-06T20:23:25+08:00
+evidence/task-006-integration.json | spec_digest = f5766001ea16688e… | code_digest = 6fa53977b57fdba4… | cases = ['AC-102', 'AC-110', 'AC-120'] | exit_code = 0 | timestamp = 2026-12-06T20:23:25+08:00
+\$ git diff add092d HEAD --stat（三份记录的净变化）：
+2	2	evidence/task-002-integration-t6.json
+2	2	evidence/task-005-integration-t6.json
+2	2	evidence/task-006-integration.json
+（净变化 = spec_digest 一行 + note 追加段；timestamp/exit_code/cases/code_digest/environment/supporting_logs/command/output_path 零变化）
+
+## [11] 绑定日志与排练日志抽查
+$ head -5 evidence/task-006-integration.log
+HEAD=3d25be01dfcc18f5d8765cab234a55900fa04b81 start=2026-12-06T20:22:50
+repo: /home/fhdev/fh-android-work
+gradle: /home/fhdev/fh-android-work/apps/android/gradlew
+node: v24.22.3  时间: 2026-12-06T12:22:50.947Z
+git: 3d25be01dfcc18f5d8765cab234a55900fa04b81（工作区干净）
+$ grep -E '个用例|RESULT|RUNNER_EXIT' evidence/task-006-integration.log | tail -4
+[junit] 集成（真实 services/api）: 17 个用例，失败 0，跳过 0（3 个结果文件）
+[junit] 应用单元（界面层状态，不含设备用例）: 9 个用例，失败 0，跳过 0（2 个结果文件）
+RESULT PASS
+RUNNER_EXIT=0 end=2026-12-06T20:23:25
+$ head -3 evidence/task-006-rehearsal-normal.log
+HEAD=3d25be01dfcc18f5d8765cab234a55900fa04b81 start=2026-12-06T20:23:25
+repo: /home/fhdev/fh-android-work
+run: JVM 排练（Robolectric，不是设备证据）  mode: normal（font_scale=1，TalkBack=关闭）  port: 3000  gradle: /home/fhdev/fh-android-work/apps/android/gradlew
+$ head -2 evidence/task-006-rehearsal-large-font.log
+repo: /home/fhdev/fh-android-work
+run: JVM 排练（Robolectric，不是设备证据）  mode: large-font（font_scale=2，TalkBack=关闭）  port: 3000  gradle: /home/fhdev/fh-android-work/apps/android/gradlew
+
+## [12] 遗留 findings 代码锚点抽查（IR6-02 / IR6-03 / IR2-05）
+$ grep -rn review_confirmed|review_unknown|review_patient_required apps/android/app/src/main --include=*.kt（strings.xml 之外引用数应为 0）
+review_confirmed -> 0
+review_unknown -> 0
+review_patient_required -> 0
+$ sed -n '470,474p' apps/android/app/src/main/kotlin/app/familyhealth/android/ui/review/DocumentReviewScreen.kt（IR6-03 KDoc 错位仍在）
+}
+
+/**
+ * 更正数值：数值必填；单位、检查日期只在改动时提交（留空=清空）。确认后以人工值为准，并记录确认人与时间。
+ */
+$ grep -n out_of_range apps/android/core-api/src/main/kotlin/app/familyhealth/core/InputValidation.kt（IR2-05 边界仍在）
+35:        return if (date.isAfter(today)) Violation("birthDate", "out_of_range") else null
+
+## 汇总
+所审 HEAD=30ccd964834fd97bb8f81bf2928a9c1ee83f60cb（工作树干净，受跟踪文件零改动）；SPEC=f5766001…428b；TASKDEF=9ef68f11…8d51；CODE(TASK-002/005/006/007/008)=6fa53977…f270。
+当前门禁 6 FAIL（TASK-002/005/006 各×2 证据规约快照过期）+ unittest 36 中 1 失败（test_baseline）= 预期中间态；
+副本模拟三份审查记录换新后：门禁 0 FAIL、自测 36/36 OK。本轮先后使用的三个一次性 worktree（/tmp/rev-c9b、/tmp/rev-c9b-log、/tmp/rev-c9b-sim）均已删除，git worktree list 仅剩主仓库。

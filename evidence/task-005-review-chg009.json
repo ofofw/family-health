@@ -1,0 +1,64 @@
+{
+  "id": "EV-TASK-005-REVIEW-CHG009",
+  "layer": "independent_review",
+  "task": "TASK-005",
+  "spec_digest": "f5766001ea16688e6f5de8c7c8ca0fc8ce4a3c0a8e21581f4b2065c5c57c428b",
+  "code_digest": "6fa53977b57fdba422c47c4238bf824abdedf0689bf42f10f325275e31f3f270",
+  "cases": [
+    "AC-107",
+    "AC-114",
+    "AC-119"
+  ],
+  "command": "独立核对 Android 代码摘要、任务定义、运行日志与设备验收边界；命令和结果见共用审查日志。",
+  "exit_code": 0,
+  "output_path": "evidence/task-00256-rebind-chg009.log",
+  "timestamp": "2026-12-09T11:45:31.336889+08:00",
+  "environment": "本地 Linux，只读静态复核与临时检出验证，所审提交 30ccd96。",
+  "reviewer": "claude-sonnet-5-5 via T3 delegate",
+  "verdict": "ready",
+  "previous_review": "evidence/task-005-review.log（a221ed5 三轮审查 + 51281f4 合并增量意见）",
+  "previous_record": "evidence/task-005-review-t6.json",
+  "findings": [
+    {
+      "title": "冻结上传原件与处理不完整成功响应",
+      "status": "resolved",
+      "blocking": false,
+      "origin": "a221ed5 三轮审查（evidence/task-005-review.log）"
+    },
+    {
+      "title": "家庭回收站覆盖未归档资料",
+      "status": "resolved",
+      "blocking": false,
+      "origin": "a221ed5 三轮审查（evidence/task-005-review.log）"
+    },
+    {
+      "title": "区分对象 404 和资格失效，清理失效队列并丢弃过期列表响应",
+      "status": "resolved",
+      "blocking": false,
+      "origin": "a221ed5 三轮审查（evidence/task-005-review.log）"
+    },
+    {
+      "id": "IR5R-01",
+      "severity": "info",
+      "blocking": false,
+      "status": "open",
+      "origin": "TASK-006 后重绑（reviews/005-rebind-t6.md）",
+      "title": "ac119 标题断言放宽为双形态匹配（适配 TASK-006 的「· 待核对」marker）",
+      "detail": "归档后自动识别使标题在「文件名」与「文件名 · 待核对」间漂移（完成时机不定），docTitle() 以双形态匹配并保持 size == 1 唯一性。验收核心（文件在档且唯一、重试、回收站、恢复）逐行保留；放宽只为容纳新增后缀，不构成期望削弱。",
+      "recommendation": "无需动作；TASK-008 设备验收沿用同一断言时无需再改。",
+      "disposition": "备查；无需动作。"
+    },
+    {
+      "id": "IR5R-02",
+      "severity": "info",
+      "blocking": false,
+      "status": "open",
+      "origin": "TASK-006 后重绑（reviews/005-rebind-t6.md）",
+      "title": "「归档完成」与「标题稳定」不再同一时刻（TASK-006 新增自动识别的行为面变化）",
+      "detail": "Intake.kt 归档成功后 fire-and-forget 发起识别（失败吞掉、不影响归档）。对 TASK-005 结论无影响（归档语义原样），但批量收纳的界面在归档后会继续变化（marker 出现时机不定）。ac119 已适配；家庭级回收站/恢复流程无此漂移。",
+      "recommendation": "备查：未来若有以「标题不变」为前提的用例须显式等待稳定态。",
+      "disposition": "备查；无需动作。"
+    }
+  ],
+  "note": "CHG-009 审查 ready，报告 reviews/005-rebind-chg009.md。代码摘要与既有集成日志一致。"
+}

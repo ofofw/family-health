@@ -1,7 +1,6 @@
-$ python3 tools/check_specs.py && python3 -m unittest discover -s tools/tests -v
 PASS: 规约结构、ID映射、本地契约引用、示例及完成证据规则一致。
-SPEC_SHA256=23993a920997f746f3c2fbb14809a311c8465945625226da19dd1a498f59f416
-TASK_DEFINITIONS_SHA256=bddf222b5a9949393da1cd1f1cb3f71971baa286bab8eb49fc9349784252d43d
+SPEC_SHA256=f5766001ea16688e6f5de8c7c8ca0fc8ce4a3c0a8e21581f4b2065c5c57c428b
+TASK_DEFINITIONS_SHA256=9ef68f118c2c4dd78b9249436453457e8be26980e30dc8d318ab51f537985d51
 产品实现/集成/真机：未验证。本检查不能替代独立语义审查。
 test_acceptance_change_invalidates_review (test_check_specs.SpecificationChecks.test_acceptance_change_invalidates_review) ... ok
 test_anonymous_operation (test_check_specs.SpecificationChecks.test_anonymous_operation) ... ok
@@ -41,7 +40,6 @@ test_tasks_json_structure_is_pinned (test_check_specs.SpecificationChecks.test_t
 test_verified_case_without_runtime_evidence (test_check_specs.SpecificationChecks.test_verified_case_without_runtime_evidence) ... ok
 
 ----------------------------------------------------------------------
-Ran 36 tests in 90.219s
+Ran 36 tests in 102.869s
 
 OK
-exit_code=0

@@ -1,0 +1,47 @@
+$ python3 tools/check_specs.py && python3 -m unittest discover -s tools/tests -v
+PASS: 规约结构、ID映射、本地契约引用、示例及完成证据规则一致。
+SPEC_SHA256=23993a920997f746f3c2fbb14809a311c8465945625226da19dd1a498f59f416
+TASK_DEFINITIONS_SHA256=bddf222b5a9949393da1cd1f1cb3f71971baa286bab8eb49fc9349784252d43d
+产品实现/集成/真机：未验证。本检查不能替代独立语义审查。
+test_acceptance_change_invalidates_review (test_check_specs.SpecificationChecks.test_acceptance_change_invalidates_review) ... ok
+test_anonymous_operation (test_check_specs.SpecificationChecks.test_anonymous_operation) ... ok
+test_baseline (test_check_specs.SpecificationChecks.test_baseline) ... ok
+test_borrowed_review (test_check_specs.SpecificationChecks.test_borrowed_review) ... ok
+test_broken_openapi_reference (test_check_specs.SpecificationChecks.test_broken_openapi_reference) ... ok
+test_cannot_delete_done_gates (test_check_specs.SpecificationChecks.test_cannot_delete_done_gates) ... ok
+test_check_tool_change_spec_hash (test_check_specs.SpecificationChecks.test_check_tool_change_spec_hash) ... ok
+test_cli_digest_paths_fail_loudly_on_broken_inputs (test_check_specs.SpecificationChecks.test_cli_digest_paths_fail_loudly_on_broken_inputs) ... ok
+test_dangling_requirement (test_check_specs.SpecificationChecks.test_dangling_requirement) ... ok
+test_dependency_cycle (test_check_specs.SpecificationChecks.test_dependency_cycle) ... ok
+test_done_evidence_binds_task_scope (test_check_specs.SpecificationChecks.test_done_evidence_binds_task_scope) ... ok
+test_done_without_evidence (test_check_specs.SpecificationChecks.test_done_without_evidence) ... ok
+test_duplicate_id (test_check_specs.SpecificationChecks.test_duplicate_id) ... ok
+test_hash_changes_when_contract_changes (test_check_specs.SpecificationChecks.test_hash_changes_when_contract_changes) ... ok
+test_in_progress_evidence_must_be_fresh (test_check_specs.SpecificationChecks.test_in_progress_evidence_must_be_fresh) ... ok
+test_invalid_example (test_check_specs.SpecificationChecks.test_invalid_example) ... ok
+test_local_build_products_do_not_change_code_digest (test_check_specs.SpecificationChecks.test_local_build_products_do_not_change_code_digest) ... ok
+test_missing_coverage (test_check_specs.SpecificationChecks.test_missing_coverage) ... ok
+test_open_blocker_with_correct_hash (test_check_specs.SpecificationChecks.test_open_blocker_with_correct_hash) ... ok
+test_operational_state_cannot_hide_semantic_spec (test_check_specs.SpecificationChecks.test_operational_state_cannot_hide_semantic_spec) ... ok
+test_operational_state_is_required (test_check_specs.SpecificationChecks.test_operational_state_is_required) ... ok
+test_ready_without_review (test_check_specs.SpecificationChecks.test_ready_without_review) ... ok
+test_root_lock_and_script_change_code_hash (test_check_specs.SpecificationChecks.test_root_lock_and_script_change_code_hash) ... ok
+test_scoped_code_digest_ignores_other_paths (test_check_specs.SpecificationChecks.test_scoped_code_digest_ignores_other_paths) ... ok
+test_snapshot_cannot_drop_source_inputs (test_check_specs.SpecificationChecks.test_snapshot_cannot_drop_source_inputs) ... ok
+test_stale_evidence_rejected (test_check_specs.SpecificationChecks.test_stale_evidence_rejected) ... ok
+test_symlink_added_or_directory_link_rejected_globally (test_check_specs.SpecificationChecks.test_symlink_added_or_directory_link_rejected_globally) ... ok
+test_symlink_inside_excluded_name_directory_is_reported (test_check_specs.SpecificationChecks.test_symlink_inside_excluded_name_directory_is_reported) ... ok
+test_symlink_replacing_scoped_file_cannot_escape (test_check_specs.SpecificationChecks.test_symlink_replacing_scoped_file_cannot_escape) ... ok
+test_symlinks_inside_excluded_components_ignored (test_check_specs.SpecificationChecks.test_symlinks_inside_excluded_components_ignored) ... ok
+test_task_cannot_start_with_open_decision (test_check_specs.SpecificationChecks.test_task_cannot_start_with_open_decision) ... ok
+test_task_definition_weakening_invalidates_review (test_check_specs.SpecificationChecks.test_task_definition_weakening_invalidates_review) ... ok
+test_task_dependency_blocks_start (test_check_specs.SpecificationChecks.test_task_dependency_blocks_start) ... ok
+test_task_status_evidence_note_change_keeps_digest_and_review (test_check_specs.SpecificationChecks.test_task_status_evidence_note_change_keeps_digest_and_review) ... ok
+test_tasks_json_structure_is_pinned (test_check_specs.SpecificationChecks.test_tasks_json_structure_is_pinned) ... ok
+test_verified_case_without_runtime_evidence (test_check_specs.SpecificationChecks.test_verified_case_without_runtime_evidence) ... ok
+
+----------------------------------------------------------------------
+Ran 36 tests in 90.219s
+
+OK
+exit_code=0
