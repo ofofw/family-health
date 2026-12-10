@@ -1,5 +1,5 @@
 {
-  "id": "EV-SPEC-011",
+  "id": "EV-SPEC-012",
   "layer": "spec_check",
   "task": null,
   "spec_digest": "f5766001ea16688e6f5de8c7c8ca0fc8ce4a3c0a8e21581f4b2065c5c57c428b",
@@ -9,7 +9,7 @@
   "command": "python3 tools/check_specs.py && python3 -m unittest discover -s tools/tests -v",
   "exit_code": 0,
   "output_path": "evidence/baseline-check.log",
-  "timestamp": "2026-12-09T11:45:31.336889+08:00",
+  "timestamp": "2026-12-10T13:43:54.712888+08:00",
   "environment": "Python 3.12.3 on Linux; no product service or device",
-  "note": "CHG-009 六任务增量审查收口。TASK-007/008 等待用户 VPS 的 Android 10 模拟器 normal 模式设备证据。"
+  "note": "TASK-007/008 设备运行与独立审查登记后的门禁及检查器自测。"
 }

@@ -1,0 +1,37 @@
+{
+  "id": "EV-TASK-008-DEVICE",
+  "task": "TASK-008",
+  "layer": "device",
+  "cases": [
+    "AC-404"
+  ],
+  "spec_digest": "f5766001ea16688e6f5de8c7c8ca0fc8ce4a3c0a8e21581f4b2065c5c57c428b",
+  "code_digest": "6fa53977b57fdba422c47c4238bf824abdedf0689bf42f10f325275e31f3f270",
+  "timestamp": "2026-12-09T08:06:30.488Z",
+  "command": "~/fh-work/run-mode.sh normal",
+  "exit_code": 0,
+  "output_path": "evidence/task-008-device.log",
+  "environment": "腾讯云 VPS，宿主机无 KVM。fh-api29，1080x2340@440dpi；emulator 37.3.10 build 16970787，Android 10 default x86_64 r8；Android/sdk_phone_x86_64/generic_x86_64:10/QSR1.210820.001/7663313:userdebug/test-keys。启动命令：emulator -avd fh-api29 -port 5554 -no-window -no-audio -no-boot-anim -no-metrics -no-snapshot -accel off -gpu swiftshader_indirect -memory 1536 -cores 2",
+  "git": "e7b5668db55800642df57719837b30f34ca1e239（工作区干净）",
+  "results": {
+    "tests": 6,
+    "failures": 0,
+    "skipped": 0,
+    "failureMessages": []
+  },
+  "delta": {
+    "patients": 1,
+    "families": 0,
+    "memberships": 0
+  },
+  "archive_sha256": "4dac1b5720c2183bb15f03fe747e761997a09d636e9223ad4673033239c8fc84",
+  "archive_path": "/home/t3dev/fh-device-run/device-run-20261209-160633-normal.tar.gz",
+  "supporting_logs": [
+    "evidence/device-20261209-normal/avd-config.ini",
+    "evidence/device-20261209-normal/device-normal.json",
+    "evidence/device-20261209-normal/emulator-start-command.sh.txt",
+    "evidence/device-20261209-normal/emulator-version.txt",
+    "evidence/device-20261209-normal/host.txt",
+    "evidence/device-20261209-normal/junit.xml"
+  ]
+}

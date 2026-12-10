@@ -1,0 +1,25 @@
+{
+  "task": "TASK-008",
+  "cases": [
+    "AC-404"
+  ],
+  "code_digest": "6fa53977b57fdba422c47c4238bf824abdedf0689bf42f10f325275e31f3f270",
+  "spec_digest": "f5766001ea16688e6f5de8c7c8ca0fc8ce4a3c0a8e21581f4b2065c5c57c428b",
+  "id": "EV-TASK-008-DEVICE-REVIEW",
+  "layer": "independent_review",
+  "command": "独立复核原始归档、JUnit XML、设备来源、源码分支、运行日志及数据增量",
+  "output_path": "reviews/007-008-device.md",
+  "exit_code": 0,
+  "timestamp": "2026-12-10T13:43:54.712888+08:00",
+  "environment": "本地检出 e7b5668，核对 Android 10 模拟器运行证据",
+  "reviewer": "独立 Codex 审查代理",
+  "verdict": "ready",
+  "findings": [
+    {
+      "id": "IR6T-01",
+      "blocking": false,
+      "status": "open",
+      "detail": "固定夹具验证通过，定位对顺序仍有依赖"
+    }
+  ]
+}

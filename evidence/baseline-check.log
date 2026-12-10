@@ -40,6 +40,6 @@ test_tasks_json_structure_is_pinned (test_check_specs.SpecificationChecks.test_t
 test_verified_case_without_runtime_evidence (test_check_specs.SpecificationChecks.test_verified_case_without_runtime_evidence) ... ok
 
 ----------------------------------------------------------------------
-Ran 36 tests in 102.869s
+Ran 36 tests in 134.824s
 
 OK

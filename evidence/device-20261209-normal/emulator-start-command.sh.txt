@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# fh-api29 模拟器启动器（本机无 KVM → TCG 软件模拟；headless；冷启动工作流）
+# 用法: emulator.sh [额外 emulator 参数]      环境: AVD=<name>（默认 fh-api29）
+# 前台运行并把日志写到 ~/android-sdk/logs/emulator-<AVD>-<时间>.log（后台启动请用 fh-emu start）
+set -euo pipefail
+source "$HOME/android-sdk/env.sh"
+AVD=${AVD:-fh-api29}
+export ANDROID_I_WANT_MY_TCG=yes   # emulator 37 拒绝 -accel off，需显式确认软件模拟
+AVDDIR="${ANDROID_AVD_HOME:-$HOME/.android/avd}/$AVD.avd"
+[ -d "$AVDDIR" ] || { echo "AVD 不存在: $AVDDIR" >&2; exit 1; }
+# 上次被外部终止会残留锁，导致“同一 AVD 已在运行”的误报；只在确实没有 qemu 进程时清理
+if ! pgrep -u "$USER" -f '[q]emu-system-x86_64' >/dev/null 2>&1; then
+  rm -f "$AVDDIR/hardware-qemu.ini.lock" "$AVDDIR/multiinstance.lock" "$AVDDIR/read-snapshot.txt"
+fi
+mkdir -p "$HOME/android-sdk/logs"
+LOG="$HOME/android-sdk/logs/emulator-$AVD-$(date +%Y%m%d-%H%M%S).log"
+echo "log: $LOG" >&2
+"$ANDROID_HOME/emulator/emulator" -avd "$AVD" -port 5554 -no-window -no-audio -no-boot-anim -no-metrics \
+  -no-snapshot -accel off -gpu swiftshader_indirect -memory 1536 -cores 2 "$@" 2>&1 | tee "$LOG"

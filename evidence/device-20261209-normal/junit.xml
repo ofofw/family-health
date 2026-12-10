@@ -1,0 +1,14 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuite name="app.familyhealth.device.Slice001DeviceTest" tests="6" failures="0" errors="0" skipped="0" time="425.705" timestamp="2026-12-09T08:06:13" hostname="localhost">
+  <properties>
+    <property name="device" value="fh-api29(AVD) - 10" />
+    <property name="flavor" value="" />
+    <property name="project" value=":test-device" />
+  </properties>
+  <testcase name="ac005_random_family_id_is_not_found_exactly_like_a_foreign_one" classname="app.familyhealth.device.Slice001DeviceTest" time="73.442" />
+  <testcase name="ac005_foreign_family_is_not_found_without_leaking_details" classname="app.familyhealth.device.Slice001DeviceTest" time="44.898" />
+  <testcase name="ac003_ac004_list_paging_detail_and_create" classname="app.familyhealth.device.Slice001DeviceTest" time="103.586" />
+  <testcase name="ac401_invalid_credential_is_explained_and_can_be_corrected" classname="app.familyhealth.device.Slice001DeviceTest" time="37.891" />
+  <testcase name="ac119_batch_retry_then_delete_and_restore" classname="app.familyhealth.device.Slice001DeviceTest" time="38.582" />
+  <testcase name="ac102_ac110_ac120_reviewPage_confirmsCandidatesOneByOne" classname="app.familyhealth.device.Slice002DeviceTest" time="80.071" />
+</testsuite>

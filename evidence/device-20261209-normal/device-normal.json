@@ -1,0 +1,41 @@
+{
+  "kind": "device",
+  "mode": "normal",
+  "fontScale": 1,
+  "talkback": false,
+  "git": "e7b5668db55800642df57719837b30f34ca1e239（工作区干净）",
+  "device": "Android SDK built for x86_64",
+  "provenance": {
+    "fingerprint": "Android/sdk_phone_x86_64/generic_x86_64:10/QSR1.210820.001/7663313:userdebug/test-keys",
+    "sdk": "29",
+    "hardware": "ranchu",
+    "characteristics": "emulator",
+    "qemu": "1",
+    "avd": "",
+    "kvmOnHost": "no"
+  },
+  "api": "http://127.0.0.1:3000",
+  "accessibility": {
+    "accessibility_enabled": "0",
+    "enabled_accessibility_services": null
+  },
+  "fontScaleApplied": "1",
+  "original": {
+    "font_scale": "1.0",
+    "accessibility_enabled": "0",
+    "enabled_accessibility_services": null,
+    "stay_on_while_plugged_in": "1"
+  },
+  "results": {
+    "tests": 6,
+    "failures": 0,
+    "skipped": 0,
+    "failureMessages": []
+  },
+  "delta": {
+    "patients": 1,
+    "families": 0,
+    "memberships": 0
+  },
+  "timestamp": "2026-12-09T08:06:30.488Z"
+}
