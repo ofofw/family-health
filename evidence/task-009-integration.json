@@ -1,0 +1,24 @@
+{
+  "id": "EV-TASK-009-INTEGRATION",
+  "layer": "integration",
+  "task": "TASK-009",
+  "spec_digest": "650cdfa116b236fa88104dfa1f1655bde58718f44e452ca4bc8086fbbbea8aed",
+  "code_digest": "d2df4b1419f42c4dd468e74ccf4065a5df98cdac8d27aa53c682964b15a8e879",
+  "cases": [
+    "AC-601",
+    "AC-602",
+    "AC-603",
+    "AC-604",
+    "AC-605",
+    "AC-606",
+    "AC-613",
+    "AC-614",
+    "AC-104"
+  ],
+  "command": "cd services/api && npm run test:integration   # node --test --test-concurrency=1 tests/integration/slc001.test.mjs slc002.test.mjs slc002-review.test.mjs slc006-search.test.mjs slc006-pagetext.test.mjs slc006-indicators.test.mjs slc006-follows.test.mjs slc006-propagation.test.mjs",
+  "exit_code": 0,
+  "output_path": "evidence/task-009-integration.log",
+  "timestamp": "2026-12-11T15:50:48+08:00",
+  "environment": "Linux x86_64（本机，1 CPU）；Node v24.22.3 (/opt/node-v24.22.3-linux-x64)；PostgreSQL 19.0（embedded-postgres 19.0.0-beta.20，仅测试）；干净检出 git clone → /tmp/fh-clean @ 91f3d7a（运行前 git status 干净，构建后生成物逐字节未变；SLC-006 服务端实现提交：listDocuments 搜索扩展 + 指标/关注五个新操作、迁移 v4/v5，集成测试新增 slc006-* 五个文件与共用夹具，harness 收尾加固 IR9R-05）；依赖由 services/api/package-lock.json 与 tests/integration/package-lock.json 锁定（npm ci）；无真实认证供应商、无真机",
+  "note": "同一次运行 68/68（exit 0，约 123 秒）：slc001 14 项、slc002 11 项、slc002-review 15 项（SLC-001/002，测试文件逐字未变）与 slc006-* 25 项。本任务用例：slc006-search 7 项——AC-601 关键词命中五类来源（标题/患者称呼/机构/项目名/正文）与 match 优先级、q 去首尾空白、≤120 码点、字面子串不区分字母大小写、片段规则（命中词前最多 60 码点、总长 200 码点、start 为码点偏移）；AC-602 dateFrom/dateTo 按日期精度展开完整落入、单边区间、无日期资料不落入；AC-603 跨家庭与患者不泄露（统一 404）；AC-604 撤销资格后翻页与打开全部 404，他人签发/篡改/换页大小/换条件的游标 422；AC-605 重复资料：折叠副本不出现、命中沿用主件（翻页边界两侧都断言）；AC-606 搜索参数校验（q 超长、日期格式与非法日历日期、cursor 篡改）422 且不写入；AC-104 搜索删除传播（回收站不可搜、恢复后同一查询重新可搜、清除后不复活）；slc006-propagation 2 项——AC-613 删除/清除/此前排队的识别任务写回/恢复对搜索、指标概览与结果、关注列表的传播（清除后不出现，写回的正文不让已清除的资料重新可搜，恢复后按当前状态重新出现）；AC-614 改归属后按新归属（甲不再包含而乙包含、按乙的称呼可搜到、甲翻到后续页不含它、改回后恢复、两人旧游标不返回已不属于自己的资料）。slc006-pagetext 6 项钉住切片「识别正文与派生数据」规则：无正文只按元数据命中、重新识别整体替换此前正文、适配器无 pages 时原文保留、共享原件只从资料自己关联的原件及其引用页段截取、不合规正文（页码越界/同页重复/>20000 码点/异源）→ 任务 failed recognition_unavailable 一行不写、正文只以搜索片段出现（详情/列表不原样返回）、删除后不可搜恢复后可搜清除后级联删除、任务期间资料版本前进不阻断写回。harness.mjs 收尾加固（IR9R-05）：pg-pool 3.14 的 end() 在连接真正关闭前回调，原先紧接 embedded-postgres 快速关库会偶发杀掉仍在处理 Terminate 的后端 → 无人监听的 error 事件 → 假失败；现在 pool.on(error) 兜底（运行期间照旧抛出，仅收尾阶段降为 stderr 记录）并用一条控制连接等服务端确认本库无其他客户端连接后再关库。变红→复绿证明：给 Client.prototype.end 加临时补丁把 Terminate 推后 300ms（保留完成语义），修复前 3/3 运行响亮失败（日志 FATAL 57P01 terminating connection due to administrator command，文件级失败、无断言失败），修复后同一补丁下 3/3 通过、去掉补丁后通过；日志 evidence/slc006-ir9r05-teardown-red.log / -green.log（在合入前的暂存副本上跑，修复代码与所审提交逐字节一致，补丁未入库）。 测试期望一律取自验收场景；调试中校正的几处期望（码点偏移、折叠方向、码点序）都是用例自身写错，理由写在用例注释里，没有任何期望为迁就实现而放宽。夹具身份、可编排识别端口（ScriptedPort）与临时目录都是测试夹具：这是服务端集成层证据，不代表真实登录（DEC-005 未决）、真实 OCR 识别质量或真机验收。"
+}

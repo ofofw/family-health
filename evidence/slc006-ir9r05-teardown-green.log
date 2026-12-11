@@ -1,0 +1,56 @@
+[pg] The files belonging to this database system will be owned by user "t3dev".
+This user must also own the server process.
+
+[pg] The database cluster will be initialized with this locale configuration:
+  locale provider:   libc
+  LC_COLLATE:  en_US.UTF-8
+  LC_CTYPE:    en_US.UTF-8
+  LC_MESSAGES: en_US.utf8
+  LC_MONETARY: en_US.UTF-8
+  LC_NUMERIC:  en_US.UTF-8
+  LC_TIME:     en_US.UTF-8
+The default database encoding has accordingly been set to "UTF8".
+The default text search configuration will be set to "english".
+
+Data page checksums are enabled.
+
+fixing permissions on existing directory /tmp/fh-pg-GBGx6X ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... [pg] 100
+[pg] selecting default "shared_buffers" ... [pg] 128MB
+selecting default time zone ... [pg] Asia/Shanghai
+[pg] creating configuration files ... [pg] ok
+[pg] running bootstrap script ... [pg] ok
+[pg] performing post-bootstrap initialization ... [pg] ok
+[pg] syncing data to disk ... [pg] ok
+
+Success. You can now start the database server using:
+
+    '/workspace/t3dev/family-health/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl' -D /tmp/fh-pg-GBGx6X -l logfile start
+
+[pg] 2026-12-11 15:34:34.209 CST [594163] LOG:  starting PostgreSQL 19.0 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
+[pg] 2026-12-11 15:34:34.213 CST [594163] LOG:  listening on IPv6 address "::1", port 56997
+2026-12-11 15:34:34.213 CST [594163] LOG:  listening on IPv4 address "127.0.0.1", port 56997
+[pg] 2026-12-11 15:34:34.215 CST [594163] LOG:  listening on Unix socket "/tmp/fh-pg-GBGx6X/.s.PGSQL.56997"
+[pg] 2026-12-11 15:34:34.225 CST [594168] LOG:  database system was shut down at 2026-12-11 15:34:33 CST
+[pg] 2026-12-11 15:34:34.231 CST [594163] LOG:  database system is ready to accept connections
+(node:594134) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ AC-613 删除传播到趋势与关注：删除后搜索、指标概览与结果、关注列表都不再包含该资料；清除后同样不出现，此前排队的识别任务写回的正文不会让它重新可搜；删除期间恢复的一份按当前状态重新出现 (5900.159125ms)
+✔ AC-614 改归属后按新归属：改归乙后甲的搜索、指标概览与结果不再包含它而乙包含，按乙的称呼可搜到；甲翻到后续页不含它；改回甲后恢复；旧游标不返回已不属于自己的资料 (980.34473ms)
+[pg] 2026-12-11 15:34:39.779 CST [594163] LOG:  received fast shutdown request
+[pg] 2026-12-11 15:34:39.780 CST [594163] LOG:  aborting any active transactions
+[pg] 2026-12-11 15:34:39.786 CST [594163] LOG:  background worker "logical replication launcher" (PID 594171) exited with exit code 1
+[pg] 2026-12-11 15:34:39.788 CST [594166] LOG:  shutting down
+[pg] 2026-12-11 15:34:39.789 CST [594166] LOG:  checkpoint starting: shutdown fast
+[pg] 2026-12-11 15:34:39.896 CST [594166] LOG:  checkpoint complete: shutdown fast: wrote 1087 buffers (6.6%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.054 s, sync=0.051 s, total=0.109 s; sync files=385, longest=0.002 s, average=0.001 s; distance=5277 kB, estimate=5277 kB; lsn=0/01C84D10, redo lsn=0/01C84D10
+[pg] 2026-12-11 15:34:39.923 CST [594163] LOG:  database system is shut down
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 12714.633938

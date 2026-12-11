@@ -366,6 +366,10 @@
       "note": "listDocuments 的 q/dateFrom/dateTo 与 match；识别端口增加可选逐页正文并作为派生数据保存；迁移 v4。实现前须 SLC-006 ready。",
       "depends_on": [
         "TASK-004"
+      ],
+      "evidence": [
+        "evidence/task-009-contract.json",
+        "evidence/task-009-integration.json"
       ]
     },
     {
@@ -402,6 +406,10 @@
       "note": "listIndicators、getIndicatorResults、listFollows、followIndicator、unfollowIndicator；关注表与迁移。与 TASK-009 共用 services/api，迁移编号先合入者为准。实现前须 SLC-006 ready。",
       "depends_on": [
         "TASK-004"
+      ],
+      "evidence": [
+        "evidence/task-010-contract.json",
+        "evidence/task-010-integration.json"
       ]
     },
     {

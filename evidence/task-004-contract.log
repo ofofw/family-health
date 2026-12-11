@@ -1,23 +1,11 @@
-CHG-010 证据重取：干净检出 /tmp/fh-clean @ 2abb344988b57cc2a5f95888d4fdb83fedb4a067（git clone 自 /workspace/t3dev/family-health；运行前 git status 干净）
-$ npm ci（tests/integration、services/api；lockfile 锁定）
-$ npm run build
-
-> family-health-api@0.1.0 build
-> node scripts/gen-contract.mjs && tsc -p tsconfig.json
-
-contract.generated.json: 26 operations, source cf2c2e5e570a…
-BUILD_EXIT=0
-
-$ npm run test:contract   # node --test ../../tests/integration/contract.test.mjs
-started 2026-12-11T11:57:05+08:00
 
 > family-health-api@0.1.0 test:contract
 > node --test ../../tests/integration/contract.test.mjs
 
-✔ 生成物新鲜：重新生成与入库文件逐字节一致，sourceSha256 与 openapi.json 一致 (445.189805ms)
-✔ 生成物覆盖 openapi 全部操作：路径、方法、参数、状态码与响应头 (18.494098ms)
-✔ 运行时 Ajv 接受契约全部示例，并拒绝被破坏的示例 (2278.79837ms)
-✔ 参数校验器：Idempotency-Key 与 pageSize 的格式与边界 (253.869055ms)
+✔ 生成物新鲜：重新生成与入库文件逐字节一致，sourceSha256 与 openapi.json 一致 (264.171576ms)
+✔ 生成物覆盖 openapi 全部操作：路径、方法、参数、状态码与响应头 (13.44154ms)
+✔ 运行时 Ajv 接受契约全部示例，并拒绝被破坏的示例 (2114.565192ms)
+✔ 参数校验器：Idempotency-Key 与 pageSize 的格式与边界 (253.088417ms)
 ℹ tests 4
 ℹ suites 0
 ℹ pass 4
@@ -25,5 +13,4 @@ started 2026-12-11T11:57:05+08:00
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 3576.207669
-CONTRACT_EXIT=0
+ℹ duration_ms 3328.076719
