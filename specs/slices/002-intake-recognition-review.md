@@ -14,6 +14,8 @@
 
 Document 有四个可人工字段 patient/date/documentType/institution，各自保存 status（pending/confirmed/dismissed）、value（仅 confirmed 非空）、candidate（识别候选：值、置信度、页码）、confirmedBy/confirmedAt。标题为自由文本（默认文件名）。日期只带精度（日/月/年）或 null（DEC-014）。资料类型七类枚举（DEC-016）。
 
+listDocuments 的默认行为（过滤、排序、游标、回收站）由本切片定义；关键词与日期搜索（q、dateFrom、dateTo 与 match）由 SLC-006 细化（specs/slices/006-search-and-trends.md），只在带搜索条件时生效，不带搜索条件时行为不变。
+
 updateDocument 为 PATCH + expectedVersion，每个字段用 action，前置状态固定：set（人工给值→confirmed，候选清空；任意状态可用）、accept（采纳当前候选→confirmed，候选清空；只允许 pending 且有候选，否则 422）、dismiss（驳回候选→dismissed，不存值、候选清空、后续识别不再写入；只允许 pending 且有候选，否则 422——撤回已确认值用 clear）、clear（撤回到 pending，值、候选与确认记录一并清空，候选只能由重新识别产生；patient 变为待归档；任意状态可用）。同一请求对同一字段只允许一个 action。patient 的值必须是本家庭患者，否则 404。
 
 识别任务完成时的写入规则：只往仍为 pending 的字段写候选；confirmed/dismissed 一律不碰；先删除早期任务留下的 pending 观察值再写新候选；人工补录与已确认/已驳回观察值不动；资料已删除或已清除则丢弃结果；不改变资料 version。发起时的资料版本即使已前进，也只按上述规则补 pending 字段，不做整体回写（AC-103）。

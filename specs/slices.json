@@ -168,19 +168,21 @@
         "AC-402",
         "AC-501",
         "AC-403",
-        "AC-404"
+        "AC-404",
+        "AC-405"
       ],
       "blocking_decisions": []
     },
     {
       "id": "SLC-006",
       "title": "查档搜索与指标趋势",
-      "status": "outline",
+      "status": "specified",
       "requirements": [
-        "RQ-003",
-        "RQ-004",
+        "RQ-001",
+        "RQ-002",
         "RQ-007",
-        "RQ-008"
+        "RQ-008",
+        "RQ-014"
       ],
       "invariants": [
         "INV-001",
@@ -188,12 +190,40 @@
         "INV-007",
         "INV-008"
       ],
-      "operations": [],
+      "operations": [
+        "listDocuments",
+        "listIndicators",
+        "getIndicatorResults",
+        "listFollows",
+        "followIndicator",
+        "unfollowIndicator"
+      ],
       "cases": [
+        "AC-601",
+        "AC-602",
+        "AC-603",
+        "AC-604",
+        "AC-605",
+        "AC-606",
+        "AC-607",
+        "AC-608",
+        "AC-609",
+        "AC-610",
+        "AC-611",
+        "AC-612",
+        "AC-613",
+        "AC-614",
+        "AC-615",
+        "AC-616",
+        "AC-617",
+        "AC-618",
+        "AC-619",
+        "AC-620",
         "AC-104",
         "AC-106"
       ],
-      "blocking_decisions": []
+      "blocking_decisions": [],
+      "path": "specs/slices/006-search-and-trends.md"
     }
   ]
 }

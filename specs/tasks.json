@@ -328,6 +328,150 @@
         "TASK-005",
         "TASK-006"
       ]
+    },
+    {
+      "id": "TASK-009",
+      "title": "服务端查档搜索",
+      "slice": "SLC-006",
+      "status": "planned",
+      "blocking_decisions": [
+        "DEC-004",
+        "DEC-010",
+        "DEC-012",
+        "DEC-027"
+      ],
+      "requirements": [
+        "RQ-007"
+      ],
+      "cases": [
+        "AC-601",
+        "AC-602",
+        "AC-603",
+        "AC-604",
+        "AC-605",
+        "AC-606",
+        "AC-613",
+        "AC-614",
+        "AC-104"
+      ],
+      "allowed_paths": [
+        "services/api/",
+        "tests/integration/"
+      ],
+      "required_evidence": [
+        "contract",
+        "integration",
+        "independent_review"
+      ],
+      "note": "listDocuments 的 q/dateFrom/dateTo 与 match；识别端口增加可选逐页正文并作为派生数据保存；迁移 v4。实现前须 SLC-006 ready。",
+      "depends_on": [
+        "TASK-004"
+      ]
+    },
+    {
+      "id": "TASK-010",
+      "title": "服务端指标分组、趋势结果与关注",
+      "slice": "SLC-006",
+      "status": "planned",
+      "blocking_decisions": [
+        "DEC-026",
+        "DEC-027"
+      ],
+      "requirements": [
+        "RQ-008"
+      ],
+      "cases": [
+        "AC-607",
+        "AC-608",
+        "AC-609",
+        "AC-610",
+        "AC-611",
+        "AC-612",
+        "AC-615",
+        "AC-106"
+      ],
+      "allowed_paths": [
+        "services/api/",
+        "tests/integration/"
+      ],
+      "required_evidence": [
+        "contract",
+        "integration",
+        "independent_review"
+      ],
+      "note": "listIndicators、getIndicatorResults、listFollows、followIndicator、unfollowIndicator；关注表与迁移。与 TASK-009 共用 services/api，迁移编号先合入者为准。实现前须 SLC-006 ready。",
+      "depends_on": [
+        "TASK-004"
+      ]
+    },
+    {
+      "id": "TASK-011",
+      "title": "Android 查档、全家搜索、指标视图与关注",
+      "slice": "SLC-006",
+      "status": "planned",
+      "blocking_decisions": [
+        "DEC-006",
+        "DEC-008"
+      ],
+      "requirements": [
+        "RQ-001",
+        "RQ-007",
+        "RQ-008",
+        "RQ-014"
+      ],
+      "cases": [
+        "AC-616",
+        "AC-617",
+        "AC-618",
+        "AC-619",
+        "AC-620"
+      ],
+      "allowed_paths": [
+        "apps/android/",
+        "tests/android/"
+      ],
+      "required_evidence": [
+        "integration",
+        "independent_review"
+      ],
+      "note": "真实 API 的 Robolectric 集成测试取证；设备验收单列 TASK-012。",
+      "depends_on": [
+        "TASK-006",
+        "TASK-009",
+        "TASK-010"
+      ]
+    },
+    {
+      "id": "TASK-012",
+      "title": "Android 模拟器验收（查档与指标）",
+      "slice": "SLC-006",
+      "status": "planned",
+      "blocking_decisions": [
+        "DEC-006",
+        "DEC-008",
+        "DEC-011",
+        "DEC-023",
+        "DEC-024"
+      ],
+      "requirements": [
+        "RQ-001",
+        "RQ-014"
+      ],
+      "cases": [
+        "AC-405"
+      ],
+      "allowed_paths": [
+        "apps/android/",
+        "tests/android/"
+      ],
+      "required_evidence": [
+        "device",
+        "independent_review"
+      ],
+      "note": "设备运行由用户在其 VPS 触发并带回结果（DEC-023/025）。",
+      "depends_on": [
+        "TASK-011"
+      ]
     }
   ]
 }

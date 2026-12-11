@@ -1,9 +1,9 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "家庭病历管理 服务契约：SLC-001 家庭与患者、SLC-002 收纳识别核对",
-    "version": "0.2.1",
-    "description": "已审规约基线（各切片的实现与证据状态以 specs/slices.json、specs/tasks.json 与 evidence/ 为准）。SLC-001：已认证账号创建家庭、创建患者、列出患者、读取患者。SLC-002：上传会话与原件保存、资料列表/详情/修改/回收站/恢复、识别任务、观察值确认/驳回/补录、重复候选与关联。认证由可信适配器输出内部 accountId；Bearer 仅为传输契约，不指定 JWT、短信、微信或供应商。识别与存储在契约层是端口，首版为确定性替身与本地适配器（DEC-012/013）。未实现登录、邀请、查档搜索、趋势、摘要提醒导出。规范关键词 MUST/必须为切片实现约束，不冒充已完成验收。"
+    "title": "家庭病历管理 服务契约：SLC-001 家庭与患者、SLC-002 收纳识别核对，查档搜索与指标趋势（SLC-006）",
+    "version": "0.3.0",
+    "description": "已审规约基线（各切片的实现与证据状态以 specs/slices.json、specs/tasks.json 与 evidence/ 为准）。SLC-001：已认证账号创建家庭、创建患者、列出患者、读取患者。SLC-002：上传会话与原件保存、资料列表/详情/修改/回收站/恢复、识别任务、观察值确认/驳回/补录、重复候选与关联。认证由可信适配器输出内部 accountId；Bearer 仅为传输契约，不指定 JWT、短信、微信或供应商。识别与存储在契约层是端口，首版为确定性替身与本地适配器（DEC-012/013）。SLC-006：资料列表的关键词与日期搜索、患者指标分组与结果（散点不连线）、按账号各自保存的关注项；规约已细化，实现与证据以 tasks.json/evidence 为准。未实现登录、邀请、摘要提醒导出。规范关键词 MUST/必须为切片实现约束，不冒充已完成验收。"
   },
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
   "security": [
@@ -19,6 +19,10 @@
     {
       "name": "SLC-002",
       "description": "病历原件收纳、识别候选与人工核对（含回收站与重复关联）"
+    },
+    {
+      "name": "SLC-006",
+      "description": "查档搜索、指标趋势与各自关注"
     }
   ],
   "paths": {
@@ -998,18 +1002,21 @@
       "get": {
         "operationId": "listDocuments",
         "summary": "列出资料摘要",
-        "description": "列出家庭内资料摘要（不含观察值），任意有效成员可读全部家庭资料（家庭共同可见）。默认只含 status=active 且未被折叠为重复的资料；status=deleted 列出回收站摘要（含 deletedAt/purgeAt），不做页内折叠。过滤：patientId（本家庭成员，否则 404）与 unassigned（待归档）互斥，同给 422；documentType、needsReview 按值过滤；includeDuplicates=true 时同时列出已折叠的重复资料。排序：在档 createdAt 降序、id 降序；回收站 purgeAt 升序、id 升序。游标签名同 listPatients：绑定账号、家庭、全部过滤条件、页大小与首屏快照上界，修改任一条件或游标无效/过期 422。无资格的目标 404。",
+        "description": "列出家庭内资料摘要（不含观察值），任意有效成员可读全部家庭资料（家庭共同可见）。默认只含 status=active 且未被折叠为重复的资料；status=deleted 列出回收站摘要（含 deletedAt/purgeAt），不做页内折叠。过滤：patientId（本家庭成员，否则 404）与 unassigned（待归档）互斥，同给 422；documentType、needsReview 按值过滤；includeDuplicates=true 时同时列出已折叠的重复资料。排序：在档 createdAt 降序、id 降序；回收站 purgeAt 升序、id 升序。游标签名同 listPatients：绑定账号、家庭、全部过滤条件、页大小与首屏快照上界，修改任一条件或游标无效/过期 422。无资格的目标 404。 搜索（SLC-006）：q、dateFrom、dateTo 只用于在档资料（status 为默认值），与 status=deleted 并用 422。q 去除首尾空白后为空视为未传；按字面子串匹配（不区分字母大小写）标题、当前归属患者的称呼、已确认医疗机构、已确认观察值的项目名与识别正文，不分词、不模糊，% 与 _ 是普通字符。每份命中资料只返回一次并带 match（最高优先级的命中：标题 > 患者称呼 > 机构 > 项目名 > 正文）；片段只取该资料自己关联的文件与页段。dateFrom/dateTo（含端点）：资料日期按精度展开为区间（日=当天，月=整月，年=整年），只有完整落在筛选区间内才命中；未知日期在给定任一端时不命中。排序与游标规则不变：仍按 createdAt 降序，不做相关度排序；游标额外绑定 q、dateFrom、dateTo。重复资料：默认先滤掉已折叠的副本，仅副本命中的报告不出现；includeDuplicates=true 时副本独立命中且每份最多返回一次。适配器未提供识别正文的旧资料仍可按元数据命中，重新识别并写回正文后才扩展可搜范围。",
         "tags": [
-          "SLC-002"
+          "SLC-002",
+          "SLC-006"
         ],
         "x-slice": "SLC-002",
         "x-requirements": [
           "RQ-004",
-          "RQ-006"
+          "RQ-006",
+          "RQ-007"
         ],
         "x-invariants": [
           "INV-001",
           "INV-007",
+          "INV-008",
           "INV-009"
         ],
         "security": [
@@ -1038,6 +1045,15 @@
           },
           {
             "$ref": "#/components/parameters/IncludeDuplicatesFilter"
+          },
+          {
+            "$ref": "#/components/parameters/SearchQuery"
+          },
+          {
+            "$ref": "#/components/parameters/DateFrom"
+          },
+          {
+            "$ref": "#/components/parameters/DateTo"
           },
           {
             "$ref": "#/components/parameters/Cursor"
@@ -1096,6 +1112,68 @@
                           "createdAt": "2026-12-03T03:10:00Z",
                           "deletedAt": null,
                           "purgeAt": null
+                        }
+                      ],
+                      "nextCursor": null
+                    }
+                  },
+                  "search": {
+                    "summary": "带 q 与日期区间的一页：命中字段与来源页",
+                    "value": {
+                      "items": [
+                        {
+                          "id": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                          "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                          "patientId": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+                          "date": {
+                            "precision": "day",
+                            "value": "2026-11-20"
+                          },
+                          "documentType": "lab_report",
+                          "title": "2026-11-20 血常规",
+                          "status": "active",
+                          "needsReview": true,
+                          "recognitionStatus": "complete",
+                          "duplicateOf": null,
+                          "duplicates": [],
+                          "version": 2,
+                          "createdAt": "2026-12-03T03:10:00Z",
+                          "deletedAt": null,
+                          "purgeAt": null,
+                          "match": {
+                            "field": "page_text",
+                            "snippet": "血红蛋白 HGB 131 g/L 参考",
+                            "start": 0,
+                            "sourceFileId": "2b7c8d9e-1f2a-4b3c-8d4e-5f6a7b8c9d0e",
+                            "page": 2
+                          }
+                        },
+                        {
+                          "id": "3c4d5e6f-4e5f-4c9d-8e0f-1a2b3c4d5e6f",
+                          "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                          "patientId": null,
+                          "date": {
+                            "precision": "day",
+                            "value": "2026-11-20"
+                          },
+                          "documentType": "lab_report",
+                          "title": "血常规（待归档）",
+                          "status": "active",
+                          "needsReview": true,
+                          "recognitionStatus": "complete",
+                          "duplicateOf": null,
+                          "duplicates": [],
+                          "version": 2,
+                          "createdAt": "2026-12-03T03:10:00Z",
+                          "deletedAt": null,
+                          "purgeAt": null,
+                          "match": {
+                            "field": "title",
+                            "snippet": "血常规（待归档）",
+                            "start": 0,
+                            "sourceFileId": null,
+                            "page": null
+                          }
                         }
                       ],
                       "nextCursor": null
@@ -2739,6 +2817,568 @@
           }
         }
       }
+    },
+    "/families/{familyId}/patients/{patientId}/indicators": {
+      "get": {
+        "operationId": "listIndicators",
+        "summary": "列出患者的指标分组",
+        "description": "列出该患者名下、在档且未折叠资料的 confirmed 观察值按（项目名、单位）分出的分组，只给概览，不含逐条结果。pending、dismissed、已折叠副本上的观察值不计入。排序：name 升序、unit 升序（无单位排最前）。每页重新校验调用账号对该家庭与患者的有效资格；删除、改归属、确认/驳回在后续页实时生效。followedByCaller/followId 只反映调用账号自己的关注（DEC-026）。无资格的家庭或他家庭的患者 404。",
+        "tags": [
+          "SLC-006"
+        ],
+        "x-slice": "SLC-006",
+        "x-requirements": [
+          "RQ-008"
+        ],
+        "x-invariants": [
+          "INV-001",
+          "INV-004",
+          "INV-007"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FamilyId"
+          },
+          {
+            "$ref": "#/components/parameters/PatientId"
+          },
+          {
+            "$ref": "#/components/parameters/IndicatorCursor"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "一页指标分组。",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "禁止缓存家庭、患者或病历数据。",
+                "required": true
+              },
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+                "required": true
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IndicatorPage"
+                },
+                "examples": {
+                  "page": {
+                    "items": [
+                      {
+                        "name": "血红蛋白",
+                        "unit": "g/L",
+                        "resultCount": 6,
+                        "latest": {
+                          "value": "131",
+                          "observedOn": {
+                            "precision": "day",
+                            "value": "2026-11-20"
+                          },
+                          "document": {
+                            "documentId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                            "title": "2026-11-20 血常规"
+                          }
+                        },
+                        "followedByCaller": true,
+                        "followId": "5f6a7b8c-9d0e-4f1a-2b3c-4d5e6f7a8b9c"
+                      },
+                      {
+                        "name": "白细胞计数",
+                        "unit": null,
+                        "resultCount": 1,
+                        "latest": null,
+                        "followedByCaller": false,
+                        "followId": null
+                      }
+                    ],
+                    "nextCursor": null
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/families/{familyId}/patients/{patientId}/indicator-results": {
+      "get": {
+        "operationId": "getIndicatorResults",
+        "summary": "查看一个指标分组的结果",
+        "description": "返回该患者一个指标分组（精确的项目名 + 单位；未传 unit 表示无单位的项目）当前计入的全部已确认结果，规则同 listIndicators。plottable=true 的结果才画成按日精度检查日期排列的散点，其余结果按原文另行分组列出：不连线、不平均、不推算变化幅度、不解读。每条结果返回所属资料；source 只在能唯一定位原件且页码落在该资料引用的页段内时给出。首版不翻页，超过 1000 条时返回最近的 1000 条并置 truncated=true。该患者当前没有这个分组的已确认结果时 404（与无资格同一结构）。",
+        "tags": [
+          "SLC-006"
+        ],
+        "x-slice": "SLC-006",
+        "x-requirements": [
+          "RQ-008"
+        ],
+        "x-invariants": [
+          "INV-004",
+          "INV-007"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FamilyId"
+          },
+          {
+            "$ref": "#/components/parameters/PatientId"
+          },
+          {
+            "$ref": "#/components/parameters/IndicatorName"
+          },
+          {
+            "$ref": "#/components/parameters/IndicatorUnit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "一个指标分组的已确认结果。",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "禁止缓存家庭、患者或病历数据。",
+                "required": true
+              },
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+                "required": true
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IndicatorResults"
+                },
+                "examples": {
+                  "results": {
+                    "name": "血红蛋白",
+                    "unit": "g/L",
+                    "followedByCaller": true,
+                    "followId": "5f6a7b8c-9d0e-4f1a-2b3c-4d5e6f7a8b9c",
+                    "truncated": false,
+                    "results": [
+                      {
+                        "observationId": "7d8e9f0a-1b2c-4d3e-9f0a-2b3c4d5e6f7a",
+                        "document": {
+                          "documentId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                          "title": "2026-11-20 血常规"
+                        },
+                        "value": "131",
+                        "numericValue": "131",
+                        "observedOn": {
+                          "precision": "day",
+                          "value": "2026-11-20"
+                        },
+                        "plottable": true,
+                        "referenceRange": "115-150",
+                        "flag": "normal",
+                        "source": {
+                          "sourceFileId": "2b7c8d9e-1f2a-4b3c-8d4e-5f6a7b8c9d0e",
+                          "page": 1
+                        }
+                      },
+                      {
+                        "observationId": "8e9f0a1b-2c3d-4e4f-8a0b-3c4d5e6f7a8b",
+                        "document": {
+                          "documentId": "3c4d5e6f-4e5f-4c9d-8e0f-1a2b3c4d5e6f",
+                          "title": "2025-10 体检报告"
+                        },
+                        "value": "<0.01",
+                        "numericValue": null,
+                        "observedOn": {
+                          "precision": "month",
+                          "value": "2025-10"
+                        },
+                        "plottable": false,
+                        "referenceRange": null,
+                        "flag": null,
+                        "source": null
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/families/{familyId}/patients/{patientId}/follows": {
+      "get": {
+        "operationId": "listFollows",
+        "summary": "列出当前账号在该患者名下的关注项",
+        "description": "只返回调用账号自己的关注项（DEC-026：按账号各自保存，互不可见），不含其他成员的关注。latest 为查询时计算的最近一次日精度已确认结果：来源资料删除、驳回或改归属后随当前状态变化，不残留旧值或原文片段。按创建时间升序，首版不翻页。",
+        "tags": [
+          "SLC-006"
+        ],
+        "x-slice": "SLC-006",
+        "x-requirements": [
+          "RQ-008"
+        ],
+        "x-invariants": [
+          "INV-001",
+          "INV-007"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FamilyId"
+          },
+          {
+            "$ref": "#/components/parameters/PatientId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "当前账号在该患者名下的全部关注项。",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "禁止缓存家庭、患者或病历数据。",
+                "required": true
+              },
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+                "required": true
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowList"
+                },
+                "examples": {
+                  "list": {
+                    "items": [
+                      {
+                        "id": "5f6a7b8c-9d0e-4f1a-2b3c-4d5e6f7a8b9c",
+                        "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                        "patientId": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+                        "name": "血红蛋白",
+                        "unit": "g/L",
+                        "createdAt": "2026-12-11T02:30:00Z",
+                        "latest": {
+                          "value": "131",
+                          "observedOn": {
+                            "precision": "day",
+                            "value": "2026-11-20"
+                          },
+                          "document": {
+                            "documentId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                            "title": "2026-11-20 血常规"
+                          }
+                        }
+                      },
+                      {
+                        "id": "a1b2c3d4-0e5f-4a6b-8c7d-9e0f1a2b3c4d",
+                        "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                        "patientId": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+                        "name": "白细胞计数",
+                        "unit": null,
+                        "createdAt": "2026-12-11T02:31:00Z",
+                        "latest": null
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "followIndicator",
+        "summary": "关注一个指标分组",
+        "description": "为调用账号在该患者名下添加一个关注项，只保存项目名与单位，不复制读数。name+unit 必须是该患者当前已有已确认结果的分组（否则 422）；同一账号对同一患者同一分组只能有一项，重复关注 409 STATE_CONFLICT。每位患者每账号最多 50 项，超出 422。同键重放返回首次结果；若该关注项此后已被取消，重放返回 404，不重建。",
+        "tags": [
+          "SLC-006"
+        ],
+        "x-slice": "SLC-006",
+        "x-requirements": [
+          "RQ-008"
+        ],
+        "x-invariants": [
+          "INV-001",
+          "INV-004"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FamilyId"
+          },
+          {
+            "$ref": "#/components/parameters/PatientId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "已创建关注项。",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "禁止缓存家庭或患者数据。",
+                "required": true
+              },
+              "Idempotency-Replayed": {
+                "schema": {
+                  "type": "boolean"
+                },
+                "description": "首个成功响应为 false，同键同请求重放为 true；重放保持原 HTTP 201 与同一对象 ID。",
+                "required": true
+              },
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+                "required": true
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Follow"
+                },
+                "examples": {
+                  "created": {
+                    "id": "5f6a7b8c-9d0e-4f1a-2b3c-4d5e6f7a8b9c",
+                    "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                    "patientId": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+                    "name": "血红蛋白",
+                    "unit": "g/L",
+                    "createdAt": "2026-12-11T02:30:00Z",
+                    "latest": {
+                      "value": "131",
+                      "observedOn": {
+                        "precision": "day",
+                        "value": "2026-11-20"
+                      },
+                      "document": {
+                        "documentId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                        "title": "2026-11-20 血常规"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/WriteConflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/families/{familyId}/patients/{patientId}/follows/{followId}": {
+      "delete": {
+        "operationId": "unfollowIndicator",
+        "summary": "取消关注",
+        "description": "删除调用账号自己的一个关注项并返回剩余关注项；不改变资料、观察值或其他账号的关注。关注项是账号私有的快捷入口，并发修改只来自同一账号的设备，采用后写覆盖，不需要 expectedVersion。重复取消 404。",
+        "tags": [
+          "SLC-006"
+        ],
+        "x-slice": "SLC-006",
+        "x-requirements": [
+          "RQ-008"
+        ],
+        "x-invariants": [
+          "INV-001"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FamilyId"
+          },
+          {
+            "$ref": "#/components/parameters/PatientId"
+          },
+          {
+            "$ref": "#/components/parameters/FollowId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "取消后的关注列表，不含已取消项。",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "禁止缓存家庭、患者或病历数据。",
+                "required": true
+              },
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+                "required": true
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowList"
+                },
+                "examples": {
+                  "remaining": {
+                    "items": [
+                      {
+                        "id": "a1b2c3d4-0e5f-4a6b-8c7d-9e0f1a2b3c4d",
+                        "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                        "patientId": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+                        "name": "白细胞计数",
+                        "unit": null,
+                        "createdAt": "2026-12-11T02:31:00Z",
+                        "latest": null
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2937,6 +3577,87 @@
           "type": "boolean",
           "default": false
         }
+      },
+      "SearchQuery": {
+        "name": "q",
+        "in": "query",
+        "required": false,
+        "description": "关键词。去除首尾空白后为空视为未传；按字面子串匹配标题、当前归属患者的称呼、已确认医疗机构、已确认观察值的项目名与识别正文。不区分字母大小写；不分词、不做全半角或模糊匹配；% 与 _ 是普通字符。",
+        "schema": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "example": "血红蛋白"
+      },
+      "DateFrom": {
+        "name": "dateFrom",
+        "in": "query",
+        "required": false,
+        "description": "报告日期下界（含，YYYY-MM-DD）。只在资料日期精度足以判断、且完整落在 [dateFrom, dateTo] 内时命中：日精度按当天，月精度按整月，年精度按整年；未知日期不命中。只用于在档资料的查询；必须不晚于 dateTo。",
+        "schema": {
+          "type": "string",
+          "format": "date"
+        },
+        "example": "2025-10-01"
+      },
+      "DateTo": {
+        "name": "dateTo",
+        "in": "query",
+        "required": false,
+        "description": "报告日期上界（含，YYYY-MM-DD），语义同 dateFrom；只传一端为开放区间。",
+        "schema": {
+          "type": "string",
+          "format": "date"
+        },
+        "example": "2025-10-31"
+      },
+      "IndicatorName": {
+        "name": "name",
+        "in": "query",
+        "required": true,
+        "description": "报告上的原项目名，精确匹配（区分大小写与空格）。",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "报告上的原项目名，不自动标准化。"
+        },
+        "example": "血红蛋白"
+      },
+      "IndicatorUnit": {
+        "name": "unit",
+        "in": "query",
+        "required": false,
+        "description": "单位，精确匹配；未传表示无单位的项目，空串为 422。",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "example": "g/L"
+      },
+      "IndicatorCursor": {
+        "name": "cursor",
+        "in": "query",
+        "required": false,
+        "description": "服务端签发的不透明键集游标，绑定账号、家庭、患者与页大小，并记录上一页最后的分组键；任一不符或游标无效/过期 422。删除、改归属、确认/驳回在后续页实时生效。",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "example": "eyJwIjoxLCJrIjpbIuWTouS4qiIsImcvTCJdfQ"
+      },
+      "FollowId": {
+        "name": "followId",
+        "in": "path",
+        "required": true,
+        "description": "必须是当前账号在路径患者名下的关注项；同家庭其他账号的关注项与其他家庭的对象一律 404，不区分存在性。",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "example": "5f6a7b8c-9d0e-4f1a-2b3c-4d5e6f7a8b9c"
       }
     },
     "schemas": {
@@ -3880,6 +4601,10 @@
             ],
             "format": "date-time",
             "description": "回收站清除时间 = deletedAt + 30 天（DEC-017）；非回收站为 null。"
+          },
+          "match": {
+            "$ref": "#/components/schemas/SearchMatch",
+            "description": "仅带 q 的列表返回：该资料最高优先级的一次命中；无关键词时省略。"
           }
         },
         "required": [
@@ -5917,6 +6642,695 @@
             "duplicateLink": null
           }
         ]
+      },
+      "SearchMatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": [
+              "title",
+              "patient",
+              "institution",
+              "observation",
+              "page_text"
+            ],
+            "description": "命中的字段：title=标题；patient=当前归属患者的称呼；institution=已确认医疗机构；observation=已确认观察值的项目名；page_text=识别正文（原文匹配，不是结构化确认值）。"
+          },
+          "snippet": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "命中字段的取值，或识别正文中含命中词的片段：从命中词前最多 60 个码点起，总长不超过 200 个码点，原样子串，不插入省略号。"
+          },
+          "start": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "命中词在 snippet 内的起始码点偏移（按不区分字母大小写的字面比较确定）。"
+          },
+          "sourceFileId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "仅 page_text 命中给出片段所在原件；其他字段为 null。"
+          },
+          "page": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "description": "仅 page_text 命中给出片段所在页码；其他字段为 null。"
+          }
+        },
+        "required": [
+          "field",
+          "snippet",
+          "start",
+          "sourceFileId",
+          "page"
+        ],
+        "description": "关键词命中：仅带 q 的列表返回，每份资料最多一个，按标题、患者称呼、机构、项目名、正文的优先级取最高者，同一来源按稳定顺序取第一个。片段只来自该资料自己关联的文件与页段，是纯文本。",
+        "examples": [
+          {
+            "field": "title",
+            "snippet": "2026-11-20 血常规",
+            "start": 11,
+            "sourceFileId": null,
+            "page": null
+          },
+          {
+            "field": "page_text",
+            "snippet": "血红蛋白 HGB 131 g/L 参考",
+            "start": 0,
+            "sourceFileId": "2b7c8d9e-1f2a-4b3c-8d4e-5f6a7b8c9d0e",
+            "page": 2
+          }
+        ]
+      },
+      "ExactDate": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "precision": {
+            "const": "day"
+          },
+          "value": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "precision",
+          "value"
+        ],
+        "description": "日精度日期；只用于按定义只取日精度的字段。",
+        "examples": [
+          {
+            "precision": "day",
+            "value": "2026-11-20"
+          }
+        ]
+      },
+      "IndicatorLatest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "value": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "原文数值。"
+          },
+          "observedOn": {
+            "$ref": "#/components/schemas/ExactDate"
+          },
+          "document": {
+            "$ref": "#/components/schemas/DocumentLink"
+          }
+        },
+        "required": [
+          "value",
+          "observedOn",
+          "document"
+        ],
+        "description": "分组内最近一次日精度已确认结果：按检查日期取最大，同日多条取观察值 id 最小者，只作入口展示。没有日精度结果时为 null，不用月/年精度或未知日期的结果顶替。",
+        "examples": [
+          {
+            "value": "131",
+            "observedOn": {
+              "precision": "day",
+              "value": "2026-11-20"
+            },
+            "document": {
+              "documentId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+              "title": "2026-11-20 血常规"
+            }
+          }
+        ]
+      },
+      "IndicatorGroup": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "报告上的原项目名，不自动标准化。"
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "原文单位；null 为无单位。"
+          },
+          "resultCount": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "当前计入该分组的已确认结果数（只计在档、未折叠资料的 confirmed 观察值）。"
+          },
+          "latest": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IndicatorLatest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "followedByCaller": {
+            "type": "boolean",
+            "description": "当前账号是否已关注该分组（DEC-026：按账号各自保存）。"
+          },
+          "followId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "当前账号已关注时给出关注项 id，供取消关注；否则 null。"
+          }
+        },
+        "required": [
+          "name",
+          "unit",
+          "resultCount",
+          "latest",
+          "followedByCaller",
+          "followId"
+        ],
+        "description": "指标分组：同一患者、项目名与单位都相同的已确认观察值归为一组。首版只按名称与单位分组，不判断临床可比性，不合并不同写法的项目名或单位。",
+        "examples": [
+          {
+            "name": "血红蛋白",
+            "unit": "g/L",
+            "resultCount": 6,
+            "latest": {
+              "value": "131",
+              "observedOn": {
+                "precision": "day",
+                "value": "2026-11-20"
+              },
+              "document": {
+                "documentId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                "title": "2026-11-20 血常规"
+              }
+            },
+            "followedByCaller": true,
+            "followId": "5f6a7b8c-9d0e-4f1a-2b3c-4d5e6f7a8b9c"
+          },
+          {
+            "name": "白细胞计数",
+            "unit": null,
+            "resultCount": 1,
+            "latest": null,
+            "followedByCaller": false,
+            "followId": null
+          }
+        ]
+      },
+      "IndicatorPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/IndicatorGroup"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 2048,
+            "description": "不透明游标；null 表示没有下一页。"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "description": "一页指标分组。",
+        "examples": [
+          {
+            "items": [
+              {
+                "name": "血红蛋白",
+                "unit": "g/L",
+                "resultCount": 6,
+                "latest": {
+                  "value": "131",
+                  "observedOn": {
+                    "precision": "day",
+                    "value": "2026-11-20"
+                  },
+                  "document": {
+                    "documentId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                    "title": "2026-11-20 血常规"
+                  }
+                },
+                "followedByCaller": true,
+                "followId": "5f6a7b8c-9d0e-4f1a-2b3c-4d5e6f7a8b9c"
+              },
+              {
+                "name": "白细胞计数",
+                "unit": null,
+                "resultCount": 1,
+                "latest": null,
+                "followedByCaller": false,
+                "followId": null
+              }
+            ],
+            "nextCursor": null
+          }
+        ]
+      },
+      "ResultSource": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sourceFileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "sourceFileId",
+          "page"
+        ],
+        "description": "结果所在的原件与页码：仅当所属资料只有一份原件、且观察值页码落在该资料引用的页段内时给出，否则为 null，由客户端打开原件列表。",
+        "examples": [
+          {
+            "sourceFileId": "2b7c8d9e-1f2a-4b3c-8d4e-5f6a7b8c9d0e",
+            "page": 1
+          }
+        ]
+      },
+      "IndicatorResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "observationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "document": {
+            "$ref": "#/components/schemas/DocumentLink"
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "原文数值，按字符串保留。"
+          },
+          "numericValue": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^-?\\d+(\\.\\d+)?$",
+            "description": "value 是完整的十进制数值字符串时原样给出（不舍入、不换算单位、不从「<5」等文本里截取数字）；否则 null。"
+          },
+          "observedOn": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PartialDate"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "该观察值已确认的检查日期，保留原精度；未知为 null。"
+          },
+          "plottable": {
+            "type": "boolean",
+            "description": "true 表示 observedOn 为日精度且 numericValue 非空，可画成散点；其余结果只按原文列出，不连线、不平均、不推算变化幅度。"
+          },
+          "referenceRange": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "flag": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "normal",
+              "low",
+              "high",
+              "abnormal",
+              null
+            ]
+          },
+          "source": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ResultSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "observationId",
+          "document",
+          "value",
+          "numericValue",
+          "observedOn",
+          "plottable",
+          "referenceRange",
+          "flag",
+          "source"
+        ],
+        "description": "一条计入分组的已确认结果。",
+        "examples": [
+          {
+            "observationId": "7d8e9f0a-1b2c-4d3e-9f0a-2b3c4d5e6f7a",
+            "document": {
+              "documentId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+              "title": "2026-11-20 血常规"
+            },
+            "value": "131",
+            "numericValue": "131",
+            "observedOn": {
+              "precision": "day",
+              "value": "2026-11-20"
+            },
+            "plottable": true,
+            "referenceRange": "115-150",
+            "flag": "normal",
+            "source": {
+              "sourceFileId": "2b7c8d9e-1f2a-4b3c-8d4e-5f6a7b8c9d0e",
+              "page": 1
+            }
+          },
+          {
+            "observationId": "8e9f0a1b-2c3d-4e4f-8a0b-3c4d5e6f7a8b",
+            "document": {
+              "documentId": "3c4d5e6f-4e5f-4c9d-8e0f-1a2b3c4d5e6f",
+              "title": "2025-10 体检报告"
+            },
+            "value": "<0.01",
+            "numericValue": null,
+            "observedOn": {
+              "precision": "month",
+              "value": "2025-10"
+            },
+            "plottable": false,
+            "referenceRange": null,
+            "flag": null,
+            "source": null
+          }
+        ]
+      },
+      "IndicatorResults": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "报告上的原项目名，不自动标准化。"
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "原文单位；null 为无单位。"
+          },
+          "followedByCaller": {
+            "type": "boolean"
+          },
+          "followId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "results": {
+            "type": "array",
+            "maxItems": 1000,
+            "items": {
+              "$ref": "#/components/schemas/IndicatorResult"
+            },
+            "description": "按 observedOn 的起始日升序排列（月、年精度以首日参与排序，仅为排列，不改变精度；未知日期排最后），起始日相同按观察值 id 升序。"
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "结果超过 1000 条时只返回最近的 1000 条并为 true；首版结果不翻页。"
+          }
+        },
+        "required": [
+          "name",
+          "unit",
+          "followedByCaller",
+          "followId",
+          "results",
+          "truncated"
+        ],
+        "description": "一个指标分组的全部当前计入的已确认结果。",
+        "examples": [
+          {
+            "name": "血红蛋白",
+            "unit": "g/L",
+            "followedByCaller": true,
+            "followId": "5f6a7b8c-9d0e-4f1a-2b3c-4d5e6f7a8b9c",
+            "truncated": false,
+            "results": [
+              {
+                "observationId": "7d8e9f0a-1b2c-4d3e-9f0a-2b3c4d5e6f7a",
+                "document": {
+                  "documentId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                  "title": "2026-11-20 血常规"
+                },
+                "value": "131",
+                "numericValue": "131",
+                "observedOn": {
+                  "precision": "day",
+                  "value": "2026-11-20"
+                },
+                "plottable": true,
+                "referenceRange": "115-150",
+                "flag": "normal",
+                "source": {
+                  "sourceFileId": "2b7c8d9e-1f2a-4b3c-8d4e-5f6a7b8c9d0e",
+                  "page": 1
+                }
+              },
+              {
+                "observationId": "8e9f0a1b-2c3d-4e4f-8a0b-3c4d5e6f7a8b",
+                "document": {
+                  "documentId": "3c4d5e6f-4e5f-4c9d-8e0f-1a2b3c4d5e6f",
+                  "title": "2025-10 体检报告"
+                },
+                "value": "<0.01",
+                "numericValue": null,
+                "observedOn": {
+                  "precision": "month",
+                  "value": "2025-10"
+                },
+                "plottable": false,
+                "referenceRange": null,
+                "flag": null,
+                "source": null
+              }
+            ]
+          }
+        ]
+      },
+      "FollowCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "报告上的原项目名，不自动标准化。"
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "原文单位；null 为无单位。"
+          }
+        },
+        "required": [
+          "name",
+          "unit"
+        ],
+        "description": "要关注的指标分组：必须是该患者当前已有已确认结果的项目名与单位组合，否则 422。",
+        "examples": [
+          {
+            "name": "血红蛋白",
+            "unit": "g/L"
+          },
+          {
+            "name": "白细胞计数",
+            "unit": null
+          }
+        ]
+      },
+      "Follow": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "familyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "patientId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "报告上的原项目名，不自动标准化。"
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "原文单位；null 为无单位。"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "latest": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IndicatorLatest"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "查询时计算的最近一次日精度已确认结果；来源资料删除后为 null。"
+          }
+        },
+        "required": [
+          "id",
+          "familyId",
+          "patientId",
+          "name",
+          "unit",
+          "createdAt",
+          "latest"
+        ],
+        "description": "当前账号对某患者一个指标分组的关注项：只保存选择，不复制读数（DEC-026）。",
+        "examples": [
+          {
+            "id": "5f6a7b8c-9d0e-4f1a-2b3c-4d5e6f7a8b9c",
+            "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+            "patientId": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+            "name": "血红蛋白",
+            "unit": "g/L",
+            "createdAt": "2026-12-11T02:30:00Z",
+            "latest": {
+              "value": "131",
+              "observedOn": {
+                "precision": "day",
+                "value": "2026-11-20"
+              },
+              "document": {
+                "documentId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                "title": "2026-11-20 血常规"
+              }
+            }
+          }
+        ]
+      },
+      "FollowList": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/Follow"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "description": "当前账号在该患者名下的全部关注项，按创建时间升序；首版不翻页，每位患者每账号最多 50 项。",
+        "examples": [
+          {
+            "items": [
+              {
+                "id": "5f6a7b8c-9d0e-4f1a-2b3c-4d5e6f7a8b9c",
+                "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                "patientId": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+                "name": "血红蛋白",
+                "unit": "g/L",
+                "createdAt": "2026-12-11T02:30:00Z",
+                "latest": {
+                  "value": "131",
+                  "observedOn": {
+                    "precision": "day",
+                    "value": "2026-11-20"
+                  },
+                  "document": {
+                    "documentId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                    "title": "2026-11-20 血常规"
+                  }
+                }
+              },
+              {
+                "id": "a1b2c3d4-0e5f-4a6b-8c7d-9e0f1a2b3c4d",
+                "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                "patientId": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+                "name": "白细胞计数",
+                "unit": null,
+                "createdAt": "2026-12-11T02:31:00Z",
+                "latest": null
+              }
+            ]
+          }
+        ]
       }
     },
     "responses": {
@@ -6445,6 +7859,7 @@
   },
   "x-slices": [
     "SLC-001",
-    "SLC-002"
+    "SLC-002",
+    "SLC-006"
   ]
 }
