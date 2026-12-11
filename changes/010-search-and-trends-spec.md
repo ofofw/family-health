@@ -81,13 +81,16 @@ SLC-001/SLC-002 重绑：两轮就绪审查员的附带结论均为 rebind_ready
 
 契约示例格式修正（主代理，翻 ready 之后）：证据重取时契约测试首次对 0.3.0 运行即失败（3/4）——SLC-006 五个新操作的响应示例缺 value 包裹。修正只补包裹、示例值未变，剥离 examples 后 openapi 新旧深度相等；失败日志 evidence/chg010-contract-attempt1-failed.log。该修正未经就绪审查员复核。
 
-实现任务的增量独立审查：TASK-001/003/004（第十三 / 六 / 五轮）与 TASK-002/005/006/007/008：待出，结论登记于各任务 note 与 evidence/。
+实现任务的增量独立审查：
 
-遗留：IR9R-05（集成夹具收尾竞态，本次重跑未触发）留到 TASK-009 触碰 tests/integration 时带变红→复绿证明一并加固；IR6R2-01/03 延后到 TASK-010。
+- Android 与设备侧 TASK-002/005/006/007/008（reviews/010-android-rebind.md，所审 ddb3e59，操作日志 evidence/task-0025678-rebind-chg010.log）：五任务均 ready、0 阻断。allowed_paths 内代码摘要经一次性克隆实算仍为 6fa53977…（30ccd96..ddb3e59 仅 tests/android/README.md 在 e7b5668 改过一句措辞，.md 不进代码摘要）；CHG-010 的规约变化未触及这五个任务的 AC、定义字段与 DEC-023~025，listDocuments 的追加式变化不带搜索条件时行为不变。审查记录换为 task-002-review-11 / task-005-review-chg010 / task-006-review-3 / task-007-review-chg010 / task-008-review-chg010。未重跑 Android / 设备测试（重绑复核，不是重新执行）。新增三条 info：IR10A-01（门禁对 done 任务的过期证据重复报 FAIL 行、FAIL 消息不带文件名）延后；IR10A-02（两份 device 记录 note 句首空格）与 IR10A-03（三份集成记录「代码与测试零改动」按字面读不成立，应为「代码摘要范围内零改动」）已由主代理登记时按审查员最小修法修正，纯 note 字段、未经审查员复核。编号说明：审查员新增的 IR10A-* 与 TASK-002 第 10 轮台账（CHG-009）的两条 IR10A-01/02 前缀相同、所指不同——主代理派工简报起编时未查台账；报告原文未改，记录内以 origin 字段区分。
+- 服务端 TASK-001/003/004（第十三 / 六 / 五轮）与 SLC-001/002/006 就绪重绑复核：待出，结论登记于各任务 note、reviews/ 与 evidence/。
+
+遗留：IR9R-05（集成夹具收尾竞态，本次重跑未触发）留到 TASK-009 触碰 tests/integration 时带变红→复绿证明一并加固；IR6R2-01/03 延后到 TASK-010；IR10A-01（门禁重复 FAIL 行且不带文件名，tools/**/*.py 计入规约摘要，现在改会使全部证据再次过期）留到下次触碰 tools/ 的批次。
 
 ## 9. 当前文件快照及执行证据
 
-- 提交链：df94149（规约批次）→ bf818d0（第一轮审查归档）→ 5524091（规约修订）→ 81edd3d（第二轮审查归档）→ db69c03（SLC-006 翻 ready 与就绪记录）→ 2abb344（契约示例格式修正与生成物）→ 本提交（证据重绑，中间态）。
+- 提交链：df94149（规约批次）→ bf818d0（第一轮审查归档）→ 5524091（规约修订）→ 81edd3d（第二轮审查归档）→ db69c03（SLC-006 翻 ready 与就绪记录）→ 2abb344（契约示例格式修正与生成物）→ ddb3e59（证据重绑，中间态）→ 本提交（登记 Android 与设备侧五任务的增量审查，仍是中间态：服务端三份待换）。
 - 规约摘要 f5766001… → 650cdfa1…；任务定义摘要 9ef68f11… → 21d9cda9…。
 - 执行证据：干净检出 /tmp/fh-clean @ 2abb344（git status 干净）——构建后生成物逐字节未变；契约 4/4、集成 43/43，日志为 evidence/task-001、003、004 的 contract.log 与 integration.log；首跑失败（5d5f045，契约 3/4）日志 evidence/chg010-contract-attempt1-failed.log。Android 与设备运行证据只换规约摘要。
-- 门禁：本提交后 check_specs 的 FAIL 全部来自八份绑旧摘要的独立审查记录（中间态），增量审查登记后归零；EV-SPEC-013 基线检查在登记后重跑，数字在收口提交回填。
+- 门禁：ddb3e59 上 check_specs 报 22 FAIL，全部来自八份绑旧摘要的独立审查记录；本提交换掉五份后剩 12 FAIL，全部来自 TASK-001/003/004 的三份旧审查记录（规约过期 + 代码不匹配，门禁对 done 任务重复校验故各报两遍）。全部增量审查登记后归零；EV-SPEC-013 基线检查在其后重跑，数字在收口提交回填。

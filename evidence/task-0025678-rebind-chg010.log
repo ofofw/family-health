@@ -1,0 +1,118 @@
+CHG-010 Android 与设备侧五个任务（TASK-002/005/006/007/008）重绑复核 —— 审查员操作日志
+审查员：独立审查子代理（claude-sonnet-5-5）
+所审提交：ddb3e59（主仓 master HEAD）
+开始：2026-12-11T12:09:16+0800    结束：2026-12-11T12:20:50+0800（中间标记时刻为 12:17:54 实测，其余各步在开始与结束之间顺序执行）
+主仓只读；克隆与门禁在一次性副本 /tmp/fh-review-chg010-b 中进行；未运行 npm 或任何构建。
+
+[1] 2026-12-11T12:09:16+0800  起点核对
+$ date '+%Y-%m-%dT%H:%M:%S%z'
+2026-12-11T12:09:16+0800
+$ git -C /workspace/t3dev/family-health rev-parse --short HEAD
+ddb3e59
+$ git -C /workspace/t3dev/family-health status --short
+（空，工作区干净）
+
+[2] 基准提交核对（五任务 allowed_paths 均为 apps/android/、tests/android/）
+$ git log --oneline -1 30ccd96   # TASK-002/005/006 审查记录（task-002-review-10.json / task-005-review-chg009.json / task-006-review-2.json）environment 字段「所审提交 30ccd96」
+30ccd96 登记 CHG-009 服务端三项增量独立审查
+$ git log --oneline -1 e7b5668   # TASK-007/008 审查记录（task-007-review.json / task-008-review.json）environment 字段「本地检出 e7b5668」
+e7b5668 完成 CHG-009 Android 独立审查及 EV-SPEC-011 规约验证
+$ git merge-base --is-ancestor 30ccd96 ddb3e59 && echo ok / git merge-base --is-ancestor e7b5668 ddb3e59 && echo ok / git merge-base --is-ancestor 7e7c8b2 ddb3e59 && echo ok
+（均 ok）
+$ git diff --name-status 30ccd96..ddb3e59 -- apps/android/ tests/android/
+M	tests/android/README.md
+$ git diff --name-status e7b5668..ddb3e59 -- apps/android/ tests/android/
+（空）
+$ git diff --name-status 30ccd96..e7b5668 -- apps/android/ tests/android/
+M	tests/android/README.md
+$ git diff --name-status 3d25be0..ddb3e59 -- apps/android/ tests/android/    # 3d25be0 = 三份集成记录 note 写明的构建服务器代码 HEAD
+M	tests/android/README.md
+$ git diff e7b5668^..e7b5668 -- tests/android/README.md
+-…真机执行时都走对话框界面，两条路径的终态断言相同。
++…设备执行时（真机或模拟器）都走对话框界面，两条路径的终态断言相同。
+（与 review-10 台账 IR10A-02「设备执行范围的措辞——README 已澄清」一致；snapshot-inputs.json implementation.exclude_suffixes 含 '.md'，README 不进代码摘要）
+
+[3] 一次性克隆（约 12:13）
+$ rm -rf /tmp/fh-review-chg010-b && git clone -q /workspace/t3dev/family-health /tmp/fh-review-chg010-b && cd /tmp/fh-review-chg010-b && git checkout -q ddb3e59
+$ git rev-parse --short HEAD && git status --short
+ddb3e59
+（干净，CLONE_OK）
+
+[4] 摘要实算
+$ python3 tools/check_specs.py --digest          # @ ddb3e59
+650cdfa116b236fa88104dfa1f1655bde58718f44e452ca4bc8086fbbbea8aed
+$ python3 tools/check_specs.py --task-digest     # @ ddb3e59
+21d9cda9bd14228c21f215298ca446ca32b2adbe3c9e7143144c6205a59db0e8
+$ git checkout -q 7e7c8b2
+$ python3 tools/check_specs.py --digest          # @ 7e7c8b2（交叉验证旧值）
+f5766001ea16688e6f5de8c7c8ca0fc8ce4a3c0a8e21581f4b2065c5c57c428b
+$ python3 tools/check_specs.py --task-digest     # @ 7e7c8b2
+9ef68f118c2c4dd78b9249436453457e8be26980e30dc8d318ab51f537985d51
+$ git checkout -q ddb3e59
+$ for t in TASK-002 TASK-005 TASK-006 TASK-007 TASK-008; do python3 tools/check_specs.py --code-digest $t; done
+TASK-002: 6fa53977b57fdba422c47c4238bf824abdedf0689bf42f10f325275e31f3f270
+TASK-005: 6fa53977b57fdba422c47c4238bf824abdedf0689bf42f10f325275e31f3f270
+TASK-006: 6fa53977b57fdba422c47c4238bf824abdedf0689bf42f10f325275e31f3f270
+TASK-007: 6fa53977b57fdba422c47c4238bf824abdedf0689bf42f10f325275e31f3f270
+TASK-008: 6fa53977b57fdba422c47c4238bf824abdedf0689bf42f10f325275e31f3f270
+（与五份运行记录、五份旧审查记录的 code_digest 全部一致）
+
+[5] 规约变化范围对比（7e7c8b2 → ddb3e59，主仓对象直读）
+- specs/acceptance.json：AC-003/004/005、AC-102/107/110/114/119/120、AC-403/404 逐对象比对全部 UNCHANGED；added = AC-405 + AC-601~620；removed = []；changed existing = []。
+- specs/tasks.json：TASK-001~008 定义字段（title/slice/requirements/cases/allowed_paths/required_evidence/depends_on/blocking_decisions）全部 unchanged；added = TASK-009~012（状态均 planned、无 evidence）；运行态变化仅 status/evidence/note。
+- specs/decisions.json：DEC-023/024/025 UNCHANGED；added = DEC-026、DEC-027；无既有决策变更。
+- specs/contracts/openapi.json：info.version 0.2.1→0.3.0；操作 21→26；added 5 个（indicators/follows）；removed 0；既有操作仅 GET /families/{familyId}/documents（listDocuments）变化——新增参数 $ref SearchQuery(q)/DateFrom(dateFrom)/DateTo(dateTo) 均 required:false；DocumentSummary 新增可选 match（描述「无关键词时省略」）；tags +SLC-006、x-requirements +RQ-007、x-invariants +INV-008；description 为旧文前缀追加；examples 剥离新增 search 变体后与旧版完全一致；components 仅新增（ExactDate、Follow、FollowCreate、FollowList、Indicator*、ResultSource、SearchMatch；parameters +SearchQuery/DateFrom/DateTo/FollowId/IndicatorCursor/IndicatorName/IndicatorUnit），无既有 schema/parameter 修改或删除。
+- specs/slices.json：SLC-005 cases 追加 AC-405；SLC-006 outline→ready（requirements 改映射、operations/cases/path/review 落定）；SLC-001~004 行未动。
+- specs/slices/002-intake-recognition-review.md：+2 行（listDocuments 默认行为不变、搜索由 SLC-006 细化的指向句）。
+- specs/slices/006-search-and-trends.md：新增文件。
+- specs/domain.md：新增 SLC-006 两段 + 一句扩展（「搜索索引」→「搜索索引与识别正文」）；设备验收相关措辞未动。
+- specs/ 其余文件（requirements.json、workflow.md、product.md、snapshot-inputs.json、design-tokens.json 等）未变。
+- 三份就绪记录现绑 spec 650cdfa1… / task_definitions 21d9cda9…、verdict ready；旧中间值 424c7ba1…/e7443698…/bae697a3…/67d10e42… 仅出现在各自 history 条目的 spec_digest 字段。
+
+[6] 门禁 @ ddb3e59（约 12:15）
+$ python3 tools/check_specs.py > /tmp/gate-chg010.out 2>&1; echo exit=$?
+exit=1
+$ grep -c FAIL /tmp/gate-chg010.out
+22
+$ cat /tmp/gate-chg010.out
+FAIL: TASK-001 证据规约快照过期
+FAIL: TASK-001 缺当前代码证据
+FAIL: TASK-001 证据规约快照过期
+FAIL: TASK-001 缺当前代码证据
+FAIL: TASK-002 证据规约快照过期
+FAIL: TASK-002 证据规约快照过期
+FAIL: TASK-003 证据规约快照过期
+FAIL: TASK-003 缺当前代码证据
+FAIL: TASK-003 证据规约快照过期
+FAIL: TASK-003 缺当前代码证据
+FAIL: TASK-004 证据规约快照过期
+FAIL: TASK-004 缺当前代码证据
+FAIL: TASK-004 证据规约快照过期
+FAIL: TASK-004 缺当前代码证据
+FAIL: TASK-005 证据规约快照过期
+FAIL: TASK-005 证据规约快照过期
+FAIL: TASK-006 证据规约快照过期
+FAIL: TASK-006 证据规约快照过期
+FAIL: TASK-007 证据规约快照过期
+FAIL: TASK-007 证据规约快照过期
+FAIL: TASK-008 证据规约快照过期
+FAIL: TASK-008 证据规约快照过期
+归因（结合 validate() 源码：done 任务的 evidence 清单在 in_progress/done 分支与 done 分支各校验一遍，每条过期记录产生重复 FAIL 行）：
+- 八份旧独立审查记录（task-001-review-12 / task-002-review-10 / task-003-review-5 / task-004-review-4 / task-005-review-chg009 / task-006-review-2 / task-007-review / task-008-review，均绑 SPEC f5766001…）× 每份双跑 = 16 条。
+- 其中 TASK-001/003/004 的审查记录另绑 CODE 0ffddea6…（≠ 当前 TASK 范围 fd438e97…），各再加 2 条「缺当前代码证据」= 6 条。
+- 合计 22。TASK-002/005/006/007/008 的审查记录代码摘要 6fa53977… 仍与当前一致，只有规约过期。
+- 五份运行记录（task-002-integration-t6 / task-005-integration-t6 / task-006-integration / task-007-device / task-008-device）与六份重绑后的服务端 contract/integration 记录零 FAIL；切片 ready 审查零 FAIL。
+
+[7] 证据完整性抽查
+- 五份运行记录 JSON 可解析、exit_code=0、cases 与 tasks.json 一致、output_path 与全部 supporting_logs 文件均存在、timestamp 未变（002/005/006=2026-12-06T20:23:25+08:00；007/008=2026-12-09T08:06:30.488Z）——与「未重跑」声明一致。
+- specs/tasks.json 中五任务 evidence 指针指向的 10 份记录全部存在且可解析。
+- TASK-009~012 状态 planned、无 evidence，未借用任何证据。
+
+[8] 结束清理与状态
+$ rm -rf /tmp/fh-review-chg010-b /tmp/gate-chg010.out
+$ date '+%Y-%m-%dT%H:%M:%S%z'
+2026-12-11T12:20:50+0800
+$ git -C /workspace/t3dev/family-health status --short
+?? evidence/task-0025678-rebind-chg010.log
+?? reviews/010-android-rebind.md
+（仅本审查新增的两份文件）

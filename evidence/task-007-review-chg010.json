@@ -1,0 +1,47 @@
+{
+  "id": "EV-TASK-007-REVIEW-CHG010",
+  "layer": "independent_review",
+  "task": "TASK-007",
+  "spec_digest": "650cdfa116b236fa88104dfa1f1655bde58718f44e452ca4bc8086fbbbea8aed",
+  "code_digest": "6fa53977b57fdba422c47c4238bf824abdedf0689bf42f10f325275e31f3f270",
+  "cases": [
+    "AC-403"
+  ],
+  "command": "独立核对 Android 代码摘要、任务定义、规约变化范围与运行日志；命令和结果见审查日志。",
+  "exit_code": 0,
+  "output_path": "evidence/task-0025678-rebind-chg010.log",
+  "timestamp": "2026-12-11T12:21:10+08:00",
+  "environment": "本地 Linux，只读静态复核与一次性克隆（/tmp/fh-review-chg010-b，审查结束已删除）验证，所审提交 ddb3e59；未重跑 Android / 设备测试。",
+  "reviewer": "claude-sonnet-5-5 via T3 delegate",
+  "verdict": "ready",
+  "previous_record": "evidence/task-007-review.json",
+  "ledger_source": "evidence/task-007-review.json",
+  "carry_forward": "无 origin 字段的条目逐字沿袭自 evidence/task-007-review.json，本轮未逐项重验；allowed_paths 代码摘要未变，其状态不变。",
+  "findings": [
+    {
+      "id": "IR2-19",
+      "blocking": false,
+      "status": "open",
+      "detail": "normal 模式中未触发相关诊断分支"
+    },
+    {
+      "id": "IR2-20",
+      "blocking": false,
+      "status": "open",
+      "detail": "本轮通过，未触发失败退出分支"
+    },
+    {
+      "id": "IR10A-02",
+      "severity": "info",
+      "blocking": false,
+      "status": "resolved",
+      "origin": "CHG-010 Android 与设备侧重绑审查（reviews/010-android-rebind.md）",
+      "title": "evidence/task-007-device.json、task-008-device.json 本次新增的 note 字段句首带一个前导空格，与 TASK-002/005/006「既有 note 末尾追加」的形态不一致",
+      "detail": "内容核对无误，仅形态差异。",
+      "recommendation": "下次触碰这两份记录时去掉前导空格。",
+      "disposition": "主代理登记本轮结论时去掉两处前导空格（纯 note 字段；规约摘要、代码摘要、绑定归档、timestamp、supporting_logs 均未变）；未经审查员复核，下次触碰这两份记录或下一轮审查时复核。"
+    }
+  ],
+  "note": "CHG-010 Android 与设备侧重绑增量审查 ready，报告 reviews/010-android-rebind.md。审查局限见报告「局限」节：未重建、未重跑任何 Android / 设备测试，运行记录的可信度依赖「代码与日志未变」这一经摘要核验的前提；30ccd96 / e7b5668 两个基准提交号取自既有审查记录 environment 字段的文字记载。登记由主代理执行。",
+  "previous_review": "reviews/007-008-device.md（记录 evidence/task-007-review.json）"
+}

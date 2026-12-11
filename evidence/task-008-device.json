@@ -34,5 +34,5 @@
     "evidence/device-20261209-normal/host.txt",
     "evidence/device-20261209-normal/junit.xml"
   ],
-  "note": " 2026-12-11 CHG-010 收口重绑：只换规约摘要。代码与测试零改动（代码摘要仍 6fa53977…），绑定日志、时间戳与 supporting_logs 不变；CHG-010 新增 SLC-006（查档搜索与指标趋势），listDocuments 追加可选的 q/dateFrom/dateTo 与 match，不在本记录 cases 声明范围内；设备验收口径（DEC-023~025）未动。"
+  "note": "2026-12-11 CHG-010 收口重绑：只换规约摘要。代码与测试零改动（代码摘要仍 6fa53977…），绑定日志、时间戳与 supporting_logs 不变；CHG-010 新增 SLC-006（查档搜索与指标趋势），listDocuments 追加可选的 q/dateFrom/dateTo 与 match，不在本记录 cases 声明范围内；设备验收口径（DEC-023~025）未动。"
 }
