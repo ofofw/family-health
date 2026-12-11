@@ -5,7 +5,7 @@
   "cases": [
     "AC-404"
   ],
-  "spec_digest": "f5766001ea16688e6f5de8c7c8ca0fc8ce4a3c0a8e21581f4b2065c5c57c428b",
+  "spec_digest": "650cdfa116b236fa88104dfa1f1655bde58718f44e452ca4bc8086fbbbea8aed",
   "code_digest": "6fa53977b57fdba422c47c4238bf824abdedf0689bf42f10f325275e31f3f270",
   "timestamp": "2026-12-09T08:06:30.488Z",
   "command": "~/fh-work/run-mode.sh normal",
@@ -33,5 +33,6 @@
     "evidence/device-20261209-normal/emulator-version.txt",
     "evidence/device-20261209-normal/host.txt",
     "evidence/device-20261209-normal/junit.xml"
-  ]
+  ],
+  "note": " 2026-12-11 CHG-010 收口重绑：只换规约摘要。代码与测试零改动（代码摘要仍 6fa53977…），绑定日志、时间戳与 supporting_logs 不变；CHG-010 新增 SLC-006（查档搜索与指标趋势），listDocuments 追加可选的 q/dateFrom/dateTo 与 match，不在本记录 cases 声明范围内；设备验收口径（DEC-023~025）未动。"
 }

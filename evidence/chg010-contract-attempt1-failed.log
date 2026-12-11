@@ -1,0 +1,39 @@
+$ npm run test:contract   # node --test ../../tests/integration/contract.test.mjs
+started 2026-12-11T11:51:23+08:00
+
+> family-health-api@0.1.0 test:contract
+> node --test ../../tests/integration/contract.test.mjs
+
+✔ 生成物新鲜：重新生成与入库文件逐字节一致，sourceSha256 与 openapi.json 一致 (363.595995ms)
+✔ 生成物覆盖 openapi 全部操作：路径、方法、参数、状态码与响应头 (17.492995ms)
+✖ 运行时 Ajv 接受契约全部示例，并拒绝被破坏的示例 (2241.703068ms)
+✔ 参数校验器：Idempotency-Key 与 pageSize 的格式与边界 (187.734793ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 3
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3348.804744
+
+✖ failing tests:
+
+test at ../../tests/integration/contract.test.mjs:59:1
+✖ 运行时 Ajv 接受契约全部示例，并拒绝被破坏的示例 (2241.703068ms)
+  AssertionError [ERR_ASSERTION]: listIndicators 200 示例 page 被拒: [{"instancePath":"","schemaPath":"#/type","keyword":"type","params":{"type":"object"},"message":"must be object","schema":"object","parentSchema":{"type":"object","additionalProperties":false,"properties":{"items":{"type":"array","maxItems":100,"items":{"$ref":"#/components/schemas/IndicatorGroup"}},"nextCursor":{"type":["string","null"],"minLength":1,"maxLength":2048,"description":"不透明游标；null 表示没有下一页。"}},"required":["items","nextCursor"],"description":"一页指标分组。","examples":[{"items":[{"name":"血红蛋白","unit":"g/L","resultCount":6,"latest":{"value":"131","observedOn":{"precision":"day","value":"2026-11-20"},"document":{"documentId":"9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d","title":"2026-11-20 血常规"}},"followedByCaller":true,"followId":"5f6a7b8c-9d0e-4f1a-2b3c-4d5e6f7a8b9c"},{"name":"白细胞计数","unit":null,"resultCount":1,"latest":null,"followedByCaller":false,"followId":null}],"nextCursor":null}]}}]
+      at TestContext.<anonymous> (file:///tmp/fh-clean/tests/integration/contract.test.mjs:89:20)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+CONTRACT_EXIT=1

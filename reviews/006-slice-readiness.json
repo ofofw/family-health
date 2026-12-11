@@ -2,7 +2,7 @@
   "slice": "SLC-006",
   "verdict": "ready",
   "reviewer": "CHG-010 第二轮复审 claude-sonnet-5-5 via T3 delegate（独立于实现代理），verdict ready（reviews/006-slice-readiness-round2.md；所审 5524091：第一轮 IR6R-01~07 全部已解决，修订增量恰四文件且全部落在 SLC-006 自有文本，未引入新的语义不一致，未触碰共享语义、删除语义、费用与首版范围；3 项 info 非阻断 IR6R2-01~03；翻 ready 后的规约摘要经其干跑模拟预告，与本记录绑定值逐字节一致）；第一轮就绪审查 claude-sonnet-5-5 via T3 delegate（独立于实现代理），verdict ready（reviews/006-slice-readiness.md；所审 df94149：范围、行为、失败语义、契约与验收已写全并互相一致，26 个操作与「21+5」相符，搜索五类来源与片段双重约束无泄露通道，四个已登记不变量各有正反用例，需求映射全部 user_confirmed，DEC-026/027 归类恰当；7 项非阻断 IR6R-01~07，其中 medium 1）",
-  "spec_digest": "bae697a327c12e90dfff05fe0bf0c088137d8f959b62f622d75fe8f133a5749b",
+  "spec_digest": "650cdfa116b236fa88104dfa1f1655bde58718f44e452ca4bc8086fbbbea8aed",
   "task_definitions_digest": "21d9cda9bd14228c21f215298ca446ca32b2adbe3c9e7143144c6205a59db0e8",
   "scope": {
     "operations": [
@@ -154,8 +154,17 @@
       "change": "CHG-010 收口",
       "verdict": "ready",
       "timestamp": "2026-12-11T11:42:00+08:00",
-      "summary": "按第二轮收口顺序翻 SLC-006 为 ready：slices.json 的 status 改 ready 并加 review 指针，切片文件第 3 行状态句同步为 SLC-002 同款句式；相对第二轮所审摘要 e744369815cf663d76435ad601c96645ac2b802fcd9c4c4a8a2f0cb3c6a1bfde 的差异只有这两处状态翻转。实算摘要与第二轮审查员干跑模拟预告值（bae697a3…）逐字节一致，故其 ready 结论直接适用于本绑定；审查员未见过本记录文件（reviews/ 不入规约摘要）。"
+      "summary": "按第二轮收口顺序翻 SLC-006 为 ready：slices.json 的 status 改 ready 并加 review 指针，切片文件第 3 行状态句同步为 SLC-002 同款句式；相对第二轮所审摘要 e744369815cf663d76435ad601c96645ac2b802fcd9c4c4a8a2f0cb3c6a1bfde 的差异只有这两处状态翻转。实算摘要与第二轮审查员干跑模拟预告值（bae697a3…）逐字节一致，故其 ready 结论直接适用于本绑定；审查员未见过本记录文件（reviews/ 不入规约摘要）。 其后（同一收口批）契约测试对 0.3.0 首次运行暴露五个新操作的响应示例缺 value 包裹，见下一条。"
+    },
+    {
+      "spec_digest": "650cdfa116b236fa88104dfa1f1655bde58718f44e452ca4bc8086fbbbea8aed",
+      "task_definitions_digest": "21d9cda9bd14228c21f215298ca446ca32b2adbe3c9e7143144c6205a59db0e8",
+      "reviewer": "主代理（契约示例格式修正后换绑；独立复核待 CHG-010 重绑复核）",
+      "change": "CHG-010 收口",
+      "verdict": "ready",
+      "timestamp": "2026-12-11T12:05:00+08:00",
+      "summary": "证据重取时契约测试（运行时 Ajv 接受契约全部示例）首次对 0.3.0 运行即失败：listIndicators 200 示例被拒——SLC-006 五个新操作的响应示例（listIndicators 200 page、getIndicatorResults 200 results、listFollows 200 list、followIndicator 201 created、unfollowIndicator 200 remaining）直接写了示例值、缺 Example Object 的 value 包裹，与其余 22 处响应示例的写法不一。修正为补 value 包裹；剥离 examples 后 openapi 新旧深度相等（路径、参数、Schema、状态码、响应头、x-* 扩展零变化），示例值本身逐字节未变；生成物仅 sourceSha256 一行变化。属格式缺陷而非行为变化，两轮就绪审查的结论不受影响；该修正未经切片就绪审查员复核，已列入 CHG-010 重绑复核的核对范围（changes/010 §8）。任务定义摘要不变。"
     }
   ],
-  "limitations": "审查员两轮均只读：未修改受跟踪文件，未运行集成/设备/契约测试（本批零代码改动），未重建 contract.generated.json（TASK-009 范围），未跑 tools 自测；干跑模拟在 /tmp 一次性副本上做、已删除，模拟中的就绪记录为占位内容。审查员按任务书无会话记录访问权限，DEC-026 用户引文只做了 changes/010 §2 与 DEC-026 的文本互证，未对会话原文逐字复核（第一轮 Limitations 自述）。未验证识别正文在真实 OCR 供应商下的覆盖率（规约明文归 TASK-009 之后的验证）。IR6R2-01/03 两项 info 未闭合：截断取舍子分支与资格撤销后的同键重放 404 有定义无用例，延后到 TASK-010 集成用例补齐（changes/010 §8 登记）。SLC-006 的范围由 5 个新操作加细化的 listDocuments 组成；listDocuments 不带搜索条件时的行为仍由 SLC-002 的就绪记录认证。"
+  "limitations": "审查员两轮均只读：未修改受跟踪文件，未运行集成/设备/契约测试（本批零代码改动），未重建 contract.generated.json（TASK-009 范围），未跑 tools 自测；干跑模拟在 /tmp 一次性副本上做、已删除，模拟中的就绪记录为占位内容。审查员按任务书无会话记录访问权限，DEC-026 用户引文只做了 changes/010 §2 与 DEC-026 的文本互证，未对会话原文逐字复核（第一轮 Limitations 自述）。未验证识别正文在真实 OCR 供应商下的覆盖率（规约明文归 TASK-009 之后的验证）。IR6R2-01/03 两项 info 未闭合：截断取舍子分支与资格撤销后的同键重放 404 有定义无用例，延后到 TASK-010 集成用例补齐（changes/010 §8 登记）。SLC-006 的范围由 5 个新操作加细化的 listDocuments 组成；listDocuments 不带搜索条件时的行为仍由 SLC-002 的就绪记录认证。 契约示例格式修正（翻 ready 之后、同一收口批）由主代理执行，未经就绪审查员复核；独立复核见 CHG-010 重绑复核报告。"
 }
