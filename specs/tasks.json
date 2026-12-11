@@ -333,7 +333,7 @@
       "id": "TASK-009",
       "title": "服务端查档搜索",
       "slice": "SLC-006",
-      "status": "planned",
+      "status": "in_progress",
       "blocking_decisions": [
         "DEC-004",
         "DEC-010",
@@ -372,7 +372,7 @@
       "id": "TASK-010",
       "title": "服务端指标分组、趋势结果与关注",
       "slice": "SLC-006",
-      "status": "planned",
+      "status": "in_progress",
       "blocking_decisions": [
         "DEC-026",
         "DEC-027"
