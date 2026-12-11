@@ -1,0 +1,57 @@
+IR11I-01 / IR11I-02 变异证明（独立审查 reviews/011 的非阻断项修复之后）
+环境：Linux x86_64（本机，1 CPU）；Node v24.22.3 (/opt/node-v24.22.3-linux-x64)；PostgreSQL 19.0（embedded-postgres 19.0.0-beta.20，仅测试夹具）
+位置：暂存副本 /tmp/fh-slc006（services/api/src 与 tests/integration 同 main 逐字节一致，diff -rq 为空；不在主仓构建）
+做法：每个变异体 = 改一处源码 → npm run build（exit 0 才算有效变异）→ 单文件 node --test → 源码恢复；下一步重新构建。
+对照 = 未变异源码构建后跑 slc006-pagetext + slc006-search 两个文件。
+期望：对照全绿；M1/M1b 使「AC-601 关键词匹配不区分字母大小写」变红；M3/M3b/M4/M5/M5b 使「页码越界、低于引用页段起点、同页重复、超过 20000 码点或来源不属于本资料…」变红（M3/M3b/M4 落在对应子用例的断言上）。
+M5/M5b 变红的方式是「超时：任务 … 终态」：校验被去掉后写入撞主键/外键，完成阶段抛错，任务停留在 processing（识别执行器既有行为：完成阶段的数据库异常不标记失败，进程重启时 requeue）——测试据此变红，见 IR11P-01。
+IR11I-01/02 变异证明 2026-12-12T06:20:59+0800；未变异对照（源码与 main 一致）
+
+=== 对照：未变异，构建后跑 slc006-pagetext + slc006-search（06:20:59）===
+exit=0 ℹ tests 14 ℹ pass 14 ℹ fail 0 
+
+=== M1 搜索来源不再 lower()（documents.ts：8 处 ' in lower(' → ' in ('）（06:21:44）===
+exit=1 ℹ tests 8 ℹ pass 5 ℹ fail 3 
+✖ AC-104 搜索删除传播：删除后退出搜索且旧后台任务写回不
+✖ AC-601 关键词匹配不区分字母大小写：五类来源的字面形式
+✖ AC-605 重复资料的命中：每份最多一次且只取最高优先级，
+✖ failing tests:
+  AssertionError [ERR_ASSERTION]: 标题：{"q":"ct report abc"}
+
+=== M1b 关键词不再 lower()（documents.ts：lower($13::text) as lq → $13::text as lq）（06:22:09）===
+exit=1 ℹ tests 8 ℹ pass 5 ℹ fail 3 
+✖ AC-104 搜索删除传播：删除后退出搜索且旧后台任务写回不
+✖ AC-601 关键词匹配不区分字母大小写：五类来源的字面形式
+✖ AC-605 重复资料的命中：每份最多一次且只取最高优先级，
+✖ failing tests:
+  AssertionError [ERR_ASSERTION]: 患者称呼（含拉丁大写字母 É）：{"q":"éLODIE sm"}
+
+=== M3 去掉页码上限 pageTo（06:22:35）===
+exit=1 ℹ tests 6 ℹ pass 5 ℹ fail 1 
+✖ failing tests:
+✖ 页码越界、低于引用页段起点、同页重复、超过 20000 码点
+  AssertionError [ERR_ASSERTION]: 页码越界：任务失败
+
+=== M3b 去掉页码下限 pageFrom（06:22:58）===
+exit=1 ℹ tests 6 ℹ pass 5 ℹ fail 1 
+✖ failing tests:
+✖ 页码越界、低于引用页段起点、同页重复、超过 20000 码点
+  AssertionError [ERR_ASSERTION]: 页码低于引用页段起点：任务失败
+
+=== M4 放宽单页 20000 码点上限（+10）（06:23:22）===
+exit=1 ℹ tests 6 ℹ pass 5 ℹ fail 1 
+✖ failing tests:
+✖ 页码越界、低于引用页段起点、同页重复、超过 20000 码点
+  AssertionError [ERR_ASSERTION]: 超过 20000 码点：任务失败
+
+=== M5 去掉同页唯一检查（06:23:44）===
+exit=1 ℹ tests 6 ℹ pass 5 ℹ fail 1 
+✖ failing tests:
+✖ 页码越界、低于引用页段起点、同页重复、超过 20000 码点
+  AssertionError [ERR_ASSERTION]: 超时：任务 2c635119-57b8-4e08-b54d-5d928d177bf6 终态
+
+=== M5b 去掉来源归属检查（06:24:16）===
+exit=1 ℹ tests 6 ℹ pass 5 ℹ fail 1 
+✖ failing tests:
+✖ 页码越界、低于引用页段起点、同页重复、超过 20000 码点
+  AssertionError [ERR_ASSERTION]: 超时：任务 a371436c-647a-48d1-b427-eb6a553fdb75 终态

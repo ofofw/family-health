@@ -91,6 +91,40 @@ test('AC-601 按关键词和条件找到报告：五类来源各命中一次，m
   assert.ok(!seen.includes(noneDoc.doc.id));
 });
 
+// ---------- AC-601：不区分字母大小写 ----------
+test('AC-601 关键词匹配不区分字母大小写：五类来源的字面形式保持原样，片段与 start 仍按原文给出；除此之外不做归一化', async () => {
+  const fam = await seedFamily(h, { members: ['k-me'], patients: [{ displayName: 'Élodie Smith' }] });
+  const { familyId: f, patientIds: [p] } = fam;
+  // 只有标题可命中的待归档资料，避免患者称呼抢走优先级
+  const titleDoc = await seedDoc(h, port, 'k-me', f, { tag: 'AC601-K1', title: 'CT Report ABC', fileName: 'k1.pdf' });
+  const instDoc = await seedDoc(h, port, 'k-me', f, { tag: 'AC601-K2', patientId: p, title: '匿名报告', institution: 'Hôpital AMBROISE', fileName: 'k2.pdf' });
+  const obsDoc = await seedDoc(h, port, 'k-me', f, { tag: 'AC601-K3', patientId: p, title: '化验单', observations: [OBS('Cholesterol Total', '5.2', { unit: 'mmol/L' })], fileName: 'k3.pdf' });
+  const textDoc = await seedDoc(h, port, 'k-me', f, { tag: 'AC601-K4', patientId: p, title: '影像报告', texts: ['Kinase MB Index'], fileName: 'k4.pdf' });
+  const mine = async (query, expected, note) => {
+    const r = await search(h, 'k-me', f, query);
+    ok(r, 200);
+    sameSet(idsIn(r), expected, `${note}：${JSON.stringify(query)}`);
+    return r;
+  };
+  // 关键词的大小写与原文不同，照样命中；片段是命中字段的原文，start 是关键词在原文中的码点偏移
+  let r = await mine({ q: 'ct report abc' }, [titleDoc.doc.id], '标题');
+  assert.deepEqual(byId(r, titleDoc.doc.id).match, fieldMatch('title', 'CT Report ABC'));
+  r = await mine({ q: 'éLODIE sm' }, [instDoc.doc.id, obsDoc.doc.id, textDoc.doc.id], '患者称呼（含拉丁大写字母 É）');
+  for (const d of r.body.items) assert.deepEqual(d.match, fieldMatch('patient', 'Élodie Smith'));
+  r = await mine({ q: 'hôPITAL ambroise' }, [instDoc.doc.id], '机构');
+  assert.deepEqual(byId(r, instDoc.doc.id).match, fieldMatch('institution', 'Hôpital AMBROISE'));
+  r = await mine({ q: 'CHOLESTEROL t' }, [obsDoc.doc.id], '已确认项目名');
+  assert.deepEqual(byId(r, obsDoc.doc.id).match, fieldMatch('observation', 'Cholesterol Total'));
+  r = await mine({ q: 'mb index' }, [textDoc.doc.id], '识别正文');
+  assert.deepEqual(byId(r, textDoc.doc.id).match, textMatch('Kinase MB Index', 'mb index', textDoc.sourceFileId, 1), '片段保留原文大小写，start 按原文码点计');
+  // 关键词首尾空白照常忽略
+  r = await mine({ q: '  Mb InDeX  ' }, [textDoc.doc.id], '首尾空白与大小写混合');
+  assert.deepEqual(byId(r, textDoc.doc.id).match, textMatch('Kinase MB Index', 'mb index', textDoc.sourceFileId, 1));
+  // 只折叠字母大小写：不去做重音、变宽窄之类的归一化（字面子串）
+  assert.deepEqual(await hit(h, 'k-me', f, { q: 'elodie' }), [], '去掉重音的写法不命中 Élodie');
+  assert.deepEqual(await hit(h, 'k-me', f, { q: 'ＣＴ' }), [], '全角写法不命中半角 CT');
+});
+
 // ---------- AC-602 ----------
 test('AC-602 日期区间与日期精度：资料日期按精度展开后完整落在筛选范围内才命中，结果保留原精度', async () => {
   const fam = await seedFamily(h, { members: ['d-me'], patients: [{ displayName: '甲' }] });

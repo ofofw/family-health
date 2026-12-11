@@ -104,19 +104,45 @@ test('共享原件：片段只从该资料自己关联的原件及其引用的�
 });
 
 // ---------- 不合规的正文：整个识别结果判为适配器故障 ----------
-test('页码越界、同页重复、超过 20000 码点或来源不属于本资料：整个识别结果判为适配器故障，不写任何一行，此前的正文不动', async () => {
+test('页码越界、低于引用页段起点、同页重复、超过 20000 码点或来源不属于本资料：整个识别结果判为适配器故障，不写任何一行，此前的正文不动', async () => {
   const fam = await seedFamily(h, { members: ['u-me'], patients: [{ displayName: '甲' }] });
   const { familyId: f, patientIds: [p] } = fam;
-  const page1 = input => ({ sourceFileId: input.sources[0].sourceFileId, page: 1, text: '越界结果里的正文' });
+  const own = input => input.sources[0].sourceFileId;
+  // 每种只违反一条规则，其余保持合规：name 名称；plan 识别结果的编排；leaks 这次结果里不该落库的正文片段；
+  // pages 资料页数；narrow 把资料对该原件的引用缩到第 2 页起（共享原件的引用页段，首版由夹具直接写入）。
   const cases = [
-    ['页码越界', input => ({ fields: {}, observations: [OBS('越界项目', '1')], pages: [{ ...page1(input), page: 2 }] })],
-    ['同页重复', input => ({ fields: {}, observations: [OBS('重复项目', '1')], pages: [page1(input), { ...page1(input), text: '第二份第一页' }] })],
-    ['超过 20000 码点', input => ({ fields: {}, observations: [OBS('超长项目', '1')], pages: [{ ...page1(input), text: '字'.repeat(20001) }] })],
-    ['来源不属于本资料', () => ({ fields: {}, observations: [OBS('他源项目', '1')], pages: [{ sourceFileId: randomUUID(), page: 1, text: '别的文件的正文' }] })],
+    { name: '页码越界', plan: input => ({ fields: {}, observations: [OBS('越界项目', '1')], pages: [{ sourceFileId: own(input), page: 2, text: '越界页的正文' }] }), leaks: ['越界页的正文'] },
+    {
+      name: '同页重复',
+      plan: input => ({ fields: {}, observations: [OBS('重复项目', '1')], pages: [{ sourceFileId: own(input), page: 1, text: '重复的第一份' }, { sourceFileId: own(input), page: 1, text: '重复的第二份' }] }),
+      leaks: ['重复的第一份', '重复的第二份'],
+    },
+    { name: '超过 20000 码点', plan: input => ({ fields: {}, observations: [OBS('超长项目', '1')], pages: [{ sourceFileId: own(input), page: 1, text: '超长的正文' + '字'.repeat(20000) }] }), leaks: ['超长的正文'] },
+    { name: '来源不属于本资料', plan: () => ({ fields: {}, observations: [OBS('他源项目', '1')], pages: [{ sourceFileId: randomUUID(), page: 1, text: '别的文件的正文' }] }), leaks: ['别的文件的正文'] },
+    {
+      name: '页码低于引用页段起点',
+      pages: 3,
+      narrow: true,
+      plan: input => ({ fields: {}, observations: [OBS('页段之前项目', '1')], pages: [{ sourceFileId: own(input), page: 1, text: '页段之前的正文' }] }),
+      leaks: ['页段之前的正文'],
+    },
   ];
-  for (const [name, plan] of cases.entries()) {
+  // 对照组：与下面各条同一形状的合规结果（自己的原件、落在引用页段内的一页、20000 码点以内、同页只出现一次）照常写入并可搜。
+  // 没有它，下面任何一种失败都可能来自编排方式本身而不是被违反的那条规则。
+  const fine = await seedDoc(h, port, 'u-me', f, { tag: 'PT3-对照', patientId: p, title: '合规的对照' });
+  port.plan(fine.file.sha256, input => ({ fields: {}, observations: [OBS('对照项目', '1')], pages: [{ sourceFileId: own(input), page: 1, text: '对照的正文' }] }));
+  assert.equal((await rerecognize(h, 'u-me', f, fine.doc.id)).status, 'complete', '对照组：同一形状的合规结果照常完成');
+  assert.deepEqual((await detail(h, 'u-me', f, fine.doc.id)).body.observations.map(o => o.name), ['对照项目']);
+  assert.deepEqual(await textsOf(h, fine.doc.id), ['对照的正文']);
+  sameSet(await hit(h, 'u-me', f, { q: '对照的正文' }), [fine.doc.id]);
+  for (const c of cases) {
+    const { name, plan, leaks } = c;
+    const pages = c.pages ?? 1;
     const keep = `留存词${name}`; // 每份资料此前的正文用不同的词，避免命中前面几份
-    const doc = await seedDoc(h, port, 'u-me', f, { tag: `PT3-${name}`, patientId: p, title: `不合规之前 ${name}`, texts: [`此前的正文 ${keep}`] });
+    // 末页承载「此前的正文」：引用页段被缩到第 2 页起的那份，末页仍在页段之内
+    const texts = Array.from({ length: pages }, (_, i) => (i === pages - 1 ? `此前的正文 ${keep}` : `第${i + 1}页的留存${name}`));
+    const doc = await seedDoc(h, port, 'u-me', f, { tag: `PT3-${name}`, patientId: p, pages, title: `不合规之前 ${name}`, texts });
+    if (c.narrow) await h.pool.query(`update document_sources set page_from = 2, page_to = $2 where document_id = $1`, [doc.doc.id, pages]);
     port.plan(doc.file.sha256, plan);
     const t = await rerecognize(h, 'u-me', f, doc.doc.id);
     assert.equal(t.status, 'failed', `${name}：任务失败`);
@@ -124,13 +150,15 @@ test('页码越界、同页重复、超过 20000 码点或来源不属于本资�
     const d = (await detail(h, 'u-me', f, doc.doc.id)).body;
     assert.equal(d.recognitionStatus, 'failed', `${name}：资料识别状态`);
     assert.deepEqual(d.observations.map(o => o.name), [], `${name}：观察值一行未写`);
-    assert.deepEqual(await textsOf(h, doc.doc.id), [`此前的正文 ${keep}`], `${name}：此前的正文不动`);
+    assert.deepEqual(await textsOf(h, doc.doc.id), texts, `${name}：此前的正文不动`);
     sameSet(await hit(h, 'u-me', f, { q: keep }), [doc.doc.id], `${name}：此前的正文照常可搜`);
-    assert.deepEqual(await hit(h, 'u-me', f, { q: '越界结果里的正文' }), [], `${name}：不合规的正文不可搜`);
+    for (const leak of leaks) assert.deepEqual(await hit(h, 'u-me', f, { q: leak }), [], `${name}：不合规的正文「${leak}」不可搜`);
   }
+  // 各条都走到之后，对照组仍然可搜：没有任何一次失败波及别的资料
+  sameSet(await hit(h, 'u-me', f, { q: '对照的正文' }), [fine.doc.id]);
   // 边界：恰好 20000 码点可以写入
   const edge = await seedDoc(h, port, 'u-me', f, { tag: 'PT3-EDGE', patientId: p, title: '边界长度' });
-  port.plan(edge.file.sha256, input => ({ fields: {}, observations: [], pages: [{ ...page1(input), text: '字'.repeat(19990) + '结尾的目标词' }] }));
+  port.plan(edge.file.sha256, input => ({ fields: {}, observations: [], pages: [{ sourceFileId: own(input), page: 1, text: '字'.repeat(19994) + '结尾的目标词' }] }));
   const t = await rerecognize(h, 'u-me', f, edge.doc.id);
   assert.equal(t.status, 'complete');
   sameSet(await hit(h, 'u-me', f, { q: '结尾的目标词' }), [edge.doc.id]);
