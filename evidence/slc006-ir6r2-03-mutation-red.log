@@ -1,0 +1,77 @@
+[pg] The files belonging to this database system will be owned by user "t3dev".
+This user must also own the server process.
+[pg] 
+The database cluster will be initialized with this locale configuration:
+  locale provider:   libc
+  LC_COLLATE:  en_US.UTF-8
+  LC_CTYPE:    en_US.UTF-8
+  LC_MESSAGES: en_US.utf8
+  LC_MONETARY: en_US.UTF-8
+  LC_NUMERIC:  en_US.UTF-8
+  LC_TIME:     en_US.UTF-8
+The default database encoding has accordingly been set to "UTF8".
+The default text search configuration will be set to "english".
+
+Data page checksums are enabled.
+
+fixing permissions on existing directory /tmp/fh-pg-SG94RK ... ok
+creating subdirectories ... [pg] ok
+[pg] selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... [pg] 100
+[pg] selecting default "shared_buffers" ... [pg] 128MB
+selecting default time zone ... [pg] Asia/Shanghai
+creating configuration files ... [pg] ok
+[pg] running bootstrap script ... [pg] ok
+[pg] performing post-bootstrap initialization ... [pg] ok
+syncing data to disk ... [pg] ok
+[pg] 
+Success. You can now start the database server using:
+
+    '/workspace/t3dev/family-health/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl' -D /tmp/fh-pg-SG94RK -l logfile start
+
+[pg] 2026-12-11 16:01:48.688 CST [599459] LOG:  starting PostgreSQL 19.0 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
+[pg] 2026-12-11 16:01:48.691 CST [599459] LOG:  listening on IPv6 address "::1", port 56299
+2026-12-11 16:01:48.691 CST [599459] LOG:  listening on IPv4 address "127.0.0.1", port 56299
+[pg] 2026-12-11 16:01:48.694 CST [599459] LOG:  listening on Unix socket "/tmp/fh-pg-SG94RK/.s.PGSQL.56299"
+[pg] 2026-12-11 16:01:48.705 CST [599464] LOG:  database system was shut down at 2026-12-11 16:01:48 CST
+[pg] 2026-12-11 16:01:48.711 CST [599459] LOG:  database system is ready to accept connections
+(node:599428) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+✔ AC-609 关注互不影响：爸爸看不到也取消不了妈妈的关注；两人查到的报告与指标结果相同；重复关注 409，同键重放返回首次结果，取消后重放 404 不重建 (4804.427959ms)
+✔ AC-610 关注与取消的全过程：关注后出现在列表里并带最近结果；来源资料删除后入口保留且不残留旧值；恢复后跟随当前状态；取消后列表不再包含，资料与指标不受影响 (536.738254ms)
+✖ AC-611 他家庭的患者与撤销资格：对别的家庭的患者查指标、关注、列关注、取消都是同一个 404；撤销资格后对自己的家庭同样 404（含撤销前那次关注的同键重放，资格先于重放）；他人签发的游标 422 (587.902466ms)
+✔ AC-612 关注参数校验：不存在的分组、超长项目名、空单位都是 422 且不写入；每患者每账号上限 50 项；无单位分组只用 unit=null 表示；查询参数同口径 (1178.081995ms)
+[pg] 2026-12-11 16:01:54.034 CST [599459] LOG:  received fast shutdown request
+[pg] 2026-12-11 16:01:54.036 CST [599459] LOG:  aborting any active transactions
+[pg] 2026-12-11 16:01:54.047 CST [599459] LOG:  background worker "logical replication launcher" (PID 599467) exited with exit code 1
+[pg] 2026-12-11 16:01:54.048 CST [599462] LOG:  shutting down
+[pg] 2026-12-11 16:01:54.050 CST [599462] LOG:  checkpoint starting: shutdown fast
+[pg] 2026-12-11 16:01:54.145 CST [599462] LOG:  checkpoint complete: shutdown fast: wrote 1101 buffers (6.7%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.049 s, sync=0.043 s, total=0.098 s; sync files=389, longest=0.001 s, average=0.001 s; distance=5490 kB, estimate=5490 kB; lsn=0/01CBA380, redo lsn=0/01CBA380
+[pg] 2026-12-11 16:01:54.166 CST [599459] LOG:  database system is shut down
+ℹ tests 4
+ℹ suites 0
+ℹ pass 3
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 12924.358639
+
+✖ failing tests:
+
+test at ../../tests/integration/slc006-follows.test.mjs:116:1
+✖ AC-611 他家庭的患者与撤销资格：对别的家庭的患者查指标、关注、列关注、取消都是同一个 404；撤销资格后对自己的家庭同样 404（含撤销前那次关注的同键重放，资格先于重放）；他人签发的游标 422 (587.902466ms)
+  AssertionError [ERR_ASSERTION]: POST /families/242d13e0-2b37-499c-82e5-1f7fe83ce31b/patients/5381394d-cba5-4f1c-93e0-c97146e3d306/follows → 201 {"id":"f63023f9-2ad6-4013-a63f-125311437907","name":"血红蛋白","unit":"g/L","latest":{"value":"131","document":{"title":"血常规报告","documentId":"7dbe2a9c-29f9-4697-9969-4c65b3493a70"},"observedOn":{"value":"2026-11-20","precision":"day"}},"familyId":"242d13e0-2b37-499c-82e5-1f7fe83ce31b","createdAt":"2026-12-11T08:01:52.708Z","patientId":"5381394d-cba5-4f1c-93e0-c97146e3d306"} — 撤销后同键重放
+      at ok (file:///tmp/fh-slc006/tests/integration/slc006-fixture.mjs:8:54)
+      at notFoundShape (file:///tmp/fh-slc006/tests/integration/slc006-fixture.mjs:111:3)
+      at TestContext.<anonymous> (file:///tmp/fh-slc006/tests/integration/slc006-follows.test.mjs:153:3)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 201,
+    expected: 404,
+    operator: '==',
+    diff: 'simple'
+  }

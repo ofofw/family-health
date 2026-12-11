@@ -113,7 +113,7 @@ test('AC-610 关注与取消的全过程：关注后出现在列表里并带最�
 });
 
 // ---------- AC-611 ----------
-test('AC-611 他家庭的患者与撤销资格：对别的家庭的患者查指标、关注、列关注、取消都是同一个 404；撤销资格后对自己的家庭同样 404；他人签发的游标 422', async () => {
+test('AC-611 他家庭的患者与撤销资格：对别的家庭的患者查指标、关注、列关注、取消都是同一个 404；撤销资格后对自己的家庭同样 404（含撤销前那次关注的同键重放，资格先于重放）；他人签发的游标 422', async () => {
   const a = await seedFamily(h, { members: ['q-me'], patients: [{ displayName: '甲' }] });
   const b = await seedFamily(h, { members: ['q-other'], patients: [{ displayName: '乙' }] });
   const c = await seedFamily(h, { members: ['q-c1', 'q-c2'], patients: [{ displayName: '丙' }] });
@@ -139,12 +139,27 @@ test('AC-611 他家庭的患者与撤销资格：对别的家庭的患者查指�
   notFoundShape(await unfollow(h, 'q-me', a.familyId, pa, randomUUID()), '取消不存在的关注项');
   assert.deepEqual((await follows(h, 'q-other', b.familyId, pb)).body, { items: [] }, '没有替别人创建关注项');
   // 撤销资格后：对自己的家庭、自己的患者做同样操作 → 404
+  const ownKey = key();
+  const own = await follow(h, 'q-me', a.familyId, pa, HB, ownKey);
+  ok(own, 201, '撤销前关注');
   await revoke(h, a.familyId, h.account('q-me'));
   notFoundShape(await indicators(h, 'q-me', a.familyId, pa), '撤销后查指标');
   notFoundShape(await groupResults(h, 'q-me', a.familyId, pa, HB), '撤销后查结果');
   notFoundShape(await follows(h, 'q-me', a.familyId, pa), '撤销后列关注');
   notFoundShape(await follow(h, 'q-me', a.familyId, pa, HB), '撤销后关注');
   notFoundShape(await unfollow(h, 'q-me', a.familyId, pa, randomUUID()), '撤销后取消');
+  // 资格先于重放（INV-008）：拿撤销前那次关注的幂等键重放，同样是 404，不返回首次结果、不标重放
+  const revokedReplay = await follow(h, 'q-me', a.familyId, pa, HB, ownKey);
+  notFoundShape(revokedReplay, '撤销后同键重放');
+  assert.equal(revokedReplay.headers['idempotency-replayed'], undefined, '撤销后重放不标 idempotency-replayed');
+  // 夹具：恢复资格（产品内的重新邀请不在本用例范围）。撤销期间的重放既没有新建第二项，也没有动幂等记录：列表仍只有原来那一项，同键重放返回首次结果
+  const back = await h.pool.query(`update memberships set status = 'active', version = version + 1 where family_id = $1 and account_id = $2 and status = 'removed'`, [a.familyId, h.account('q-me')]);
+  assert.equal(back.rowCount, 1, '夹具：恢复被撤销的资格');
+  assert.deepEqual((await follows(h, 'q-me', a.familyId, pa)).body.items.map(x => x.id), [own.body.id], '撤销期间的重放没有新建关注项');
+  const replay = await follow(h, 'q-me', a.familyId, pa, HB, ownKey);
+  ok(replay, 201, '恢复资格后同键重放');
+  assert.equal(replay.headers['idempotency-replayed'], 'true', '返回首次结果');
+  assert.deepEqual(replay.body, own.body, '与首次创建相同');
   // 他人签发的游标：与篡改、过期同一结构
   const first = await indicators(h, 'q-c1', c.familyId, c.patientIds[0], { pageSize: '1' });
   ok(first, 200);
