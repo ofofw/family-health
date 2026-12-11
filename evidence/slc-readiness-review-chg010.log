@@ -1,0 +1,116 @@
+SLC-006 就绪审查 + SLC-001/002 就绪重绑复核（CHG-010）审查执行日志
+审查员：独立审查子代理（claude-sonnet-5-5，独立于实现代理）
+日期：2026-12-11　所审 HEAD：df94149（分支 main，工作区受跟踪文件无改动）
+命令在 /workspace/t3dev/family-health 执行（下列输出为原样摘录，长输出截断处标 …）。
+
+$ git log --oneline -5
+df94149 CHG-010：SLC-006 细化为 specified——查档搜索、指标趋势与各自关注（DEC-026/027）
+d140f5b 起草查档搜索与指标趋势的接口和验收场景
+8660000 登记 Android 10 模拟器验收证据并完成 TASK-007/008
+e7b5668 完成 CHG-009 Android 独立审查及 EV-SPEC-011 规约验证
+30ccd96 登记 CHG-009 服务端三项增量独立审查
+
+$ git status --short
+（空）
+
+$ python3 tools/check_specs.py --digest
+424c7ba1202037d3e241d6c693a7fbaf472d97dab417005c361298e74c9c4b0e
+
+$ python3 tools/check_specs.py --task-digest
+21d9cda9bd14228c21f215298ca446ca32b2adbe3c9e7143144c6205a59db0e8
+
+$ python3 tools/check_specs.py
+（完整输出 42 行 FAIL，仅两类，与任务书预期一致）
+FAIL: SLC-001 ready审查缺失或过期
+FAIL: SLC-001 任务定义已变化，就绪审查过期
+FAIL: SLC-002 ready审查缺失或过期
+FAIL: SLC-002 任务定义已变化，就绪审查过期
+FAIL: TASK-001 证据规约快照过期   ×6
+FAIL: TASK-002 证据规约快照过期   ×4
+FAIL: TASK-003 证据规约快照过期   ×6
+FAIL: TASK-004 证据规约快照过期   ×6
+FAIL: TASK-005 证据规约快照过期   ×4
+FAIL: TASK-006 证据规约快照过期   ×4
+FAIL: TASK-007 证据规约快照过期   ×4
+FAIL: TASK-008 证据规约快照过期   ×4
+（分类汇总：4 条就绪记录过期 + 38 条运行证据快照过期；无其他类别）
+
+$ git diff --stat d140f5b..df94149
+ README.md                                     |    6 +-
+ changes/010-search-and-trends-spec.md         |   79 +
+ changes/proposals/010-search-and-trends.md    |    4 +-
+ specs/acceptance.json                         |  448 ++
+ specs/contracts/openapi.json                  | 6293 +++++++++++++++----------
+ specs/decisions.json                          |   14 +
+ specs/domain.md                               |    6 +-
+ specs/slices.json                             |   44 +-
+ specs/slices/002-intake-recognition-review.md |    2 +
+ specs/slices/006-search-and-trends.md         |   56 +
+ specs/tasks.json                              |  144 +
+
+$ git diff 7e7c8b2..df94149 --numstat -- specs/slices/001-family-access.md specs/slices/002-intake-recognition-review.md
+（001：零改动；002：仅 +2 行——「listDocuments 的默认行为……由本切片定义；关键词与日期搜索……由 SLC-006 细化……只在带搜索条件时生效，不带搜索条件时行为不变。」）
+
+--- OpenAPI 语义级对比（7e7c8b2 → df94149，json 解析后逐键比较）---
+old version: 0.2.1    new version: 0.3.0
+old ops: 21           new ops: 26
+added: ['followIndicator', 'getIndicatorResults', 'listFollows', 'listIndicators', 'unfollowIndicator']
+removed: []
+CHANGED op: listDocuments
+schemas changed: ['DocumentSummary']
+schemas added: ['ExactDate', 'Follow', 'FollowCreate', 'FollowList', 'IndicatorGroup', 'IndicatorLatest', 'IndicatorPage', 'IndicatorResult', 'IndicatorResults', 'ResultSource', 'SearchMatch']
+schemas removed: []
+params changed: []
+params added: ['DateFrom', 'DateTo', 'FollowId', 'IndicatorCursor', 'IndicatorName', 'IndicatorUnit', 'SearchQuery']
+params removed: []
+responses changed: [] / responses added: []
+x-slices: ["SLC-001","SLC-002"] → ["SLC-001","SLC-002","SLC-006"]
+tags: 仅追加 {"name":"SLC-006","description":"查档搜索、指标趋势与各自关注"}
+x-idempotency: 逐字节未变
+
+listDocuments 描述句级 diff：仅新增 7 句（均以「搜索（SLC-006）：」开头或属搜索细则），零删除、零改写。
+listDocuments x-invariants: [INV-001, INV-007, INV-009] → [INV-001, INV-007, INV-008, INV-009]（本批新增 INV-008，与 changes/010 §4「listDocuments 另标 INV-008」一致）
+listDocuments x-requirements: [RQ-004, RQ-006] → [RQ-004, RQ-006, RQ-007]
+DocumentSummary：required 列表逐字节未变；属性仅追加可选 match（$ref SearchMatch）。
+
+--- acceptance.json 对比（d140f5b → df94149）---
+diff 中删除行仅「--- a/specs/acceptance.json」文件头一行：0 条既有用例被修改或删除。
+新增用例 id 恰为：AC-405、AC-601~AC-620（21 条）。
+AC-104/106 在 d140f5b 已属 SLC-006、字段逐字节未变（「原文不变」属实）。
+version 字段 0.2.0 → 0.2.0（历史惯例：CHG-006/008/009 增用例均不升 version）。
+用例 slice 归属校验：SLC-006 cases → 全部 slice=SLC-006；SLC-005 cases 含 AC-405 → slice=SLC-005。无不一致。
+
+--- tasks.json 任务定义字段对比（7e7c8b2 → df94149，title/slice/requirements/cases/allowed_paths/required_evidence/depends_on/blocking_decisions 八字段）---
+TASK-009 ADDED
+TASK-010 ADDED
+TASK-011 ADDED
+TASK-012 ADDED
+（TASK-001~008 八字段逐项零变化 → SLC-001/002 就绪记录的 taskdef 过期唯一成因是新增四任务）
+tasks.json 结构：顶层仅 tasks；任务对象无未知键。JSON 规范序列化（indent=2, ensure_ascii=False+\n）对 decisions/acceptance/slices/tasks/openapi/requirements 全部一致。
+
+--- ready 门禁前置核对（acceptance.json）---
+INV-001：positive AC-601 / negative AC-603,604,606,609,611
+INV-004：positive AC-607 / negative AC-608（另有 boundary AC-106,610,612,615,619）
+INV-007：positive AC-610 / negative AC-613,614（另有 boundary AC-104）
+INV-008：positive AC-601 / negative AC-604,611
+六个操作均有 ≥1 条 SLC-006 用例引用（listDocuments→AC-601…、listIndicators→AC-603/607/611、getIndicatorResults→AC-603/604/607…、listFollows→AC-603/609/610…、followIndicator→AC-609/610/611…、unfollowIndicator→AC-609/610/620）。
+
+--- DEC-026 与 changes/010 §2 原话逐字核对（去除 markdown 粗体/删除线与空白后比较）---
+提问文本 identical: True
+用户回复：变更记录 22:45:40「1」＝ DEC-026「1」；10:06:20「1」＝ DEC-026「1」
+时间戳 2026-12-10 14:10:30 / 22:45:40、2026-12-11 10:06:20（均 UTC+8）两处一致
+（会话记录本身不可访问，无法比对会话原文；见报告 Limitations）
+
+--- 干跑模拟（/tmp 一次性副本，验证门禁可过与重绑顺序；仓库零改动）---
+第一次（顺序错误：先算摘要后翻 slices.json ready）→ 记录自过期（模拟工件，非仓库缺陷）。
+第二次（正确顺序：先翻 SLC-006 status=ready + review 字段，再算摘要并绑定三份就绪记录）：
+post-flip spec: 2dc4bc057d49…（注意：SLC-006 翻 ready 改变 slices.json，最终规约摘要 ≠ 当前的 424c7ba1…）
+errors total: 38 | snapshot-stale: 38 | non-snapshot: []
+（即只剩 TASK-001~008 的预期快照过期；SLC-001/002/006 三条就绪门禁全过）
+副本已删除。
+
+$ git diff d140f5b..df94149 -- changes/proposals/010-search-and-trends.md
+（仅 2 处：状态行改为「已落规约……以规约为准」+ 三处取舍；产品选择段改为删除线 + 「已确认（DEC-026，2026-12-11）」）
+
+--- 未运行 ---
+tools 自测（python3 -m unittest discover -s tools/tests）与契约生成物重建（services/api）超出本审查任务范围；集成/设备测试未运行（本批无代码改动）。
