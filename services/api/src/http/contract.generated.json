@@ -1,6 +1,6 @@
 {
   "generatedFrom": "../../specs/contracts/openapi.json",
-  "sourceSha256": "4eb2760e9418544c2e0d952b39589d4a1eb24906f5625a9a431b592be14cb5c2",
+  "sourceSha256": "cf2c2e5e570a14710d054a50a9f6a253283a90f9e0bbca61951fb221369fde94",
   "operations": {
     "createFamily": {
       "method": "POST",

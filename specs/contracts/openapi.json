@@ -2883,35 +2883,37 @@
                 },
                 "examples": {
                   "page": {
-                    "items": [
-                      {
-                        "name": "血红蛋白",
-                        "unit": "g/L",
-                        "resultCount": 6,
-                        "latest": {
-                          "value": "131",
-                          "observedOn": {
-                            "precision": "day",
-                            "value": "2026-11-20"
+                    "value": {
+                      "items": [
+                        {
+                          "name": "血红蛋白",
+                          "unit": "g/L",
+                          "resultCount": 6,
+                          "latest": {
+                            "value": "131",
+                            "observedOn": {
+                              "precision": "day",
+                              "value": "2026-11-20"
+                            },
+                            "document": {
+                              "documentId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                              "title": "2026-11-20 血常规"
+                            }
                           },
-                          "document": {
-                            "documentId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
-                            "title": "2026-11-20 血常规"
-                          }
+                          "followedByCaller": true,
+                          "followId": "5f6a7b8c-9d0e-4f1a-2b3c-4d5e6f7a8b9c"
                         },
-                        "followedByCaller": true,
-                        "followId": "5f6a7b8c-9d0e-4f1a-2b3c-4d5e6f7a8b9c"
-                      },
-                      {
-                        "name": "白细胞计数",
-                        "unit": null,
-                        "resultCount": 1,
-                        "latest": null,
-                        "followedByCaller": false,
-                        "followId": null
-                      }
-                    ],
-                    "nextCursor": null
+                        {
+                          "name": "白细胞计数",
+                          "unit": null,
+                          "resultCount": 1,
+                          "latest": null,
+                          "followedByCaller": false,
+                          "followId": null
+                        }
+                      ],
+                      "nextCursor": null
+                    }
                   }
                 }
               }
@@ -2999,50 +3001,52 @@
                 },
                 "examples": {
                   "results": {
-                    "name": "血红蛋白",
-                    "unit": "g/L",
-                    "followedByCaller": true,
-                    "followId": "5f6a7b8c-9d0e-4f1a-2b3c-4d5e6f7a8b9c",
-                    "truncated": false,
-                    "results": [
-                      {
-                        "observationId": "7d8e9f0a-1b2c-4d3e-9f0a-2b3c4d5e6f7a",
-                        "document": {
-                          "documentId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
-                          "title": "2026-11-20 血常规"
+                    "value": {
+                      "name": "血红蛋白",
+                      "unit": "g/L",
+                      "followedByCaller": true,
+                      "followId": "5f6a7b8c-9d0e-4f1a-2b3c-4d5e6f7a8b9c",
+                      "truncated": false,
+                      "results": [
+                        {
+                          "observationId": "7d8e9f0a-1b2c-4d3e-9f0a-2b3c4d5e6f7a",
+                          "document": {
+                            "documentId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                            "title": "2026-11-20 血常规"
+                          },
+                          "value": "131",
+                          "numericValue": "131",
+                          "observedOn": {
+                            "precision": "day",
+                            "value": "2026-11-20"
+                          },
+                          "plottable": true,
+                          "referenceRange": "115-150",
+                          "flag": "normal",
+                          "source": {
+                            "sourceFileId": "2b7c8d9e-1f2a-4b3c-8d4e-5f6a7b8c9d0e",
+                            "page": 1
+                          }
                         },
-                        "value": "131",
-                        "numericValue": "131",
-                        "observedOn": {
-                          "precision": "day",
-                          "value": "2026-11-20"
-                        },
-                        "plottable": true,
-                        "referenceRange": "115-150",
-                        "flag": "normal",
-                        "source": {
-                          "sourceFileId": "2b7c8d9e-1f2a-4b3c-8d4e-5f6a7b8c9d0e",
-                          "page": 1
+                        {
+                          "observationId": "8e9f0a1b-2c3d-4e4f-8a0b-3c4d5e6f7a8b",
+                          "document": {
+                            "documentId": "3c4d5e6f-4e5f-4c9d-8e0f-1a2b3c4d5e6f",
+                            "title": "2025-10 体检报告"
+                          },
+                          "value": "<0.01",
+                          "numericValue": null,
+                          "observedOn": {
+                            "precision": "month",
+                            "value": "2025-10"
+                          },
+                          "plottable": false,
+                          "referenceRange": null,
+                          "flag": null,
+                          "source": null
                         }
-                      },
-                      {
-                        "observationId": "8e9f0a1b-2c3d-4e4f-8a0b-3c4d5e6f7a8b",
-                        "document": {
-                          "documentId": "3c4d5e6f-4e5f-4c9d-8e0f-1a2b3c4d5e6f",
-                          "title": "2025-10 体检报告"
-                        },
-                        "value": "<0.01",
-                        "numericValue": null,
-                        "observedOn": {
-                          "precision": "month",
-                          "value": "2025-10"
-                        },
-                        "plottable": false,
-                        "referenceRange": null,
-                        "flag": null,
-                        "source": null
-                      }
-                    ]
+                      ]
+                    }
                   }
                 }
               }
@@ -3124,36 +3128,38 @@
                 },
                 "examples": {
                   "list": {
-                    "items": [
-                      {
-                        "id": "5f6a7b8c-9d0e-4f1a-2b3c-4d5e6f7a8b9c",
-                        "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
-                        "patientId": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
-                        "name": "血红蛋白",
-                        "unit": "g/L",
-                        "createdAt": "2026-12-11T02:30:00Z",
-                        "latest": {
-                          "value": "131",
-                          "observedOn": {
-                            "precision": "day",
-                            "value": "2026-11-20"
-                          },
-                          "document": {
-                            "documentId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
-                            "title": "2026-11-20 血常规"
+                    "value": {
+                      "items": [
+                        {
+                          "id": "5f6a7b8c-9d0e-4f1a-2b3c-4d5e6f7a8b9c",
+                          "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                          "patientId": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+                          "name": "血红蛋白",
+                          "unit": "g/L",
+                          "createdAt": "2026-12-11T02:30:00Z",
+                          "latest": {
+                            "value": "131",
+                            "observedOn": {
+                              "precision": "day",
+                              "value": "2026-11-20"
+                            },
+                            "document": {
+                              "documentId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                              "title": "2026-11-20 血常规"
+                            }
                           }
+                        },
+                        {
+                          "id": "a1b2c3d4-0e5f-4a6b-8c7d-9e0f1a2b3c4d",
+                          "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                          "patientId": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+                          "name": "白细胞计数",
+                          "unit": null,
+                          "createdAt": "2026-12-11T02:31:00Z",
+                          "latest": null
                         }
-                      },
-                      {
-                        "id": "a1b2c3d4-0e5f-4a6b-8c7d-9e0f1a2b3c4d",
-                        "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
-                        "patientId": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
-                        "name": "白细胞计数",
-                        "unit": null,
-                        "createdAt": "2026-12-11T02:31:00Z",
-                        "latest": null
-                      }
-                    ]
+                      ]
+                    }
                   }
                 }
               }
@@ -3243,21 +3249,23 @@
                 },
                 "examples": {
                   "created": {
-                    "id": "5f6a7b8c-9d0e-4f1a-2b3c-4d5e6f7a8b9c",
-                    "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
-                    "patientId": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
-                    "name": "血红蛋白",
-                    "unit": "g/L",
-                    "createdAt": "2026-12-11T02:30:00Z",
-                    "latest": {
-                      "value": "131",
-                      "observedOn": {
-                        "precision": "day",
-                        "value": "2026-11-20"
-                      },
-                      "document": {
-                        "documentId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
-                        "title": "2026-11-20 血常规"
+                    "value": {
+                      "id": "5f6a7b8c-9d0e-4f1a-2b3c-4d5e6f7a8b9c",
+                      "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                      "patientId": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+                      "name": "血红蛋白",
+                      "unit": "g/L",
+                      "createdAt": "2026-12-11T02:30:00Z",
+                      "latest": {
+                        "value": "131",
+                        "observedOn": {
+                          "precision": "day",
+                          "value": "2026-11-20"
+                        },
+                        "document": {
+                          "documentId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                          "title": "2026-11-20 血常规"
+                        }
                       }
                     }
                   }
@@ -3346,17 +3354,19 @@
                 },
                 "examples": {
                   "remaining": {
-                    "items": [
-                      {
-                        "id": "a1b2c3d4-0e5f-4a6b-8c7d-9e0f1a2b3c4d",
-                        "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
-                        "patientId": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
-                        "name": "白细胞计数",
-                        "unit": null,
-                        "createdAt": "2026-12-11T02:31:00Z",
-                        "latest": null
-                      }
-                    ]
+                    "value": {
+                      "items": [
+                        {
+                          "id": "a1b2c3d4-0e5f-4a6b-8c7d-9e0f1a2b3c4d",
+                          "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                          "patientId": "cd54dc93-1e84-4c72-8b31-88e7c411a020",
+                          "name": "白细胞计数",
+                          "unit": null,
+                          "createdAt": "2026-12-11T02:31:00Z",
+                          "latest": null
+                        }
+                      ]
+                    }
                   }
                 }
               }
