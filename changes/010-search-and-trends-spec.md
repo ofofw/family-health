@@ -37,7 +37,7 @@ CHG-010。RQ-007（成员查档与全家搜索）、RQ-008（可配置指标趋�
 ## 4. 影响的RQ、INV、SLC、operationId、AC、TASK
 
 - RQ：001、002、007、008、014（SLC-006 的验收场景）。
-- INV：001、004、007、008（SLC-006）；listDocuments 另标 INV-008。
+- INV：001、004、007、008（SLC-006）；listDocuments 另标 INV-008。搜索的重复折叠规则行使 INV-009（不变量仍由 SLC-002 主有，不列入 SLC-006 的不变量清单；AC-605 标注 INV-009）。
 - SLC：006（outline → specified）；005 增 AC-405；002 的切片文件加一句指向（listDocuments 默认行为不变）。
 - operationId：listDocuments（细化）、listIndicators、getIndicatorResults、listFollows、followIndicator、unfollowIndicator。契约版本 0.2.1 → 0.3.0，共 26 个操作。
 - AC：新增 AC-601~620、AC-405；AC-104/106 原文不变。
