@@ -1,0 +1,156 @@
+SLC-006 就绪复审第二轮（CHG-010，IR6R-01~07 处置核对）审查执行日志
+审查员：独立审查子代理（claude-sonnet-5-5，独立于实现代理）
+日期：2026-12-11　所审 HEAD：5524091（分支 main，工作区受跟踪文件无改动）
+命令在 /workspace/t3dev/family-health 执行（下列输出为原样摘录，长输出截断处标 …）。
+
+$ git log --oneline -8
+5524091 CHG-010: 按 SLC-006 就绪审查第一轮 IR6R-01~07 修订规约（正文写回门槛、截断取舍、三条失败语义补 AC、INV-009 标注、重放资格限定、口径统一）
+bf818d0 CHG-010: SLC-006 就绪审查第一轮报告（verdict ready，7 项非阻断发现）与 SLC-001/002 重绑复核记录
+df94149 CHG-010：SLC-006 细化为 specified——查档搜索、指标趋势与各自关注（DEC-026/027）
+d140f5b 起草查档搜索与指标趋势的接口和验收场景
+8660000 登记 Android 10 模拟器验收证据并完成 TASK-007/008
+（更早略）
+
+$ git status --short
+（空）
+
+$ git diff --stat df94149..5524091 -- specs changes
+ changes/010-search-and-trends-spec.md |  2 +-
+ specs/acceptance.json                 | 31 ++++++++++++++-----------------
+ specs/contracts/openapi.json          |  4 ++--
+ specs/slices/006-search-and-trends.md | 10 +++++-----
+ 4 files changed, 22 insertions(+), 25 deletions(-)
+
+$ git diff df94149..5524091 --name-only | sort
+changes/010-search-and-trends-spec.md
+evidence/slc-readiness-review-chg010.log        ← bf818d0（第一轮日志归档）
+reviews/006-slice-readiness.md                  ← bf818d0（第一轮报告归档）
+specs/acceptance.json
+specs/contracts/openapi.json
+specs/slices/006-search-and-trends.md
+
+$ git diff df94149..5524091 -- specs/contracts/openapi.json | grep -c '^@@'
+2
+（两 hunk：getIndicatorResults.description 与 IndicatorResults.truncated.description，
+ 均为 df94149 新增的 SLC-006 自有内容；listDocuments 与 20 个既有操作逐字节未动）
+
+$ git diff df94149..5524091 -- specs/acceptance.json | grep '^@@' | wc -l
+8
+（8 hunk 全为 AC-603/605/609/611/612/615/616/619；AC-103/104/106/121 未动，无用例增删）
+
+$ git diff df94149..5524091 -- specs/slices/002-intake-recognition-review.md specs/slices/001-family-access.md specs/decisions.json specs/domain.md specs/tasks.json specs/requirements.json | wc -l
+0
+
+$ python3 tools/check_specs.py --digest
+e744369815cf663d76435ad601c96645ac2b802fcd9c4c4a8a2f0cb3c6a1bfde
+
+$ python3 tools/check_specs.py --task-digest
+21d9cda9bd14228c21f215298ca446ca32b2adbe3c9e7143144c6205a59db0e8
+（与第一轮 @df94149 逐字节相同）
+
+$ python3 tools/check_specs.py | grep -c '^FAIL'
+42
+$ python3 tools/check_specs.py | grep '^FAIL' | grep -oE 'SLC-[0-9]+|TASK-[0-9]+' | sort | uniq -c
+      2 SLC-001
+      2 SLC-002
+      6 TASK-001
+      4 TASK-002
+      6 TASK-003
+      6 TASK-004
+      4 TASK-005
+      4 TASK-006
+      4 TASK-007
+      4 TASK-008
+（除 4 条 SLC-001/002 就绪记录过期外全部为「证据规约快照过期」，合计 4+38=42，无其他类别）
+
+── 登记簿与契约核对（python3 读取，原样关键字段摘录）──
+
+specs/slices.json SLC-006：status=specified；requirements=[RQ-001,RQ-002,RQ-007,RQ-008,RQ-014]；
+invariants=[INV-001,INV-004,INV-007,INV-008]（未加 INV-009，IR6R-01 最小修法口径）；cases=AC-601~620+AC-104/106。
+SLC-001/002：status=ready，review=reviews/001|002-slice-readiness.json（记录内 spec_digest 仍为 f5766001…，过期）。
+
+TASK-009~012 cases（tasks.json）：
+TASK-009=[601,602,603,604,605,606,613,614,104]
+TASK-010=[607,608,609,610,611,612,615,106]
+TASK-011=[616,617,618,619,620]
+TASK-012=[405]
+合计 23 = AC-601~620 + AC-104/106 + AC-405，不重不漏；AC-404 属 TASK-008（不在 009~012，登记簿正确）。
+
+openapi.json requestRecognition.description（节录）：
+「同资料同版本已有 queued/processing 任务时 409 STATE_CONFLICT；已 complete/partial/failed 的可再次发起。……
+  资料已删除（或已清除）则丢弃结果；不改变资料 version，只更新 recognitionStatus。」
+→ slice 006 rule (a)「同资料同版本同时只有一个未完成任务（SLC-002）」归属准确。
+
+openapi.json failureReason 枚举（:5254-5259）：["recognition_unavailable","source_unreadable","document_deleted",null]
+→ rule (a)「任务 failed(document_deleted)」为既有注册值；实现 services/api/src/db/recognition.ts 同名；AC-121 用例同口径。
+
+components.parameters.IndicatorCursor.description（节录）：
+「绑定账号、家庭、患者与页大小，并记录上一页最后的分组键；任一不符或游标无效/过期 422。」
+→ AC-611 新句与 slice :33 新句（「不符或无效 422」）一致。
+
+followIndicator.description（节录）：「同键重放返回首次结果；若该关注项此后已被取消，重放返回 404，不重建。」
+根 x-idempotency：scope 含 authenticatedAccountId；authorizationBeforeReplay=true。
+→ AC-609 新句、slice :41「（先验证当前资格，INV-008）」一致。
+
+── 门禁机械前提直接核验（python3 脚本）──
+
+SLC-006 六操作缺本切片用例行使：NONE
+INV-001 kinds: ['negative','positive'] OK
+INV-004 kinds: ['boundary','negative','positive'] OK（607/608 提供 positive/negative）
+INV-007 kinds: ['boundary','negative','positive'] OK（610/613）
+INV-008 kinds: ['negative','positive'] OK（601/604·611）
+negative cases: 603,604,606,608,609,611,612,613,618
+INV-009 in slice invariants: False
+
+tools/check_specs.py 门禁逻辑核对：
+- :314 用例级 invariants 只查登记存在性（AC-605 标 INV-009 不触发任何切片集合校验）
+- :336-338 ready 不变量 positive+negative 门禁只遍历切片清单内不变量（INV-009 不在 SLC-006 清单 → 不触发）
+- :340-353 ready 审查记录要求：spec_digest/task_definitions_digest 匹配、slice 相符、verdict=ready、
+  reviewer、findings 无未解决阻断、scope 覆盖切片操作与不变量集合
+
+── IR6R 修订核对要点（文件:行）──
+
+IR6R-01：acceptance.json AC-605 invariants=["INV-009"]；changes/010 §4:40 补句；slice :21 注记；slices.json 未加 → 已解决
+IR6R-02：slice :27 重写（门槛=AC-103 同款：只核资料在档+版本前进照写+同版本唯一未完成任务+删除/清除整丢）→ 已解决（详见报告）
+IR6R-03：slice :35 / openapi getIndicatorResults.description / IndicatorResults.truncated.description 三处取舍规则一致；
+         AC-615 given 1200 条互不同起始日、then「最早 200 条不在返回中」（1200-1000=200 自洽）→ 已解决（子分支→IR6R2-01）
+IR6R-04：AC-609 取消后重放 404；AC-612 不存在分组 404；AC-611 他人游标 422 → 已解决
+IR6R-05：changes/010 §7 占位符仍在 @HEAD（§8/§9 同）→ 收口时序处置可接受（changes/** 不入摘要，收口填写不失效绑定）
+IR6R-06：slice :41「（先验证当前资格，INV-008）」→ 已解决（残留→IR6R2-03）
+IR6R-07：AC-603.operations=[listDocuments]；slice :35+openapi 补 followedByCaller/followId 口径句；AC-616/619 去 RQ-014、AC-405 仍标 → 已解决
+
+── 干跑模拟（/tmp/slc006-flip-sim，一次性副本，用后已删除）──
+
+副本制作：cp -a 仓库 → /tmp/slc006-flip-sim；先验证序列化保真：
+python3 -c "…json.dumps(json.loads(raw),indent=2,ensure_ascii=False)+b'\n' == raw…" → True（仓库即此序列化）
+
+模拟编辑集（两处，均在规约摘要范围内）：
+(i) specs/slices.json：SLC-006 status specified→ready，对象末尾（path 之后，同 SLC-002 惯例）加
+    "review": "reviews/006-slice-readiness.json"
+(ii) specs/slices/006-search-and-trends.md 第 3 行状态句：
+    「状态 specified：……尚未经独立就绪审查（通过后改 ready，并把审查记录路径写入 specs/slices.json）；……」
+    →「状态 ready，表示范围、行为、失败语义、契约与验收已写全并通过独立就绪审查（审查记录路径见 specs/slices.json）；……」
+
+$ 模拟输出（第一次尝试，编辑集缺切片状态句、SLC-001/002 记录只换 spec_digest、记录晚于首次 validate 写入）：
+POST-FLIP SPEC digest D2 = 2f7f7b3edb443c6e830f37a26ef711ea37f88a6b09ddc9549525cf8d6650f616
+post-flip FAILs: 43 {'SLC-001 record': 2, 'SLC-002 record': 2, 'OTHER: SLC-006 ready审查不可读': 1, 'task evidence stale': 38}
+after flip+rebind FAILs: 40 | non-task-evidence FAILs: 2（SLC-001/002 任务定义已变化——记录内旧 taskdef 未换）
+（教训：SLC-001/002 换绑必须 spec_digest 与 task_definitions_digest 两项都换；教训与第一轮一致）
+
+$ 重置副本（git checkout -- 上述四文件 + 删除占位记录）后重跑，修正编辑集：
+POST-FLIP SPEC digest D2 = bae697a327c12e90dfff05fe0bf0c088137d8f959b62f622d75fe8f133a5749b
+TASKDEF digest = 21d9cda9bd14228c21f215298ca446ca32b2adbe3c9e7143144c6205a59db0e8
+post-flip FAILs: 42 {'SLC001/002-stale': 4, 'task-evidence-stale': 38}   ← SLC-006 自身门禁通过
+after flip+rebind FAILs: 38 | non-task-evidence: 0 []                    ← 三条 SLC 门禁全过，恰余 38 条任务证据过期
+
+（占位就绪记录内容：{"slice":"SLC-006","verdict":"ready","reviewer":"SIMULATION PLACEHOLDER…",
+ "spec_digest":D2,"task_definitions_digest":<TASKDEF>,"scope":{operations:6 项,invariants:[INV-001,004,007,008]},"findings":[]}
+ ——非正式记录；真实记录由主代理在收口时撰写。reviews/** 不入规约摘要，记录内容不影响 D2。）
+
+$ rm -rf /tmp/slc006-flip-sim && ls /tmp/slc006-flip-sim
+ls: cannot access '/tmp/slc006-flip-sim': No such file or directory
+（/tmp 下其余 slc006* 文件系主代理既有工作产物，未动）
+
+── 可复现性提示 ──
+bae697a3… 仅当主代理翻 ready 的编辑与上述模拟编辑集逐字节一致时成立（slices.json 经仓库序列化往返验证保真；
+状态句文本如模拟所用）。任何措辞/键位差异都会改变摘要——收口绑定必须以实际翻完后重算的值为准。
