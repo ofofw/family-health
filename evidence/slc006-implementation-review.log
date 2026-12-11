@@ -1,0 +1,142 @@
+# SLC-006 服务端实现独立审查操作日志（reviews/011-slc006-implementation.md）
+# 审查员：claude-sonnet-5-5 via T3 delegate；所审提交 0caf6c0805787fd341edc1e5263f3ada23bfa569（主仓 HEAD）
+# 开始 2026-12-11T16:12:05+08:00；一次性克隆 /tmp/fh-review-slc006（审查结束时删除）
+# 主仓只读；除本日志与 reviews/011-slc006-implementation.md 外未写主仓任何文件
+# 机器：Linux x86_64，1 CPU；Node v24.22.3（/opt/node-v24.22.3-linux-x64）
+
+## 0. 克隆与基线
+
+$ git clone /workspace/t3dev/family-health /tmp/fh-review-slc006 && cd /tmp/fh-review-slc006 && git checkout 0caf6c0
+→ HEAD is now at 0caf6c0…；git status --short = 0 行（干净）
+
+$ git diff --stat 86d2018..91f3d7a | tail -1
+→ 22 files changed, 2263 insertions(+), 33 deletions(-)
+  services/api/{README.md,package.json,src/cursor.ts,src/db/documents.ts,src/db/indicators.ts,src/db/migrations.ts,
+  src/db/recognition.ts,src/db/repository.ts,src/http/app.ts,src/http/documents.ts,src/http/indicators.ts,
+  src/recognition/executor.ts,src/recognition/port.ts,src/recognition/standin.ts}
+  tests/integration/{harness.mjs,package.json,slc006-fixture.mjs,slc006-search.test.mjs,slc006-pagetext.test.mjs,
+  slc006-indicators.test.mjs,slc006-follows.test.mjs,slc006-propagation.test.mjs}
+
+$ git diff 86d2018..0caf6c0 -- tests/integration/slc001.test.mjs tests/integration/slc002.test.mjs tests/integration/slc002-review.test.mjs tests/integration/contract.test.mjs
+→ 空 diff（三个既有测试文件与契约测试逐字未变；package.json 有 2 行 script/description 变化）
+
+## 1. npm ci（克隆内，串行）
+
+$ cd tests/integration && npm ci → exit 0
+$ cd ../../services/api && npm ci → exit 0
+（注：ci 期间在 tests/integration 留下的 npm-ci.log 已移出仓库树后再算摘要；git status 恢复干净）
+
+## 2. 构建 + 完整复跑（与证据比对）
+
+$ cd services/api && npm run build
+→ contract.generated.json: 26 operations, source cf2c2e5e570a…；BUILD_EXIT=0
+$ git status --short（构建后）
+→ 空（生成物可重现；本审查自己的 npm-ci.log 已移出）
+$ npm run test:contract
+→ ✔ 生成物新鲜：重新生成与入库文件逐字节一致，sourceSha256 与 openapi.json 一致 (613.6ms)
+  ✔ 生成物覆盖 openapi 全部操作 (31.7ms)
+  ✔ 运行时 Ajv 接受契约全部示例，并拒绝被破坏的示例 (3512.6ms)
+  ✔ 参数校验器：Idempotency-Key 与 pageSize 的格式与边界 (581.8ms)
+  tests 4 / pass 4 / fail 0；duration_ms 5632
+$ npm run test:integration
+→ INTEGRATION_EXIT=0；tests 68 / pass 68 / fail 0 / skipped 0；duration_ms 160608（本机本次 160.6s，
+  证据申报 127.9s——同机负载差异，均一次通过）；grep -ci fatal = 0
+（本机用例总数核对：68 = slc001 15 + slc002 12 + slc002-review 16 + slc006-search 7 + slc006-pagetext 6
+  + slc006-indicators 6 + slc006-follows 4 + slc006-propagation 2；单文件计数另见 §5 各轮）
+
+## 3. 摘要实算（干净检出、构建前）
+
+$ python3 tools/check_specs.py --code-digest TASK-001 / -003 / -004 / -009 / -010（各一次）
+→ 五个任务均为 06193e595fea76de2d5787ad8dd134d26eab93251b84b640474868753646e8a4
+$ python3 -c "import sys; sys.path.insert(0,'tools'); import check_specs as c; from pathlib import Path; r=Path('.').resolve(); print(c.spec_digest(r), c.task_definitions_digest(r), c.code_digest(r,['services/api/','tests/integration/']))"
+→ SPEC 650cdfa116b236fa88104dfa1f1655bde58718f44e452ca4bc8086fbbbea8aed
+  TASKDEF 21d9cda9bd14228c21f215298ca446ca32b2adbe3c9e7143144c6205a59db0e8
+  CODE   06193e595fea76de2d5787ad8dd134d26eab93251b84b640474868753646e8a4
+→ 与十份记录（TASK-009/010 四份新 + TASK-001/003/004 六份重绑）绑定值逐字节一致
+
+## 4. 门禁现状核对
+
+$ python3 tools/check_specs.py（0caf6c0 上）
+→ FAIL: TASK-001/003/004 缺当前代码证据 各 2 行，共 6 FAIL；exit 1
+$ git worktree add /tmp/fh-wt-91f3d7a 91f3d7a && python3 tools/check_specs.py（用后即删 worktree）
+→ TASK-001/003/004 各 6 行，共 18 FAIL；exit 1 —— 与 changes/010 §10 申报一致
+
+## 5. 变异检查（每轮：改 src → npm run build（exit 0 核对）→ 单文件 node --test → git checkout -- 还原 → 重建）
+
+M1  services/api/src/db/documents.ts：MATCH_SQL 全部 lower() 去除（关键词与来源文本均不再小写化，SQL 语法完好）
+    → node --test ../../tests/integration/slc006-search.test.mjs：tests 7 / pass 7 / fail 0（绿——
+      「不区分字母大小写」无用例钉住，见 IR11I-02；首次尝试的 sed 破坏了 SQL 语法致 503，已作废重做）
+M2  services/api/src/http/documents.ts：filterDigest 对象删去 ...(search ? {q,dateFrom,dateTo} : {})
+    → slc006-search：pass 6 / fail 1；AC-606 红 ✓（游标不再绑定搜索条件）
+M3  services/api/src/recognition/executor.ts：pages[].page 的 pageTo 上限检查去掉（保留 ≥pageFrom）
+    → slc006-pagetext：tests 6 / pass 6 / fail 0（绿）——FH_LOG 复查：无效正文用例四轮循环各产生一次
+      TypeError "Cannot read properties of undefined (reading 'patient')" @ resultViolations → 均走
+      崩溃→recognition_unavailable 路径；原始代码同样 4 次崩溃。根因：slc006-pagetext.test.mjs:117
+      「for (const [name, plan] of cases.entries())」把 [name, fn] 数组本身当作识别结果返回（应为
+      for (const [name, plan] of cases)）——四条不合规规则未被行使，见 IR11I-01
+M6  services/api/src/http/documents.ts：删除 search+status=deleted 的 422 守卫
+    → slc006-search：pass 6 / fail 1；AC-606 红 ✓
+M7  services/api/src/db/indicators.ts：LATEST_SQL 去掉「仅日精度」条件
+    → slc006-indicators：pass 4 / fail 2；AC-607、AC-106 红 ✓
+M8  services/api/src/http/indicators.ts：numericValueOf 改为恒等返回（plottable 接受任意 value）
+    → slc006-indicators：pass 5 / fail 1；AC-608 红 ✓（「<5」等变为可画点）
+M9  services/api/src/db/indicators.ts：listGroupResults 截断排序 desc nulls last/id desc → asc nulls first/id asc
+    → slc006-indicators：pass 5 / fail 1；AC-615 截断 红 ✓（IR6R2-01 夹具决定性）
+M10 services/api/src/db/indicators.ts：50 上限检查改 if (false)
+    → slc006-follows：pass 3 / fail 1；AC-612 红 ✓（第 51 项得 201）
+M11 services/api/src/http/indicators.ts：unfollowIndicator 删去 tombstoneIdempotencyFor 调用
+    → slc006-follows：pass 3 / fail 1；AC-609 红 ✓（取消后同键重放得 201 而非 404）
+M12 services/api/src/http/indicators.ts：requirePatient 从 followIndicator 事务首行挪到重放判断之后（仅新建路径校验资格）
+    → slc006-follows：pass 3 / fail 1；AC-611 红 ✓（撤销后同键重放得 201——与实现代理留存的
+      evidence/slc006-ir6r2-03-mutation-red.log 症状一致；首次尝试把 requirePatient 放在 claim 与重放判断
+      之间，行为未变、全绿，已作废重做）
+每轮后 git status --short（services/ tests/）= 空；M12 收尾重建 exit 0。
+（M4 20000 码点上限、M5 同页唯一两轮省略：M3 的绿已证明整个循环空转，同一遮蔽适用于四条。）
+
+## 6. IR9R-05 夹具收尾竞态独立复现（临时补丁，不入库；每轮后 git checkout -- harness.mjs）
+
+pg-pool 机理核对（tests/integration/node_modules/pg-pool@3.14.0/index.js）：
+- end()：ending=true → _pulseQueue() 的 ending 分支同步清空 _idle/_clients 并在 _clients 空时同步调
+  _endCallback()（即 end() 的回调/承诺先于 client.end() 的真实关闭完成）
+- _remove()：this._clients = this._clients.filter(...) 后才调 client.end(callback)——异步
+- makeIdleListener：空闲连接出错时 pool.emit('error', err, client)；EventEmitter 无监听者即未捕获异常
+→ 申报的机理与源码逐条相符
+
+红（旧收尾 + 探针）：harness.mjs 三处临时改动——(a) Client.prototype.end 改为「先 setTimeout 300ms
+    再调用原 end()」（Terminate 写入本身推迟，保留完成语义；首轮只推迟回调解析的弱探针 3/3 未触发，
+    已作废）；(b) stop() 还原为 app.close() → pool.end() → pg.stop()（删控制连接等待）；(c) 删 pool.on('error')
+    → slc006-propagation 单文件连跑 3 次：exit 1 ×3；每次 tests 2 / pass 2 / fail 1（文件级失败），
+    三个日志均有 FATAL（terminating connection due to administrator command），无断言失败 ✓
+绿（新修复 + 同一探针）：还原 harness.mjs 修复、保留探针 → 3 次全 exit 0、pass 2 / fail 0 ✓
+绿（新修复、无探针）：→ exit 0、pass 2 / fail 0 ✓
+对照实现代理留存日志：slc006-ir9r05-teardown-red.log（FATAL 57P01 ×2、✖ 文件级、pass 2 / fail 1、无断言失败）、
+  slc006-ir9r05-teardown-green.log（tests 2 / pass 2）——与本审查复现的症状逐一相符
+
+## 7. 证据与文档核对（读 + 程序化比对，主仓 0caf6c0 内容经克隆读取）
+
+- task-009/010-contract.json：cases=[]、exit 0、output_path 与 log 存在、timestamp 2026-12-11T16:03:30+08:00、
+  spec/code 摘要与实算一致；task-009-integration cases = AC-601~606、AC-613、AC-614、AC-104（与 tasks.json
+  定义一致）；task-010-integration cases = AC-607~612、AC-615、AC-106（同）；timestamp 16:05:39+08:00
+  与日志末 PG 关库时刻 16:05:34 自洽
+- 六份重绑记录：键序未变（id,layer,task,spec_digest,code_digest,cases,command,exit_code,output_path,
+  timestamp,environment,note）；cases 未动；note 旧句逐字保留 + 末尾追加重绑句；变化仅 spec_digest
+  （fd438e97 时代的 650cdfa1 未变）/code_digest（06193e59）/command（加 slc006 五文件）/timestamp/
+  environment/note
+- 五份 integration.log md5 相同（6b0550e9…）、五份 contract.log md5 相同（d21f5567…）——「同一次运行」
+  属实；integration.log 684 行、✔ 68、duration_ms 127906.588604（≈127.9s）、grep -ci fatal = 0
+- 三份旧审查记录（task-001-review-13 / task-003-review-6 / task-004-review-5）仍绑 code fd438e97…
+  ——6 FAIL 的成因与申报一致
+- 遗留项修复抽查：IR10R-02（17 个既有 parameters ✓）、IR10R-03（contract note 新句 ✓）、
+  IR10R-04（§9 链含 5d5f045（生成物重生成）✓）、IR10R-01（001-slice-readiness 末条用 getPatient；
+  残留的 1 处 getFamily 是 IR10R-01 发现描述自身 ✓）、IR10A-02（两份 device note 无句首空格 ✓）、
+  IR10A-03（三份集成记录 CHG-010 段均为「代码摘要范围内零改动」✓）
+- IR6R2-01/03 原文对照 reviews/006-slice-readiness-round2.md：建议的夹具均已落在 AC-615/AC-611 用例
+- 发现的文档数字问题：changes/010 §10 与 evidence/README.md 写「slc001 14 + slc002 11 + slc002-review 18」、
+  task-009-integration note 写「slc001 14 项、slc002 11 项、slc002-review 15 项」（14+11+15+25=65≠68）；
+  实测（静态 test() 计数 + 复跑总数 68 + CHG-009 时代 43=15+12+16 一致）为 slc001 15 + slc002 12 +
+  slc002-review 16 + slc006-* 25——见 IR11I-03
+
+## 8. 收尾
+
+$ rm -rf /tmp/fh-review-slc006 → 已删除（一次性克隆含 worktree /tmp/fh-wt-91f3d7a 已随目录移除）
+结束时间：见报告抬头
