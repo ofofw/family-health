@@ -1,7 +1,7 @@
 {
   "slice": "SLC-006",
   "verdict": "ready",
-  "reviewer": "CHG-010 第二轮复审 claude-sonnet-5-5 via T3 delegate（独立于实现代理），verdict ready（reviews/006-slice-readiness-round2.md；所审 5524091：第一轮 IR6R-01~07 全部已解决，修订增量恰四文件且全部落在 SLC-006 自有文本，未引入新的语义不一致，未触碰共享语义、删除语义、费用与首版范围；3 项 info 非阻断 IR6R2-01~03；翻 ready 后的规约摘要经其干跑模拟预告，与本记录绑定值逐字节一致）；第一轮就绪审查 claude-sonnet-5-5 via T3 delegate（独立于实现代理），verdict ready（reviews/006-slice-readiness.md；所审 df94149：范围、行为、失败语义、契约与验收已写全并互相一致，26 个操作与「21+5」相符，搜索五类来源与片段双重约束无泄露通道，四个已登记不变量各有正反用例，需求映射全部 user_confirmed，DEC-026/027 归类恰当；7 项非阻断 IR6R-01~07，其中 medium 1）",
+  "reviewer": "CHG-010 重绑复核 claude-sonnet-5-5 via T3 delegate（独立于实现代理），对翻 ready 后两次换绑（db69c03、2abb344）的独立核对 ok（reviews/010-rebind.md：db69c03 恰改三文件，检出实算摘要 = bae697a3… 与第二轮干跑预告逐字节一致；2abb344 剥离 examples 后新旧 openapi 深度相等、示例值未变、恰 5 处裸值→value 包裹且与申报一一对应、生成物仅 sourceSha256 一行变化；未重评五个新操作的语义质量）；CHG-010 第二轮复审 claude-sonnet-5-5 via T3 delegate（独立于实现代理），verdict ready（reviews/006-slice-readiness-round2.md；所审 5524091：第一轮 IR6R-01~07 全部已解决，修订增量恰四文件且全部落在 SLC-006 自有文本，未引入新的语义不一致，未触碰共享语义、删除语义、费用与首版范围；3 项 info 非阻断 IR6R2-01~03；翻 ready 后的规约摘要经其干跑模拟预告，与本记录绑定值逐字节一致）；第一轮就绪审查 claude-sonnet-5-5 via T3 delegate（独立于实现代理），verdict ready（reviews/006-slice-readiness.md；所审 df94149：范围、行为、失败语义、契约与验收已写全并互相一致，26 个操作与「21+5」相符，搜索五类来源与片段双重约束无泄露通道，四个已登记不变量各有正反用例，需求映射全部 user_confirmed，DEC-026/027 归类恰当；7 项非阻断 IR6R-01~07，其中 medium 1）",
   "spec_digest": "650cdfa116b236fa88104dfa1f1655bde58718f44e452ca4bc8086fbbbea8aed",
   "task_definitions_digest": "21d9cda9bd14228c21f215298ca446ca32b2adbe3c9e7143144c6205a59db0e8",
   "scope": {
@@ -164,7 +164,18 @@
       "verdict": "ready",
       "timestamp": "2026-12-11T12:05:00+08:00",
       "summary": "证据重取时契约测试（运行时 Ajv 接受契约全部示例）首次对 0.3.0 运行即失败：listIndicators 200 示例被拒——SLC-006 五个新操作的响应示例（listIndicators 200 page、getIndicatorResults 200 results、listFollows 200 list、followIndicator 201 created、unfollowIndicator 200 remaining）直接写了示例值、缺 Example Object 的 value 包裹，与其余 22 处响应示例的写法不一。修正为补 value 包裹；剥离 examples 后 openapi 新旧深度相等（路径、参数、Schema、状态码、响应头、x-* 扩展零变化），示例值本身逐字节未变；生成物仅 sourceSha256 一行变化。属格式缺陷而非行为变化，两轮就绪审查的结论不受影响；该修正未经切片就绪审查员复核，已列入 CHG-010 重绑复核的核对范围（changes/010 §8）。任务定义摘要不变。"
+    },
+    {
+      "spec_digest": "650cdfa116b236fa88104dfa1f1655bde58718f44e452ca4bc8086fbbbea8aed",
+      "task_definitions_digest": "21d9cda9bd14228c21f215298ca446ca32b2adbe3c9e7143144c6205a59db0e8",
+      "reviewer": "claude-sonnet-5-5 via T3 delegate（独立于实现代理）",
+      "change": "CHG-010",
+      "report": "reviews/010-rebind.md",
+      "evidence": "reviews/010-rebind.md；evidence/slc-readiness-review-chg010-rebind.log",
+      "timestamp": "2026-12-11T12:33:00+08:00",
+      "verdict": "ready",
+      "summary": "独立复核前两条主代理换绑条目，结论 ok（所审 ddb3e59）：db69c03 恰改 specs/slices.json、切片文件状态句与本记录指针三处，检出实算摘要 = bae697a3… 与第二轮审查员干跑预告逐字节一致；2abb344 的格式修正经剥离 examples 的 deep-equal、示例载荷归一化比较与包裹状态清点独立核实——恰 5 处裸值→value 包裹，与申报的五个操作/示例名一一对应，示例值未变，生成物 diff 恰 1 行 sourceSha256。本记录第 4 条 history 对格式修正的三个技术声称均成立，limitations 如实写明修正未经就绪审查员复核。未重评五个新操作的语义质量（两轮就绪审查已覆盖）。"
     }
   ],
-  "limitations": "审查员两轮均只读：未修改受跟踪文件，未运行集成/设备/契约测试（本批零代码改动），未重建 contract.generated.json（TASK-009 范围），未跑 tools 自测；干跑模拟在 /tmp 一次性副本上做、已删除，模拟中的就绪记录为占位内容。审查员按任务书无会话记录访问权限，DEC-026 用户引文只做了 changes/010 §2 与 DEC-026 的文本互证，未对会话原文逐字复核（第一轮 Limitations 自述）。未验证识别正文在真实 OCR 供应商下的覆盖率（规约明文归 TASK-009 之后的验证）。IR6R2-01/03 两项 info 未闭合：截断取舍子分支与资格撤销后的同键重放 404 有定义无用例，延后到 TASK-010 集成用例补齐（changes/010 §8 登记）。SLC-006 的范围由 5 个新操作加细化的 listDocuments 组成；listDocuments 不带搜索条件时的行为仍由 SLC-002 的就绪记录认证。 契约示例格式修正（翻 ready 之后、同一收口批）由主代理执行，未经就绪审查员复核；独立复核见 CHG-010 重绑复核报告。"
+  "limitations": "审查员两轮均只读：未修改受跟踪文件，未运行集成/设备/契约测试（本批零代码改动），未重建 contract.generated.json（TASK-009 范围），未跑 tools 自测；干跑模拟在 /tmp 一次性副本上做、已删除，模拟中的就绪记录为占位内容。审查员按任务书无会话记录访问权限，DEC-026 用户引文只做了 changes/010 §2 与 DEC-026 的文本互证，未对会话原文逐字复核（第一轮 Limitations 自述）。未验证识别正文在真实 OCR 供应商下的覆盖率（规约明文归 TASK-009 之后的验证）。IR6R2-01/03 两项 info 未闭合：截断取舍子分支与资格撤销后的同键重放 404 有定义无用例，延后到 TASK-010 集成用例补齐（changes/010 §8 登记）。SLC-006 的范围由 5 个新操作加细化的 listDocuments 组成；listDocuments 不带搜索条件时的行为仍由 SLC-002 的就绪记录认证。 契约示例格式修正（翻 ready 之后、同一收口批）由主代理执行，未经就绪审查员复核；独立复核见 CHG-010 重绑复核报告。 CHG-010 重绑复核结论（reviews/010-rebind.md，所审 ddb3e59）：两次换绑 ok；审查员未重评五个新操作的语义质量。"
 }

@@ -55,7 +55,7 @@ CHG-010。RQ-007（成员查档与全家搜索）、RQ-008（可配置指标趋�
 ## 6. 数据迁移、兼容、异步任务与回退影响
 
 - 迁移：TASK-009 增加识别正文表，TASK-010 增加关注表；均为新增表，不改既有表结构。
-- 兼容：listDocuments 的新参数与 DocumentSummary.match 均为可选，旧客户端不受影响；生成契约按 openapi.json 重新生成后，既有 21 个操作的形状不变。
+- 兼容：listDocuments 的新参数与 DocumentSummary.match 均为可选，旧客户端不受影响；生成契约按 openapi.json 重新生成后为纯追加：既有 21 个操作中仅 listDocuments 有行为性变化，另 4 个操作（completeUpload/deleteDocument/restoreDocument/removeDuplicate）的响应 schema 因内联 DocumentSummary 的新可选键 match 而纯追加，其余 16 个不变。
 - 异步任务：识别执行器写回时保存正文，写回前核验任务与资料状态（已删除或已清除则丢弃），沿用现有写回事务。
 - 回退：移除新操作与新表即可。关注项与正文都是可重建或派生的数据，没有不可逆迁移。
 
@@ -77,20 +77,20 @@ CHG-010。RQ-007（成员查档与全家搜索）、RQ-008（可配置指标趋�
 - 第一轮（reviews/006-slice-readiness.md，所审 df94149）：ready，0 阻断、7 项非阻断 IR6R-01~07；全部处置于 5524091（IR6R-05 为收口时序处置）。
 - 第二轮（reviews/006-slice-readiness-round2.md，所审 5524091）：ready，第一轮 7 项全部已解决，新增 3 项 info：IR6R2-01（截断子分支无决定性夹具）与 IR6R2-03（资格撤销后同键重放 404 无用例）延后到 TASK-010 实现时补用例；IR6R2-02（游标句未申报但核对无误）已在就绪记录说明。
 
-SLC-001/SLC-002 重绑：两轮就绪审查员的附带结论均为 rebind_ready（覆盖到 e7443698…）。其后两次摘要变化——SLC-006 翻 ready（bae697a3…）与契约示例格式修正（650cdfa1…）——由主代理换绑，未经审查员复核，交 CHG-010 重绑复核独立核对。
+SLC-001/SLC-002 重绑：两轮就绪审查员的附带结论均为 rebind_ready（覆盖到 e7443698…）。其后两次摘要变化——SLC-006 翻 ready（bae697a3…）与契约示例格式修正（650cdfa1…）——由主代理换绑，未经审查员复核，交 CHG-010 重绑复核独立核对——复核已出：SLC-001、SLC-002 均 rebind_ready（见下）。
 
-契约示例格式修正（主代理，翻 ready 之后）：证据重取时契约测试首次对 0.3.0 运行即失败（3/4）——SLC-006 五个新操作的响应示例缺 value 包裹。修正只补包裹、示例值未变，剥离 examples 后 openapi 新旧深度相等；失败日志 evidence/chg010-contract-attempt1-failed.log。该修正未经就绪审查员复核。
+契约示例格式修正（主代理，翻 ready 之后）：证据重取时契约测试首次对 0.3.0 运行即失败（3/4）——SLC-006 五个新操作的响应示例缺 value 包裹。修正只补包裹、示例值未变，剥离 examples 后 openapi 新旧深度相等；失败日志 evidence/chg010-contract-attempt1-failed.log。该修正未经就绪审查员复核；CHG-010 重绑复核（另一审查员）对两次换绑的独立核对结论为 ok：db69c03 实算摘要与第二轮干跑预告一致，2abb344 剥离 examples 后深度相等、示例值未变、恰 5 处补 value 包裹、生成物仅 sourceSha256 一行变化。
 
 实现任务的增量独立审查：
 
 - Android 与设备侧 TASK-002/005/006/007/008（reviews/010-android-rebind.md，所审 ddb3e59，操作日志 evidence/task-0025678-rebind-chg010.log）：五任务均 ready、0 阻断。allowed_paths 内代码摘要经一次性克隆实算仍为 6fa53977…（30ccd96..ddb3e59 仅 tests/android/README.md 在 e7b5668 改过一句措辞，.md 不进代码摘要）；CHG-010 的规约变化未触及这五个任务的 AC、定义字段与 DEC-023~025，listDocuments 的追加式变化不带搜索条件时行为不变。审查记录换为 task-002-review-11 / task-005-review-chg010 / task-006-review-3 / task-007-review-chg010 / task-008-review-chg010。未重跑 Android / 设备测试（重绑复核，不是重新执行）。新增三条 info：IR10A-01（门禁对 done 任务的过期证据重复报 FAIL 行、FAIL 消息不带文件名）延后；IR10A-02（两份 device 记录 note 句首空格）与 IR10A-03（三份集成记录「代码与测试零改动」按字面读不成立，应为「代码摘要范围内零改动」）已由主代理登记时按审查员最小修法修正，纯 note 字段、未经审查员复核。编号说明：审查员新增的 IR10A-* 与 TASK-002 第 10 轮台账（CHG-009）的两条 IR10A-01/02 前缀相同、所指不同——主代理派工简报起编时未查台账；报告原文未改，记录内以 origin 字段区分。
-- 服务端 TASK-001/003/004（第十三 / 六 / 五轮）与 SLC-001/002/006 就绪重绑复核：待出，结论登记于各任务 note、reviews/ 与 evidence/。
+- 服务端 TASK-001/003/004（第十三 / 六 / 五轮）与 SLC-001/002/006 就绪重绑复核（reviews/010-rebind.md，所审 ddb3e59，操作日志 evidence/slc-readiness-review-chg010-rebind.log）：三任务均 ready、0 阻断；SLC-001、SLC-002 rebind_ready；SLC-006 翻 ready 后两次换绑（db69c03、2abb344）核对 ok。审查员在一次性克隆检出 ddb3e59 实算 SPEC 650cdfa1… / TASKDEF 21d9cda9… / CODE fd438e97… 与六份运行记录逐字节一致，独立复跑构建后 git status 干净（生成物可重现）、契约 4/4、集成 43/43（43 个用例标题与 CHG-009 日志逐条相同，IR9R-05 本次未触发）；listDocuments 的变化为追加式，SLC-001 切片文件空 diff、SLC-002 切片文件只加两句指路句，既有 45 条 AC 原文未动，无行为条款需要重审。审查记录换为 task-001-review-13 / task-003-review-6 / task-004-review-5，三份就绪记录追加审查员条目。新增四项非阻断文档精度类：IR10R-01（SLC-001 就绪记录换绑条目把 getPatient 误写为 getFamily）、IR10R-02（SLC-002 就绪记录换绑条目「7 个既有 parameters 定义」应为 17 个）、IR10R-03（contract note 与本文件 §4「既有 21 个操作形状不变」对生成物不精确——4 个既有操作的生成块因内联 DocumentSummary.match 纯插入；5d5f045 提交信息里的同一句不可改，以该条留痕）、IR10R-04（§9 提交链漏列 5d5f045）；四项均由主代理登记时按审查员最小修法修正，未经审查员复核。执行偏差：派工简报指定的日志名 evidence/slc-readiness-review-chg010.log 已被 SLC-006 第一轮就绪审查日志占用，审查员改写为 …-rebind.log，未覆盖既有证据。
 
 遗留：IR9R-05（集成夹具收尾竞态，本次重跑未触发）留到 TASK-009 触碰 tests/integration 时带变红→复绿证明一并加固；IR6R2-01/03 延后到 TASK-010；IR10A-01（门禁重复 FAIL 行且不带文件名，tools/**/*.py 计入规约摘要，现在改会使全部证据再次过期）留到下次触碰 tools/ 的批次。
 
 ## 9. 当前文件快照及执行证据
 
-- 提交链：df94149（规约批次）→ bf818d0（第一轮审查归档）→ 5524091（规约修订）→ 81edd3d（第二轮审查归档）→ db69c03（SLC-006 翻 ready 与就绪记录）→ 2abb344（契约示例格式修正与生成物）→ ddb3e59（证据重绑，中间态）→ 本提交（登记 Android 与设备侧五任务的增量审查，仍是中间态：服务端三份待换）。
+- 提交链：df94149（规约批次）→ bf818d0（第一轮审查归档）→ 5524091（规约修订）→ 81edd3d（第二轮审查归档）→ db69c03（SLC-006 翻 ready 与就绪记录）→ 5d5f045（生成物重生成）→ 2abb344（契约示例格式修正与生成物）→ ddb3e59（证据重绑，中间态）→ f1fadff（登记 Android 与设备侧五任务的增量审查，中间态：服务端三份待换）→ 本提交（登记服务端三任务增量审查与就绪重绑复核，八份审查记录全部换新）。
 - 规约摘要 f5766001… → 650cdfa1…；任务定义摘要 9ef68f11… → 21d9cda9…。
 - 执行证据：干净检出 /tmp/fh-clean @ 2abb344（git status 干净）——构建后生成物逐字节未变；契约 4/4、集成 43/43，日志为 evidence/task-001、003、004 的 contract.log 与 integration.log；首跑失败（5d5f045，契约 3/4）日志 evidence/chg010-contract-attempt1-failed.log。Android 与设备运行证据只换规约摘要。
-- 门禁：ddb3e59 上 check_specs 报 22 FAIL，全部来自八份绑旧摘要的独立审查记录；本提交换掉五份后剩 12 FAIL，全部来自 TASK-001/003/004 的三份旧审查记录（规约过期 + 代码不匹配，门禁对 done 任务重复校验故各报两遍）。全部增量审查登记后归零；EV-SPEC-013 基线检查在其后重跑，数字在收口提交回填。
+- 门禁：ddb3e59 上 check_specs 报 22 FAIL，全部来自八份绑旧摘要的独立审查记录；f1fadff 换掉五份后剩 12 FAIL，全部来自 TASK-001/003/004 的三份旧审查记录（规约过期 + 代码不匹配，门禁对 done 任务重复校验故各报两遍）；本提交再换三份后 0 FAIL。EV-SPEC-013 基线检查（check_specs + 检查器自测 36 项）在本提交上重跑，数字在收口提交回填。

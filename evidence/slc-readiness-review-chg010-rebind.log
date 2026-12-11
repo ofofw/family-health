@@ -1,0 +1,97 @@
+CHG-010 重绑复核（reviews/010-rebind.md）审查日志
+审查员：claude-sonnet-5-5 via T3 delegate（独立于实现代理）
+所审提交：ddb3e592b08b8ccb0e11e9baeb42055fc2ca09d9（主仓 HEAD，开始时工作区干净）
+说明：任务书原指定日志路径 evidence/slc-readiness-review-chg010.log 已存在（SLC-006 第一轮就绪审查日志，已提交），
+为不覆盖既有证据，本日志落于 -rebind 后缀文件。时间为 UTC。
+
+[2026-12-11T04:09:19Z] 开始。git -C /workspace/t3dev/family-health rev-parse --short HEAD → ddb3e59；status 干净。
+
+[04:11Z] 规约摘要实算（主仓工作树 @ ddb3e59）：
+$ python3 tools/check_specs.py --digest
+→ 650cdfa116b236fa88104dfa1f1655bde58718f44e452ca4bc8086fbbbea8aed
+$ python3 tools/check_specs.py --task-digest（/tmp 一次性克隆内实算，见下）→ 21d9cda9bd14228c21f215298ca446ca32b2adbe3c9e7143144c6205a59db0e8
+$ python3 tools/check_specs.py --code-digest TASK-001 / TASK-003 / TASK-004（同上）→ 三值相同：
+fd438e97e4d33d0c4b17c0f5fc4f501a642be088dd41eab8d203681b3d4db7d4
+与六份重绑证据记录（task-001|003|004-contract|integration.json）的 spec_digest / code_digest 字段逐字节一致。
+
+[04:12Z] 逐项 1：切片与契约 diff（git diff 7e7c8b2..ddb3e59）：
+- specs/slices/001-family-access.md：空 diff（零改动）。
+- specs/slices/002-intake-recognition-review.md：恰 +2 行（listDocuments 默认行为/搜索指路句一段）。
+- specs/acceptance.json：+445/-0（纯追加）；结构比对：AC 45→66，新增 AC-405、AC-601~620，removed=0，changed existing=0。
+- specs/contracts/openapi.json 结构比对（Python deep-compare，提取自 git show）：
+  operations 21→26：added=[followIndicator, getIndicatorResults, listFollows, listIndicators, unfollowIndicator], removed=0,
+  changed existing=[listDocuments]（其余 20 个既有操作逐字节未变）。
+  schemas 42→53：added=11（SearchMatch 等），removed=0，changed existing=[DocumentSummary]（仅追加可选键 match→SearchMatch，required 未变）。
+  parameters 17→24：added=7（SearchQuery/DateFrom/DateTo/FollowId/IndicatorCursor/IndicatorName/IndicatorUnit，前三者 required:false），
+  removed=0，changed existing=[]（17 个既有参数定义全部未变；listDocuments 的 9 个既有参数引用原位未动，3 个新引用插在 Cursor/PageSize 之前）。
+  top-level：info.title/description/version 0.2.1→0.3.0、tags +SLC-006、x-slices +SLC-006；x-idempotency/x-status/security/openapi/jsonSchemaDialect 未变。
+  listDocuments 变化明细：description 追加搜索段；200 的 examples 由 [page] 变 [page, search]（page 示例逐字节未变）；x-invariants +INV-008；
+  x-requirements +RQ-007；tags +SLC-006；x-slice 仍 SLC-002；400/401/404/422/503 响应未变。
+- specs/tasks.json 结构比对：added=[TASK-009~012]，removed=0；TASK-001~008 的 8 个定义字段
+  （title/slice/requirements/cases/allowed_paths/required_evidence/depends_on/blocking_decisions）全部未变；
+  运行态变化：TASK-001~006 = evidence+note，TASK-007/008 = status+evidence+note；无未知键。
+
+[04:13Z] 逐项 2：db69c03 检查：
+$ git clone /workspace/t3dev/family-health /tmp/fh-review-chg010-a && git checkout db69c03
+$ python3 tools/check_specs.py --digest → bae697a327c12e90dfff05fe0bf0c088137d8f959b62f622d75fe8f133a5749b
+= reviews/006-slice-readiness.json 登记值 = 第二轮干跑预告值，逐字节一致。
+git show db69c03 --stat：恰 3 文件——reviews/006-slice-readiness.json（新登记）、specs/slices.json（SLC-006 status specified→ready
++ 新增 "review": "reviews/006-slice-readiness.json" 指针）、specs/slices/006-search-and-trends.md（第 3 行状态句 1 行替换）。
+提交链父指针：81edd3d→db69c03→5d5f045→2abb344→ddb3e59。
+
+[04:15Z] 逐项 2：2abb344 纯格式核证（Python）：
+- git show 2abb344^ / 2abb344 的 openapi.json：剥离全部 examples 键后 deep-equal = True。
+- 示例载荷归一化（旧裸值 vs 新 {summary, value} 包裹）后 deep-equal = True（示例值未变）。
+- 包裹状态变化恰 5 处：listFollows 200 list、followIndicator 201 created、unfollowIndicator 200 remaining、
+  getIndicatorResults 200 results、listIndicators 200 page —— 全部 BARE→wrapped，与申报一致。
+- 生成物 diff 2abb344^..2abb344：恰 1 行（sourceSha256 4eb2760e…→cf2c2e5e…）。
+
+[04:17Z] 逐项 3：代码范围与生成物（git diff 7e7c8b2..ddb3e59 -- services/api/ tests/integration/）：
+恰 1 文件 services/api/src/http/contract.generated.json：5131+/1-，唯一删除行为 sourceSha256（4053883b…→cf2c2e5e…），纯追加。
+生成物结构比对：operations 21→26（added 5、removed 0）；既有 21 个操作中 listDocuments 为本批契约的有意新增；
+另有 completeUpload/deleteDocument/restoreDocument/removeDuplicate 四个既有操作各 +68 行 0 删行——
+为 deref 内联 DocumentSummary 新可选键 match 的纯插入（additive，无删改）。
+生成物覆盖：top-level 仅 sourceSha256 变化，generatedFrom 未变。
+
+[04:21:47Z–04:23:41Z] 一次性克隆实跑（/tmp/fh-review-chg010-a @ ddb3e59，Node v24.22.3，nproc=1）：
+$ cd tests/integration && npm ci && cd ../../services/api && npm ci && npm run build
+→ contract.generated.json: 26 operations, source cf2c2e5e570a…；构建后 git status --short 为空（生成物可重现，逐字节一致）。
+$ npm run test:contract → tests 4 / pass 4 / fail 0（生成物新鲜、覆盖全部操作、Ajv 接受全部示例并拒绝被破坏示例、参数校验边界）。
+$ npm run test:integration → tests 43 / pass 43 / fail 0，duration 66.2s，退出 0。
+IR9R-05（夹具收尾竞态）本次未触发：日志显示 fast shutdown 正常收尾，无假失败。
+集成用例标题比对：git show 7e7c8b2:evidence/task-001-integration.log 的 43 个 ✔ 标题与当前日志逐条相同（仅时长不同）。
+
+[04:24Z] 六份证据记录核对：
+- task-001|003|004-contract.json：spec_digest=650cdfa1…、code_digest=fd438e97…、timestamp=2026-12-11T11:57:09+08:00、exit_code=0。
+- task-001|003|004-integration.json：同摘要，timestamp=2026-12-11T11:58:10+08:00=日志 finished 时刻，exit_code=0。
+- id/layer/task/cases/command/output_path/exit_code 相对 7e7c8b2 逐字段未变；变化仅 spec_digest/code_digest/timestamp/environment/note。
+- task-001/003/004-contract.log 三份逐字节相同（共用一次运行）；integration.log 同；契约日志头记 /tmp/fh-clean @ 2abb344988b57（2abb344 全 SHA）。
+- 首跑失败日志 chg010-contract-attempt1-failed.log：started 2026-12-11T11:51:23+08:00，tests 4 / pass 3 / fail 1，
+  失败项「运行时 Ajv 接受契约全部示例」报 listIndicators 200 示例 page 被拒 must be object（examples 内为裸值、缺 value 包裹），
+  CONTRACT_EXIT=1——与证据 note、changes/010 §8/§9 的描述相符。
+- TASK-001 note 的 CHG-010 句（2abb344、650cdfa1…、fd438e97…、4/4、43/43、首跑 3/4、范围内唯一变化=contract.generated.json）逐项属实；
+  TASK-003/004 note 同。TASK-001/003/004 均如实写明「独立审查记录另行换绑（第十三/六/五轮）待出」。
+- 五份 Android/设备运行记录（task-002/005-integration-t6、task-006-integration、task-007/008-device）相对 2abb344 仅 note+spec_digest 变化。
+
+[04:25Z] 逐项 4：门禁与文档（主仓 @ ddb3e59）：
+$ python3 tools/check_specs.py → exit 1，共 22 行 FAIL，无其他类别：
+  证据规约快照过期 ×16（8 份独立审查记录 × 每任务 evidence() 两次调用）：TASK-001~008 各 2 行；
+  缺当前代码证据 ×6：TASK-001/003/004 各 2 行（其 review 记录绑旧代码摘要 0ffddea6… ≠ 当前 fd438e97…）。
+  8 份记录全部绑定 f5766001ea16…：task-001-review-12、task-002-review-10、task-003-review-5、task-004-review-4、
+  task-005-review-chg009、task-006-review-2、task-007-review、task-008-review（tasks.json evidence 指针所指向的当前独立审查层）。
+  中间摘要值绑定核对：424c7ba1…/e7443698…/bae697a3… 未出现在任何 evidence/*.json 或就绪记录顶层绑定，只在就绪记录 history
+  与 changes/010 §7、evidence/README 的溯源文字中出现（documentation，非绑定）。
+$ python3 tools/tests/test_check_specs.py → Ran 36 tests, FAILED (failures=1)；失败项为 test_baseline
+  （断言仓库副本 validate()==[]，其错误清单恰为上述 22 条中间态 FAIL）——与 IR8R-05 先例同型：换绑前 1 项失败属预期，非检查器缺陷。
+  其余 35 项通过。
+- changes/010 §7：650cdfa1…、21d9cda9…、中间值处置、SLC-006 两轮 ready、SLC-001/002 重绑复核——逐项属实。
+- changes/010 §8：两轮审查处置（IR6R-01~07 resolved、IR6R2-01~03）、SLC-001/002 附带结论覆盖到 e7443698…、其后两次换绑未经审查员复核
+  交 CHG-010 重绑核对、示例修正 3/4→修正、失败日志路径——与提交与文件实况一致；IR9R-05「本次重跑未触发」与我的复跑一致。
+- changes/010 §9：提交链一行漏列 5d5f045（见 IR10R-04）；门禁 FAIL 归类声明与实跑一致；EV-SPEC-013 待登记后重跑（申报中）。
+- evidence/README.md CHG-010 段：提交号、摘要前缀、数字（4/4、43/43、15+12+16=43、21→26 纯追加、5d5f045 首跑 3/4、八份审查记录绑 f5766001…）
+  逐项核对属实。
+
+[04:28Z] 清理：删除一次性克隆 /tmp/fh-review-chg010-a 与 /tmp/fh-rev-work 提取副本。
+主仓 git status --short 仅新增本报告两份产物（另见报告局限：并行 Android 审查员的未跟踪文件非本审查产物）。
+
+[04:33Z] 结束。
