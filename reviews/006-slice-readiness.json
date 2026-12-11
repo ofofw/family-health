@@ -95,12 +95,13 @@
     {
       "id": "IR6R2-01",
       "blocking": false,
-      "status": "open",
+      "status": "resolved",
       "severity": "info",
       "file": "specs/slices/006-search-and-trends.md:35；specs/contracts/openapi.json；specs/acceptance.json AC-615",
       "issue": "截断取舍的两个子分支（同起始日 id 较大者优先、未知日期最先截去）三处文本钉住，但没有用例的夹具使其成为决定性分支（1200 条组起始日互不相同；同日组只有 2 条且远离 1000 边界）。",
       "deferred_to": "TASK-010：集成用例在 AC-615 名下补边界夹具（第 1000/1001 条同起始日，或 >1000 条中含未知日期）；changes/010 §8 登记。",
-      "evidence": "reviews/006-slice-readiness-round2.md §5"
+      "evidence": "reviews/006-slice-readiness-round2.md §5；evidence/task-010-integration.json（AC-615）；reviews/011-slc006-implementation.md §B/§F（resolved）",
+      "resolution": "AC-615 用例改成决定性夹具：1200 个互不相同起始日 + 同日追加 + 两条未知日期，按 id 序列精确断言保留的最近 1000 条（094d77b 之前的实现批）；独立实现审查 M9（截断排序反转）变红。"
     },
     {
       "id": "IR6R2-02",
@@ -115,12 +116,13 @@
     {
       "id": "IR6R2-03",
       "blocking": false,
-      "status": "open",
+      "status": "resolved",
       "severity": "info",
       "file": "specs/slices/006-search-and-trends.md:41；specs/acceptance.json AC-609/AC-611",
       "issue": "followIndicator「资格撤销后同键重放 → 404」有定义无用例行使（AC-609 行使资格有效时的重放与取消后重放，AC-611 行使撤销后的全新操作）。",
       "deferred_to": "TASK-010：集成用例补「撤销资格后重放幂等键断言 404」；changes/010 §8 登记。",
-      "evidence": "reviews/006-slice-readiness-round2.md §5"
+      "evidence": "reviews/006-slice-readiness-round2.md §5；evidence/slc006-ir6r2-03-mutation-red.log；reviews/011-slc006-implementation.md §B/§F（resolved）",
+      "resolution": "AC-611 用例补「撤销资格后拿撤销前那次关注的幂等键重放 → 同样 404、不标 idempotency-replayed」（094d77b）；主代理变异（requirePatient 挪到重放判断之后 → 201）与独立审查 M12 均变红。"
     }
   ],
   "resolution_owner": "主代理",
@@ -175,6 +177,17 @@
       "timestamp": "2026-12-11T12:33:00+08:00",
       "verdict": "ready",
       "summary": "独立复核前两条主代理换绑条目，结论 ok（所审 ddb3e59）：db69c03 恰改 specs/slices.json、切片文件状态句与本记录指针三处，检出实算摘要 = bae697a3… 与第二轮审查员干跑预告逐字节一致；2abb344 的格式修正经剥离 examples 的 deep-equal、示例载荷归一化比较与包裹状态清点独立核实——恰 5 处裸值→value 包裹，与申报的五个操作/示例名一一对应，示例值未变，生成物 diff 恰 1 行 sourceSha256。本记录第 4 条 history 对格式修正的三个技术声称均成立，limitations 如实写明修正未经就绪审查员复核。未重评五个新操作的语义质量（两轮就绪审查已覆盖）。"
+    },
+    {
+      "spec_digest": "650cdfa116b236fa88104dfa1f1655bde58718f44e452ca4bc8086fbbbea8aed",
+      "task_definitions_digest": "21d9cda9bd14228c21f215298ca446ca32b2adbe3c9e7143144c6205a59db0e8",
+      "reviewer": "主代理（按独立实现审查员判定登记）",
+      "change": "CHG-010 实现批",
+      "verdict": "ready",
+      "report": "reviews/011-slc006-implementation.md",
+      "evidence": "evidence/slc006-implementation-review.log",
+      "timestamp": "2026-12-11T16:52:00+08:00",
+      "summary": "状态登记（规约未变）：延后到实现批的 IR6R2-01、IR6R2-03 由 TASK-010 实现（AC-615、AC-611 用例）处置，独立实现审查员判 resolved（变异 M9、M12 各自变红）。IR6R2-02 维持 open（info）。"
     }
   ],
   "limitations": "审查员两轮均只读：未修改受跟踪文件，未运行集成/设备/契约测试（本批零代码改动），未重建 contract.generated.json（TASK-009 范围），未跑 tools 自测；干跑模拟在 /tmp 一次性副本上做、已删除，模拟中的就绪记录为占位内容。审查员按任务书无会话记录访问权限，DEC-026 用户引文只做了 changes/010 §2 与 DEC-026 的文本互证，未对会话原文逐字复核（第一轮 Limitations 自述）。未验证识别正文在真实 OCR 供应商下的覆盖率（规约明文归 TASK-009 之后的验证）。IR6R2-01/03 两项 info 未闭合：截断取舍子分支与资格撤销后的同键重放 404 有定义无用例，延后到 TASK-010 集成用例补齐（changes/010 §8 登记）。SLC-006 的范围由 5 个新操作加细化的 listDocuments 组成；listDocuments 不带搜索条件时的行为仍由 SLC-002 的就绪记录认证。 契约示例格式修正（翻 ready 之后、同一收口批）由主代理执行，未经就绪审查员复核；独立复核见 CHG-010 重绑复核报告。 CHG-010 重绑复核结论（reviews/010-rebind.md，所审 ddb3e59）：两次换绑 ok；审查员未重评五个新操作的语义质量。"

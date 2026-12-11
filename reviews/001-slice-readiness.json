@@ -319,9 +319,10 @@
     {
       "id": "IR9R-05",
       "blocking": false,
-      "status": "open",
-      "evidence": "reviews/009-readiness-rebind.md D 与 Findings；changes/009 第 7 节",
-      "summary": "（info）集成夹具收尾竞态（CHG-009 首跑 42/43 的成因）：pg-pool 3.14.0 的 end() 在连接真正关闭前返回、embedded-postgres 的 stop() 发 SIGINT 快速关库、夹具 Pool 未挂 error 监听——未捕获异常被记到正在收尾的用例，只产生响亮的假失败（约 1/11），不会放过断言。加固延后到下一批触碰 tests/integration 时做：pool.on('error') 兜底 + 等连接关闭后再 pg.stop()（或核实 pg-pool 新版行为），带变红→复绿证明，届时 TASK-001/003/004 证据随代码摘要一并重取。"
+      "status": "closed",
+      "evidence": "reviews/009-readiness-rebind.md D 与 Findings；changes/009 第 7 节；reviews/011-slc006-implementation.md §C/§F（closed）；evidence/slc006-implementation-review.log",
+      "summary": "（info）集成夹具收尾竞态（CHG-009 首跑 42/43 的成因）：pg-pool 3.14.0 的 end() 在连接真正关闭前返回、embedded-postgres 的 stop() 发 SIGINT 快速关库、夹具 Pool 未挂 error 监听——未捕获异常被记到正在收尾的用例，只产生响亮的假失败（约 1/11），不会放过断言。加固延后到下一批触碰 tests/integration 时做：pool.on('error') 兜底 + 等连接关闭后再 pg.stop()（或核实 pg-pool 新版行为），带变红→复绿证明，届时 TASK-001/003/004 证据随代码摘要一并重取。",
+      "resolution": "harness.mjs 收尾加固（SLC-006 实现批 91f3d7a）：pool.on(error) 运行期间照旧抛出、仅收尾阶段降为 stderr 记录；控制连接等服务端确认本库无其他客户端连接后再关库（5s 超时兜底）。变红→复绿证明（Terminate 推后 300ms 探针：修复前 3/3 假失败、修复后 3/3 通过）留存 evidence/slc006-ir9r05-teardown-red.log / -green.log；独立实现审查员读 pg-pool 3.14.0 源码核实机理并独立复现红 3/3、绿 3/3，判 closed。"
     },
     {
       "id": "IR9R-06",
@@ -487,6 +488,17 @@
       "timestamp": "2026-12-11T12:33:00+08:00",
       "verdict": "rebind_ready",
       "summary": "CHG-010 重绑的独立复核（所审 ddb3e59）：SLC-001 切片文件相对 7e7c8b2 空 diff；四操作与其引用组件逐字节未变（对 openapi.json 按 operationId / schema 名 / 参数名逐对象结构化比较，不依赖行级 diff）；重绑触发因子核实为且仅为 SLC-006 批次（新增任务、listDocuments 搜索扩展、契约元数据），无行为条款需要重审。上一条主代理换绑条目的事实声称除一处操作名笔误（IR10R-01：getFamily 应为 getPatient，登记本轮时已更正）外全部属实。运行证据（干净检出 2abb344：契约 4/4、集成 43/43）经审查员在一次性克隆独立复跑一致。非阻断 IR10R-01/03/04 记在 evidence/task-001-review-13.json、IR10R-02 记在 evidence/task-003-review-6.json，均由主代理登记时按最小修法更正。"
+    },
+    {
+      "spec_digest": "650cdfa116b236fa88104dfa1f1655bde58718f44e452ca4bc8086fbbbea8aed",
+      "task_definitions_digest": "21d9cda9bd14228c21f215298ca446ca32b2adbe3c9e7143144c6205a59db0e8",
+      "reviewer": "主代理（按独立实现审查员判定登记）",
+      "change": "CHG-010 实现批",
+      "verdict": "ready",
+      "report": "reviews/011-slc006-implementation.md",
+      "evidence": "evidence/slc006-implementation-review.log",
+      "timestamp": "2026-12-11T16:52:00+08:00",
+      "summary": "状态登记（规约未变）：延后到下一批触碰 tests/integration 的 IR9R-05 已随 SLC-006 实现批加固并带红/绿证明，独立实现审查员复核判 closed。"
     }
   ],
   "resolution_owner": "主代理",
