@@ -1,7 +1,7 @@
 // 测试夹具：真实 PostgreSQL + services/api 构建产物。
 // 身份适配器与 SQL 种子都是测试夹具，只用于验证切片边界，不代表真实登录（DEC-005 未决）或真机验收。
 import EmbeddedPostgres from 'embedded-postgres';
-import { Pool } from 'pg';
+import { Client, Pool } from 'pg';
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -34,6 +34,24 @@ export function fixtureAuth(accounts) {
  * 识别端口与重复内容检测可注入（TASK-004）：缺省是 services/api 自带的确定性替身。
  * recognition/duplicateDetector 为测试替身对象，直接传入 buildApp。
  */
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+/** 等到本库没有其他客户端连接再继续；超时则如实记录并照常关库（不让收尾挂死）。 */
+async function waitOtherClientBackendsGone(control, timeoutMs = 5000) {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const { rows } = await control.query(
+      `select count(*)::int as n from pg_stat_activity where datname = current_database() and pid <> pg_backend_pid() and backend_type = 'client backend'`,
+    );
+    if (rows[0].n === 0) return;
+    if (Date.now() > deadline) {
+      process.stderr.write(`[harness] 收尾：${timeoutMs}ms 后仍有 ${rows[0].n} 条客户端连接未关闭，照常关库\n`);
+      return;
+    }
+    await sleep(20);
+  }
+}
+
 export async function startHarness({ recognition, duplicateDetector } = {}) {
   const port = 55000 + Math.floor(Math.random() * 4000);
   const dir = mkdtempSync(join(tmpdir(), 'fh-pg-'));
@@ -46,7 +64,15 @@ export async function startHarness({ recognition, duplicateDetector } = {}) {
   await pg.initialise();
   await pg.start();
   await pg.createDatabase('slc001');
-  const pool = new Pool({ host: '127.0.0.1', port, user: 'postgres', password: 'test', database: 'slc001', max: 16 });
+  const poolOptions = { host: '127.0.0.1', port, user: 'postgres', password: 'test', database: 'slc001' };
+  const pool = new Pool({ ...poolOptions, max: 16 });
+  // IR9R-05：池内空闲连接出错时 pg-pool 会 emit('error')，没有监听者就是未捕获异常。
+  // 运行期间照旧抛出（不吞产品或断言缺陷）；只有已进入收尾阶段的报错降为 stderr 记录。
+  let stopping = false;
+  pool.on('error', err => {
+    if (!stopping) throw err;
+    process.stderr.write(`[harness] 收尾阶段池内连接报错（已忽略）：${err.message}\n`);
+  });
   const client = await pool.connect();
   await migrate(client);
   client.release();
@@ -77,8 +103,17 @@ export async function startHarness({ recognition, duplicateDetector } = {}) {
       for (const id of accounts.values()) await h.pool.query('insert into accounts (id) values ($1) on conflict (id) do nothing', [id]);
     },
     async stop() {
+      stopping = true;
       await app.close();
+      // IR9R-05：pg-pool 3.14 的 end() 在连接真正关闭前就回调（_pulseQueue 的 ending 分支同步清空 _clients）。
+      // 若紧接着关库，embedded-postgres 的快速关库会杀掉还在处理 Terminate 的后端，连接报错成为无人处理的 error 事件 → 假失败。
+      // 这里用一条不属于池的控制连接，等服务端确认本库已无其他客户端连接后再关库。
+      const control = new Client(poolOptions);
+      control.on('error', err => process.stderr.write(`[harness] 收尾阶段控制连接报错（已忽略）：${err.message}\n`));
+      await control.connect();
       await pool.end();
+      await waitOtherClientBackendsGone(control);
+      await control.end();
       await pg.stop();
       rmSync(dir, { recursive: true, force: true });
       rmSync(storageRoot, { recursive: true, force: true });

@@ -3,9 +3,9 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "SLC-001/SLC-002 契约与集成测试：真实 PostgreSQL（embedded-postgres）+ services/api 构建产物。身份与数据库夹具仅用于验证切片边界，不代表真实登录验收。",
+  "description": "SLC-001/SLC-002/SLC-006 契约与集成测试：真实 PostgreSQL（embedded-postgres）+ services/api 构建产物。身份与数据库夹具仅用于验证切片边界，不代表真实登录验收。",
   "scripts": {
-    "test": "node --test --test-concurrency=1 contract.test.mjs slc001.test.mjs slc002.test.mjs slc002-review.test.mjs"
+    "test": "node --test --test-concurrency=1 contract.test.mjs slc001.test.mjs slc002.test.mjs slc002-review.test.mjs slc006-search.test.mjs slc006-pagetext.test.mjs slc006-indicators.test.mjs slc006-follows.test.mjs slc006-propagation.test.mjs"
   },
   "devDependencies": {
     "ajv": "^8.17.1",

@@ -3,7 +3,7 @@
 import type { PoolClient } from 'pg';
 import type { Queryable } from './repository.js';
 import type { FieldName, RecognitionStatus } from './documents.js';
-import type { RecognizedField, RecognizedObservation } from '../recognition/port.js';
+import type { RecognizedField, RecognizedObservation, RecognizedPage } from '../recognition/port.js';
 
 export type TaskStatus = 'queued' | 'processing' | 'complete' | 'partial' | 'failed';
 export type TaskFailure = 'recognition_unavailable' | 'source_unreadable' | 'document_deleted';
@@ -122,7 +122,7 @@ export type Completion = 'complete' | 'partial' | 'discarded';
 export async function completeTask(
   client: PoolClient,
   task: RecognitionTaskRow,
-  result: { fields: Partial<Record<FieldName, RecognizedField>>; observations: RecognizedObservation[]; partial: boolean },
+  result: { fields: Partial<Record<FieldName, RecognizedField>>; observations: RecognizedObservation[]; partial: boolean; pages?: RecognizedPage[] },
   requestedBy: string,
 ): Promise<Completion> {
   const doc = await client.query(`select d.id, d.status from documents d where d.id = $1 for update`, [task.documentId]);
@@ -157,6 +157,17 @@ export async function completeTask(
      from jsonb_to_recordset($10::jsonb) as x(name text, value text, unit text, range text, flag text, observed_on jsonb, page integer, confidence numeric)`,
     [task.documentId, candidate('patient'), candidate('date'), candidate('type'), candidate('institution'), status, task.familyId, task.id, requestedBy, JSON.stringify(rows)],
   );
+  // 识别正文（SLC-006，INV-007）：适配器提供 pages 时整体替换该资料此前的正文；未提供时原有正文不动
+  if (result.pages !== undefined) {
+    await client.query(`delete from document_page_texts where document_id = $1`, [task.documentId]);
+    await client.query(
+      `insert into document_page_texts (document_id, source_file_id, task_id, page, text)
+       select $1::uuid, x.source_file_id, $2::uuid, x.page, x.text
+       from jsonb_to_recordset($3::jsonb) as x(source_file_id uuid, page integer, text text)`,
+      // jsonb_to_recordset 按列名取键：这里的键必须是列名（source_file_id），不是端口的驼峰字段名
+      [task.documentId, task.id, JSON.stringify(result.pages.map(p => ({ source_file_id: p.sourceFileId, page: p.page, text: p.text })))],
+    );
+  }
   await client.query(`update recognition_tasks t set status = $2, completed_at = now() where t.id = $1`, [task.id, status]);
   return status;
 }

@@ -162,7 +162,7 @@ export async function completeIdempotency(q: Queryable, scope: IdemScope, status
   );
 }
 
-export type IdemResourceType = 'document' | 'upload_session';
+export type IdemResourceType = 'document' | 'upload_session' | 'indicator_follow';
 
 /** 把已完成的幂等键链接到所创建的资源：资源清除时据此把键记录墓碑化或一并清除。 */
 export async function linkIdempotencyResource(q: Queryable, scope: IdemScope, resourceType: IdemResourceType, resourceId: string): Promise<void> {
@@ -171,4 +171,18 @@ export async function linkIdempotencyResource(q: Queryable, scope: IdemScope, re
      on conflict (account_id, operation, family_id, key) do update set resource_type = excluded.resource_type, resource_id = excluded.resource_id`,
     [scope.accountId, scope.operation, scope.familyId, scope.key, resourceType, resourceId],
   );
+}
+
+/** 资源被删除（未走清除流程）时：把链接到它的幂等键记录墓碑化，再删链接。同键重放此后的结果是 404，不会重建资源。 */
+export async function tombstoneIdempotencyFor(q: Queryable, resourceType: IdemResourceType, resourceIds: string[]): Promise<number> {
+  if (resourceIds.length === 0) return 0;
+  const r = await q.query(
+    `update idempotency_keys k set status = 'tombstone', response_status = null, response_body = null
+      from resource_idempotency r
+      where r.account_id = k.account_id and r.operation = k.operation and r.family_id = k.family_id and r.key = k.key
+        and r.resource_type = $2 and r.resource_id = any($1::uuid[])`,
+    [resourceIds, resourceType],
+  );
+  await q.query(`delete from resource_idempotency where resource_type = $2 and resource_id = any($1::uuid[])`, [resourceIds, resourceType]);
+  return r.rowCount ?? 0;
 }

@@ -284,16 +284,29 @@ export async function documentRoutes(app: FastifyInstance, deps: DocumentDeps): 
       await requireMembership(client, familyId, accountId);
       const violations: Violation[] = [];
       const raw: Record<string, string | undefined> = {};
-      for (const name of ['patientId', 'unassigned', 'documentType', 'status', 'needsReview', 'includeDuplicates', 'cursor', 'pageSize'] as const) {
+      for (const name of ['patientId', 'unassigned', 'documentType', 'status', 'needsReview', 'includeDuplicates', 'q', 'dateFrom', 'dateTo', 'cursor', 'pageSize'] as const) {
         const v = single(q[name]);
         raw[name] = v;
         if (q[name] !== undefined && v === undefined) violations.push({ field: name, reason: 'invalid' });
-        else if (v !== undefined) violations.push(...validateParam('listDocuments', 'query', name, v));
+        // q 去除首尾空白后为空视为未传（DEC-027），不进契约校验；其余参数（含日期）的空串沿用既有约定：required
+        else if (v !== undefined && !(name === 'q' && v.trim() === '')) violations.push(...validateParam('listDocuments', 'query', name, v));
       }
       // 过滤患者必须属于本家庭，否则 404；patientId 与 unassigned=true 互斥
       if (raw.patientId && isUuid(raw.patientId) && !(await docs.patientBelongsToFamily(client, familyId, raw.patientId))) throw ApiError.notFound();
       if (raw.patientId !== undefined && raw.unassigned === 'true') violations.push({ field: 'unassigned', reason: 'invalid' });
       const pageSize = raw.pageSize === undefined ? 20 : raw.pageSize && /^(0|[1-9]\d*)$/.test(raw.pageSize) ? Number(raw.pageSize) : Number.NaN;
+      // 搜索（SLC-006，AC-601/604）：q 去除首尾空白后为空视为未传；日期须是真实日历日期且 dateFrom ≤ dateTo；回收站列表不接受搜索条件
+      const qTrimmed = raw.q === undefined ? null : raw.q.trim() || null;
+      const dateFrom = raw.dateFrom === undefined ? null : raw.dateFrom;
+      const dateTo = raw.dateTo === undefined ? null : raw.dateTo;
+      // 空串已由契约校验报 required，这里只查非空值的真实日历日期（同一字段不叠报两种 reason）
+      if (dateFrom !== null && dateFrom !== '' && !isCalendarDate(dateFrom)) violations.push({ field: 'dateFrom', reason: 'invalid' });
+      if (dateTo !== null && dateTo !== '' && !isCalendarDate(dateTo)) violations.push({ field: 'dateTo', reason: 'invalid' });
+      if (dateFrom !== null && dateTo !== null && isCalendarDate(dateFrom) && isCalendarDate(dateTo) && dateFrom > dateTo) violations.push({ field: 'dateFrom', reason: 'invalid' });
+      const search: docs.DocumentSearch | null = qTrimmed === null && dateFrom === null && dateTo === null ? null : { q: qTrimmed, dateFrom, dateTo };
+      if (search !== null && raw.status === 'deleted') {
+        for (const name of ['q', 'dateFrom', 'dateTo'] as const) if (raw[name] !== undefined) violations.push({ field: name, reason: 'invalid' });
+      }
       const filters = {
         status: raw.status ?? 'active',
         patientId: raw.patientId ?? null,
@@ -301,6 +314,7 @@ export async function documentRoutes(app: FastifyInstance, deps: DocumentDeps): 
         documentType: raw.documentType ?? null,
         needsReview: raw.needsReview === undefined ? null : raw.needsReview === 'true',
         includeDuplicates: raw.includeDuplicates === 'true',
+        ...(search ? { q: search.q, dateFrom: search.dateFrom, dateTo: search.dateTo } : {}),
       };
       const filterDigest = createHash('sha256').update(JSON.stringify(filters)).digest('hex');
       // 游标签名、绑定与有效期任一不符 → 统一 cursor invalid；只接受本操作的 v2 游标
@@ -310,7 +324,16 @@ export async function documentRoutes(app: FastifyInstance, deps: DocumentDeps): 
         c !== null && !Number.isNaN(Date.parse(c.upperBound)) && !Number.isNaN(Date.parse(c.last.k)) &&
         c.accountId === accountId && c.familyId === familyId && c.pageSize === pageSize && c.filter === filterDigest && c.exp >= Date.now();
       if (raw.cursor !== undefined && !cursorOk) violations.push({ field: 'cursor', reason: 'invalid' });
-      if (violations.length) throw ApiError.validation(violations);
+      // 同一字段可同时来自契约格式校验与日历校验：合并为一条（AC-606）
+      if (violations.length) {
+        const seen = new Set<string>();
+        throw ApiError.validation(violations.filter(v => {
+          const k = `${v.field}#${v.reason}`;
+          if (seen.has(k)) return false;
+          seen.add(k);
+          return true;
+        }));
+      }
       const p = await docs.listDocumentsPage(client, familyId, accountId, {
         status: filters.status as docs.DocumentStatus,
         patientId: filters.patientId,
@@ -321,6 +344,7 @@ export async function documentRoutes(app: FastifyInstance, deps: DocumentDeps): 
         pageSize,
         after: c && cursorOk ? { k: new Date(c.last.k), id: c.last.id } : null,
         upperBound: c && cursorOk ? new Date(c.upperBound) : null,
+        search,
       });
       const upper = c && cursorOk ? c.upperBound : p.upperBound.toISOString();
       const nextCursor = p.nextAfter
@@ -462,4 +486,11 @@ export async function documentRoutes(app: FastifyInstance, deps: DocumentDeps): 
     });
     return reply.status(result.status).send(result.body);
   });
+}
+
+/** 真实公历日期（YYYY-MM-DD）：不只依赖 Schema 的 format 注解。 */
+function isCalendarDate(s: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const t = Date.parse(`${s}T00:00:00Z`);
+  return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === s;
 }

@@ -7,6 +7,7 @@ import { bearerToken, type AuthAdapter, type VerifiedIdentity } from '../auth.js
 import { registerRoutes } from './routes.js';
 import { documentRoutes } from './documents.js';
 import { reviewRoutes } from './review.js';
+import { indicatorRoutes } from './indicators.js';
 import type { StoragePort } from '../storage/port.js';
 import { DeterministicStandIn } from '../recognition/standin.js';
 import { RecognitionExecutor } from '../recognition/executor.js';
@@ -135,5 +136,6 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   registerRoutes(app, { pool: deps.pool, cursorSecret: deps.cursorSecret });
   await app.register(documentRoutes, { pool: deps.pool, cursorSecret: deps.cursorSecret, storage: deps.storage });
   await app.register(reviewRoutes, { pool: deps.pool, executor, detector: deps.duplicateDetector ?? new DeterministicStandIn() });
+  await app.register(indicatorRoutes, { pool: deps.pool, cursorSecret: deps.cursorSecret });
   return app;
 }

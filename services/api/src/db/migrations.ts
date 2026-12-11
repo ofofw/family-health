@@ -257,6 +257,48 @@ export const MIGRATIONS: Migration[] = [
       create unique index duplicate_links_primary on duplicate_links (primary_document_id);
     `,
   },
+  {
+    version: 4,
+    name: 'slc006-page-texts',
+    sql: `
+      -- 识别正文（SLC-006，INV-007）：资料的派生数据，只以搜索片段出现，不经任何操作原样返回。
+      -- 同一次识别结果写回时整体替换该资料此前的正文；资料清除时级联清除，任务清除只解除引用。
+      create table document_page_texts (
+        document_id uuid not null,
+        source_file_id uuid not null,
+        task_id uuid references recognition_tasks(id) on delete set null,
+        page integer not null check (page >= 1),
+        text text not null,
+        updated_at timestamptz(3) not null default now(),
+        primary key (document_id, source_file_id, page),
+        foreign key (document_id, source_file_id) references document_sources(document_id, source_file_id) on delete cascade
+      );
+    `,
+  },
+  {
+    version: 5,
+    name: 'slc006-indicator-follows',
+    sql: `
+      -- 关注项（SLC-006，DEC-026）：账号私有的快捷入口，按（账号、患者、项目名、单位）唯一；只存选择，不复制读数。
+      create table indicator_follows (
+        id uuid primary key default gen_random_uuid(),
+        family_id uuid not null references families(id),
+        account_id uuid not null references accounts(id),
+        patient_id uuid not null references patients(id) on delete cascade,
+        name text not null check (char_length(name) between 1 and 120),
+        unit text check (unit is null or char_length(unit) between 1 and 40),
+        created_at timestamptz(3) not null default now()
+      );
+      -- 唯一约束把 null 视为互不相等，无单位的分组改用表达式索引保证唯一
+      create unique index indicator_follows_account_patient_group
+        on indicator_follows (account_id, patient_id, name, coalesce(unit, ''));
+      create index indicator_follows_patient on indicator_follows (patient_id);
+      -- 幂等键可链接到关注项：取消关注时把键记录墓碑化（同键重放 404，不重建）
+      alter table resource_idempotency drop constraint resource_idempotency_resource_type_check;
+      alter table resource_idempotency add constraint resource_idempotency_resource_type_check
+        check (resource_type in ('document', 'upload_session', 'indicator_follow'));
+    `,
+  },
 ];
 
 export async function migrate(client: PoolClient): Promise<number[]> {

@@ -1,4 +1,4 @@
-// 不透明游标：HMAC-SHA-256 签名，绑定 accountId、familyId、pageSize、排序键与首屏快照上界。
+// 不透明游标：HMAC-SHA-256 签名，绑定 accountId、familyId、pageSize、排序键，以及首屏过滤条件与快照上界（按操作而定）。
 // 篡改、跨账号/家庭、页大小不一致、过期均由调用方映射为 422 cursor invalid；游标内不含业务数据。
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
@@ -30,7 +30,19 @@ export interface CursorPayloadV2 {
   exp: number;
 }
 
-export type CursorPayload = CursorPayloadV1 | CursorPayloadV2;
+/** v3：listIndicators，排序键 (name, unit)，额外绑定 patientId；不设快照上界（后续页实时生效，AC-611）。 */
+export interface CursorPayloadV3 {
+  v: 3;
+  accountId: string;
+  familyId: string;
+  patientId: string;
+  pageSize: number;
+  /** 最后一项的排序键；unit 为 null 表示无单位分组。 */
+  last: { name: string; unit: string | null };
+  exp: number;
+}
+
+export type CursorPayload = CursorPayloadV1 | CursorPayloadV2 | CursorPayloadV3;
 
 /** 工程选择：契约只要求"过期游标返回 422"，未规定时长。 */
 export const CURSOR_TTL_MS = 24 * 60 * 60 * 1000;
@@ -72,7 +84,6 @@ function isCursorPayload(p: unknown): p is CursorPayload {
     typeof c.familyId !== 'string' ||
     typeof c.pageSize !== 'number' ||
     !Number.isInteger(c.pageSize) ||
-    typeof c.upperBound !== 'string' ||
     typeof c.exp !== 'number' ||
     typeof c.last !== 'object' ||
     c.last === null
@@ -81,6 +92,17 @@ function isCursorPayload(p: unknown): p is CursorPayload {
   }
   const last = c.last as Record<string, unknown>;
   if (c.v === 1) return typeof last.createdAt === 'string' && typeof last.id === 'string';
-  if (c.v === 2) return typeof c.filter === 'string' && /^[0-9a-f]{64}$/.test(c.filter) && typeof last.k === 'string' && typeof last.id === 'string';
+  if (c.v === 2) {
+    return typeof c.filter === 'string' && /^[0-9a-f]{64}$/.test(c.filter) && typeof c.upperBound === 'string' && typeof last.k === 'string' && typeof last.id === 'string';
+  }
+  if (c.v === 3) {
+    return (
+      typeof c.patientId === 'string' &&
+      typeof last.name === 'string' &&
+      last.name.length >= 1 &&
+      last.name.length <= 120 &&
+      (last.unit === null || (typeof last.unit === 'string' && last.unit.length >= 1 && last.unit.length <= 40))
+    );
+  }
   return false;
 }

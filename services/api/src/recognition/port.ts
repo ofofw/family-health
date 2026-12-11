@@ -58,9 +58,18 @@ export interface RecognizedObservation {
   confidence: number;
 }
 
+/** 识别正文的一页（SLC-006）：sourceFileId 与 page 必须落在该次输入的某个原件引用及其页段内。 */
+export interface RecognizedPage {
+  sourceFileId: string;
+  page: number;
+  text: string;
+}
+
 export interface RecognitionResult {
   fields: Partial<Record<FieldName, RecognizedField>>;
   observations: RecognizedObservation[];
+  /** 可选的逐页正文：适配器不提供时省略；提供时在写回候选的同一事务里整体替换该资料此前的正文。 */
+  pages?: RecognizedPage[];
   /** 适配器只处理了部分原件/页（例如某页不可读但其余正常）时为 true：任务与资料识别状态记为 partial。 */
   partial?: boolean;
 }

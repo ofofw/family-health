@@ -20,6 +20,8 @@ const FLAGS = new Set(['normal', 'low', 'high', 'abnormal']);
 const TYPES = new Set(['lab_report', 'imaging_report', 'health_check_report', 'outpatient_record', 'discharge_summary', 'prescription', 'other']);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const len = (v: unknown, max: number): v is string => typeof v === 'string' && v.length >= 1 && v.length <= max;
+/** 单页正文上限（码点）；超长视为适配器故障。 */
+export const MAX_PAGE_TEXT_CHARS = 20000;
 
 function isPartialDate(v: unknown): v is PartialDate {
   if (typeof v !== 'object' || v === null) return false;
@@ -30,8 +32,11 @@ function isPartialDate(v: unknown): v is PartialDate {
   return p.precision === 'year' && /^\d{4}$/.test(p.value);
 }
 
+/** 识别正文页校验的输入范围：每页必须落在某个原件引用及其页段内，同一页只出现一次。 */
+export type PageScope = Pick<RecognitionInput['sources'][number], 'sourceFileId' | 'pageFrom' | 'pageTo'>;
+
 /** 端口输出必须是契约内可表达的候选；不合规视为适配器故障（recognition_unavailable），不写入任何一行。 */
-export function resultViolations(result: RecognitionResult): string[] {
+export function resultViolations(result: RecognitionResult, sources: PageScope[] = []): string[] {
   const bad: string[] = [];
   const confidence = (c: unknown): boolean => typeof c === 'number' && c >= 0 && c <= 1 && Number.isFinite(c);
   const page = (p: unknown): boolean => Number.isInteger(p) && (p as number) >= 1;
@@ -55,6 +60,25 @@ export function resultViolations(result: RecognitionResult): string[] {
     if (!page(o.page)) bad.push(`observations[${i}].page`);
     if (!confidence(o.confidence)) bad.push(`observations[${i}].confidence`);
   });
+  if (result.pages !== undefined) {
+    if (!Array.isArray(result.pages)) bad.push('pages');
+    else {
+      const seen = new Set<string>();
+      result.pages.forEach((p, i) => {
+        if (typeof p !== 'object' || p === null) {
+          bad.push(`pages[${i}]`);
+          return;
+        }
+        const src = sources.find(s => s.sourceFileId === p.sourceFileId);
+        if (!src) bad.push(`pages[${i}].sourceFileId`);
+        if (!(Number.isInteger(p.page) && p.page >= (src?.pageFrom ?? 1) && p.page <= (src?.pageTo ?? 0))) bad.push(`pages[${i}].page`);
+        if (typeof p.text !== 'string' || [...p.text].length > MAX_PAGE_TEXT_CHARS) bad.push(`pages[${i}].text`);
+        const k = `${String(p.sourceFileId)}#${String(p.page)}`;
+        if (seen.has(k)) bad.push(`pages[${i}]`);
+        seen.add(k);
+      });
+    }
+  }
   return bad;
 }
 
@@ -134,7 +158,7 @@ export class RecognitionExecutor {
     let outcome: { ok: true; result: RecognitionResult } | { ok: false; reason: rec.TaskFailure };
     try {
       const result = await this.deps.port.recognize(input);
-      const bad = resultViolations(result);
+      const bad = resultViolations(result, input.sources);
       if (bad.length) {
         this.deps.log.warn({ taskId, violations: bad.slice(0, 20) }, 'recognition port returned invalid candidates');
         outcome = { ok: false, reason: 'recognition_unavailable' };
@@ -160,7 +184,9 @@ export class RecognitionExecutor {
         clean.date = { ...clean.date, value: { precision: dv.precision, value: dv.value } };
       }
       const cleanObs = observations.map(o => ({ ...o, observedOn: o.observedOn ? { precision: o.observedOn.precision, value: o.observedOn.value } : null }));
-      return rec.completeTask(client, t, { fields: clean, observations: cleanObs, partial: partial === true }, t.requestedBy);
+      // 正文（SLC-006）：与候选同一事务写入；PostgreSQL 文本不能含 NUL，适配器给出的 NUL 在这里去掉
+      const pages = outcome.result.pages === undefined ? undefined : outcome.result.pages.map(p => ({ sourceFileId: p.sourceFileId, page: p.page, text: p.text.replace(/\u0000/g, '') }));
+      return rec.completeTask(client, t, { fields: clean, observations: cleanObs, partial: partial === true, pages }, t.requestedBy);
     });
   }
 }

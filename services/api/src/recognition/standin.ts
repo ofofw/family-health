@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto';
 import { canonicalJson } from '../fingerprint.js';
 import type { FieldName, PartialDate } from '../db/documents.js';
-import type { DuplicateDetector, ObservationFlag, RecognitionInput, RecognitionPort, RecognitionResult, RecognizedField, RecognizedObservation, SourceDigest } from './port.js';
+import type { DuplicateDetector, ObservationFlag, RecognitionInput, RecognitionPort, RecognitionResult, RecognizedPage, RecognizedField, RecognizedObservation, SourceDigest } from './port.js';
 
 const DOCUMENT_TYPES = ['lab_report', 'imaging_report', 'health_check_report', 'outpatient_record', 'discharge_summary', 'prescription', 'other'] as const;
 const INSTITUTIONS = ['市第一人民医院', '中心医院', '大学第一附属医院', '区中医院', '社区卫生服务中心', '妇幼保健院'];
@@ -77,6 +77,28 @@ export function standInResult(sha256: string, pageCount: number, patients: { id:
   return { fields, observations };
 }
 
+/** 替身正文每页的收尾说明（非末页）。 */
+const PAGE_NOTE = '本页其余文字由识别替身生成，只用于固定契约与响应结构，不代表真实报告内容。';
+/** 末页备注栏：长度超过 60 个码点，使「标本编号」命中的搜索片段起点落在命中词之前。 */
+const PAGE_FILLER = '本页其余文字由识别替身生成，只用于固定契约、搜索片段与响应结构，不代表真实报告内容。以下为备注栏：请以医院出具的纸质报告为准，';
+
+/**
+ * 替身正文（SLC-006）：每页一段纯文本，由同一份摘要决定——机构、落在该页的观察值、页码，末页另有含摘要前 8 位（大写十六进制）
+ * 的标本编号。只用来固定搜索与片段的契约，不代表真实 OCR 输出。
+ */
+export function standInPages(input: RecognitionInput, result: RecognitionResult): RecognizedPage[] {
+  return input.sources.flatMap(s => {
+    const pages = s.pageTo - s.pageFrom + 1;
+    return Array.from({ length: pages }, (_, i) => {
+      const page = s.pageFrom + i;
+      const lines = [`${result.fields.institution ? String(result.fields.institution.value) : '未知机构'} 检验报告单`, `采样页码 ${page}/${pages}`];
+      for (const o of result.observations) if (o.page === page) lines.push(`${o.name} ${o.value}${o.unit ? ` ${o.unit}` : ''} 参考 ${o.referenceRange ?? '无'}`);
+      lines.push(page === s.pageTo ? `${PAGE_FILLER}标本编号 ${s.sha256.slice(0, 8).toUpperCase()} 报告结束` : PAGE_NOTE);
+      return { sourceFileId: s.sourceFileId, page, text: lines.join('\n') };
+    });
+  });
+}
+
 /**
  * 内容指纹（重复候选 similar_content 的首版判定）：对每份原件取替身结果里与页码、归属无关的内容
  * （日期、类型、机构候选与全部观察值）求摘要，再合并。不同字节只有在这些内容上完全一致时才会碰撞。
@@ -99,7 +121,8 @@ export class DeterministicStandIn implements RecognitionPort, DuplicateDetector 
   async recognize(input: RecognitionInput): Promise<RecognitionResult> {
     const first = input.sources[0];
     if (!first) return { fields: {}, observations: [] };
-    return standInResult(first.sha256, first.pageTo - first.pageFrom + 1, input.patients);
+    const result = standInResult(first.sha256, first.pageTo - first.pageFrom + 1, input.patients);
+    return { ...result, pages: standInPages(input, result) };
   }
 
   signature(sources: SourceDigest[]): string {

@@ -88,7 +88,18 @@ export type DocumentRow = {
   updatedBy: string;
   updatedAt: Date;
   needsReview: boolean;
+  match?: SearchMatch;
 } & Record<FieldName, FieldState>;
+
+/** 关键词命中（SLC-006，AC-602）：field 是实际命中的来源；snippet ≤ 200 码点；start 是命中词在 snippet 内的码点偏移。 */
+export interface SearchMatch {
+  field: 'title' | 'patient' | 'institution' | 'observation' | 'page_text';
+  snippet: string;
+  start: number;
+  /** 仅正文命中给出值；其余字段按契约为 null（键总是出现）。 */
+  sourceFileId: string | null;
+  page: number | null;
+}
 
 export interface DocumentSummary {
   id: string;
@@ -107,6 +118,8 @@ export interface DocumentSummary {
   createdAt: string;
   deletedAt: string | null;
   purgeAt: string | null;
+  /** 仅带关键词的列表返回。 */
+  match?: SearchMatch;
 }
 
 export interface SourceFileRow {
@@ -179,6 +192,7 @@ type DocumentRaw = FieldRaw & {
   deletedAt: Date | null; deletedBy: string | null; purgeAt: Date | null; restoredAt: Date | null; restoredBy: string | null;
   version: number; createdBy: string; createdAt: Date; updatedBy: string; updatedAt: Date;
   needsReview?: boolean;
+  match?: { field: string; snippet: string; start: number; sourceFileId: string | null; page: number | null } | null;
 };
 
 function needsReviewOf(d: DocumentRow): boolean {
@@ -219,6 +233,10 @@ function toDocumentRow(raw: DocumentRaw): DocumentRow {
     institution: field('institution'),
   };
   row.needsReview = raw.needsReview ?? needsReviewOf(row);
+  if (raw.match) {
+    // 契约要求 sourceFileId、page 总是出现：仅正文命中给值，其余为 null
+    row.match = { field: raw.match.field as SearchMatch['field'], snippet: raw.match.snippet, start: raw.match.start, sourceFileId: raw.match.sourceFileId ?? null, page: raw.match.page ?? null };
+  }
   return row;
 }
 
@@ -241,6 +259,7 @@ export function toSummary(r: DocumentRow): DocumentSummary {
     createdAt: iso(r.createdAt),
     deletedAt: r.deletedAt ? iso(r.deletedAt) : null,
     purgeAt: r.purgeAt ? iso(r.purgeAt) : null,
+    ...(r.match ? { match: r.match } : {}),
   };
 }
 
@@ -544,6 +563,8 @@ export interface DocumentPageInput {
   pageSize: number;
   after: { k: Date; id: string } | null;
   upperBound: Date | null;
+  /** 搜索条件（SLC-006，AC-601/604）；null 表示不带搜索的列表。 */
+  search: DocumentSearch | null;
 }
 
 export interface DocumentPage {
@@ -557,28 +578,136 @@ const DOCUMENT_LIST_FROM = `${DOCUMENT_FROM}
   where d.family_id = $1
     and exists (select 1 from memberships m where m.family_id = d.family_id and m.account_id = $2 and m.status = 'active')`;
 
-/** 在档按 (createdAt, id) 降序、回收站按 (purgeAt, id) 升序的 keyset 分页；首屏取 now() 为快照上界。 */
+/** 搜索条件（SLC-006）：q 为去除首尾空白后的字面子串（长度已由处理器校验）；日期为闭区间端点（YYYY-MM-DD），null 表示该端不限。 */
+export interface DocumentSearch {
+  q: string | null;
+  dateFrom: string | null;
+  dateTo: string | null;
+}
+
+const isMonthEnd = (d: string): boolean => Number(d.slice(8, 10)) === new Date(Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)), 0)).getUTCDate();
+
+/** 日期区间按精度展开（AC-604）：日精度按 ISO 字符串比较；月/年精度换成整月/整年序号，只有整体落在区间内才命中。 */
+export interface DateBounds {
+  dayFrom: string;
+  dayTo: string;
+  monthFrom: number;
+  monthTo: number;
+  yearFrom: number;
+  yearTo: number;
+}
+export function dateBounds(s: DocumentSearch): DateBounds {
+  const ym = (d: string) => Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7)) - 1;
+  return {
+    dayFrom: s.dateFrom ?? '0000-00-00',
+    dayTo: s.dateTo ?? '9999-99-99',
+    monthFrom: s.dateFrom ? ym(s.dateFrom) + (s.dateFrom.slice(8, 10) === '01' ? 0 : 1) : -1e9,
+    monthTo: s.dateTo ? ym(s.dateTo) - (isMonthEnd(s.dateTo) ? 0 : 1) : 1e9,
+    yearFrom: s.dateFrom ? Number(s.dateFrom.slice(0, 4)) + (s.dateFrom.slice(5) === '01-01' ? 0 : 1) : -1e9,
+    yearTo: s.dateTo ? Number(s.dateTo.slice(0, 4)) - (s.dateTo.slice(5) === '12-31' ? 0 : 1) : 1e9,
+  };
+}
+
+/** 关键词命中（AC-602）：五类来源按优先级并列取第一条；start 是命中词在该来源文本中的码点偏移（0 起），-1 表示未命中。
+ *  大小写不敏感：关键词与来源文本都用数据库 lower() 小写后再比较（同一个函数作用于两侧，不依赖进程的区域设置）。
+ *  正文片段从命中词前最多 60 个码点起、总长不超过 200 个码点，片段内偏移同源计算；片段与偏移都基于原文。
+ *  自检：命中词必须原样落在 snippet 的 start 处（小写化若改变长度，偏移会漂移——此时按未命中处理，宁可漏报不可错报）。 */
+const LQ = '(select lq from k)';
+const MATCH_SQL = `(select jsonb_build_object('field', m.field, 'snippet', m.snippet, 'start', m.start, 'sourceFileId', m.source_file_id, 'page', m.page)
+  from (
+    select 1 as pri, 'title'::text as field, d.title as snippet, position(${LQ} in lower(d.title)) - 1 as start, null::uuid as source_file_id, null::integer as page
+    union all
+    select 2, 'patient'::text, p.display_name, position(${LQ} in lower(p.display_name)) - 1, null::uuid, null::integer
+      from patients p where p.id = d.patient_value and d.patient_status = 'confirmed'
+    union all
+    select 3, 'institution'::text, d.institution_value, position(${LQ} in lower(d.institution_value)) - 1, null::uuid, null::integer
+      where d.institution_status = 'confirmed'
+    union all
+    (select 4, 'observation'::text, o.name, position(${LQ} in lower(o.name)) - 1, null::uuid, null::integer
+      from observations o where o.document_id = d.id and o.status = 'confirmed' and position(${LQ} in lower(o.name)) > 0
+      order by o.page nulls last, o.created_at, o.id limit 1)
+    union all
+    (select 5, 'page_text'::text, substr(t.text, s.from, 200), position(${LQ} in lower(t.text)) - s.from, t.source_file_id, t.page
+      from document_page_texts t
+      join document_sources ds on ds.document_id = t.document_id and ds.source_file_id = t.source_file_id and t.page between ds.page_from and ds.page_to
+      cross join lateral (select greatest(position(${LQ} in lower(t.text)) - 60, 1) as from) s
+      where t.document_id = d.id and position(${LQ} in lower(t.text)) > 0
+      order by ds.page_from, t.source_file_id, t.page limit 1)
+  ) m
+  where m.start >= 0 and lower(substr(m.snippet, m.start + 1, char_length(${LQ}))) = ${LQ}
+  order by m.pri limit 1) as "match"`;
+
+/** 日期区间（占位 $o–$o+6：日/月/年的起止与「是否给定任一端」）：任一端给定后，未知日期与区间外的日期都不命中。
+ *  只按日期筛选时走原查询，参数紧接列表参数（o=13）；带关键词时 $13 是关键词（o=14）。 */
+const dateFilterSql = (o: number): string => `(
+  not $${o + 6}::boolean or case d.date_value->>'precision'
+    when 'day' then (d.date_value->>'value') ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+      and (d.date_value->>'value') >= $${o}::text and (d.date_value->>'value') <= $${o + 1}::text
+    when 'month' then (d.date_value->>'value') ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'
+      and substr(d.date_value->>'value', 1, 4)::int * 12 + substr(d.date_value->>'value', 6, 2)::int - 1 between $${o + 2}::int and $${o + 3}::int
+    when 'year' then (d.date_value->>'value') ~ '^[0-9]{4}$'
+      and (d.date_value->>'value')::int between $${o + 4}::int and $${o + 5}::int
+    else false
+  end)`;
+/** 日期过滤参数：日/月/年的起止，末位是「是否给定任一端」——两端都未给时不筛日期（未知日期的资料照常列出）。 */
+const dateFilterArgs = (s: DocumentSearch): unknown[] => {
+  const b = dateBounds(s);
+  return [b.dayFrom, b.dayTo, b.monthFrom, b.monthTo, b.yearFrom, b.yearTo, s.dateFrom !== null || s.dateTo !== null];
+};
+
+/** 在档按 (createdAt, id) 降序、回收站按 (purgeAt, id) 升序的 keyset 分页；首屏取 now() 为快照上界。
+ *  不带搜索的查询保持原样；带关键词时先按全部条件与日期区间取候选，再由命中子查询过滤（AC-601）。 */
 export async function listDocumentsPage(q: Queryable, familyId: string, accountId: string, input: DocumentPageInput): Promise<DocumentPage> {
   const active = input.status === 'active';
   const key = active ? 'd.created_at' : 'd.purge_at';
-  const r = await q.query(
-    `with ub as (select cast(now() as timestamptz(3)) as t)
-     select ${DOCUMENT_COLUMNS}, ${NEEDS_REVIEW_SQL} as "needsReview", (select t from ub) as "upperBound"
-     ${DOCUMENT_LIST_FROM}
-       and d.status = $3
+  const s = input.search;
+  const search = s && (s.q !== null || s.dateFrom !== null || s.dateTo !== null) ? s : null;
+  const listArgs = [familyId, accountId, input.status, input.patientId, input.unassigned, input.documentType, input.needsReview, input.includeDuplicates, active ? input.upperBound ?? null : null, input.after?.k ?? null, input.after?.id ?? null, input.pageSize + 1];
+  const filters = `and d.status = $3
        and ($4::uuid is null or d.patient_value = $4)
        and (not $5::boolean or d.patient_value is null)
        and ($6::text is null or d.type_value = $6)
        and ($7::boolean is null or ${NEEDS_REVIEW_SQL} = $7)
        and ($8::boolean or not (${FOLDED_SQL}))
        and ($9::timestamptz is null or d.created_at <= $9)
-       and ($10::timestamptz is null or (${key}, d.id) ${active ? '<' : '>'} ($10::timestamptz, $11::uuid))
-     order by ${key} ${active ? 'desc' : 'asc'}, d.id ${active ? 'desc' : 'asc'}
+       and ($10::timestamptz is null or (${key}, d.id) ${active ? '<' : '>'} ($10::timestamptz, $11::uuid))`;
+  const order = `order by ${key} ${active ? 'desc' : 'asc'}, d.id ${active ? 'desc' : 'asc'}
+     limit $12`;
+  // 不带关键词：原查询（可追加日期区间）
+  if (search === null || search.q === null) {
+    const r = await q.query(
+      `with ub as (select cast(now() as timestamptz(3)) as t)
+     select ${DOCUMENT_COLUMNS}, ${NEEDS_REVIEW_SQL} as "needsReview", (select t from ub) as "upperBound"
+     ${DOCUMENT_LIST_FROM}
+       ${filters}
+       ${search ? `and ${dateFilterSql(13)}` : ''}
+     ${order}`,
+      search ? [...listArgs, ...dateFilterArgs(search)] : listArgs,
+    );
+    return toDocumentPage(r.rows as ListedRaw[], input, active);
+  }
+  // 带关键词：候选行先带全部过滤条件，再由命中子查询过滤
+  const r = await q.query(
+    `with ub as (select cast(now() as timestamptz(3)) as t), k as (select lower($13::text) as lq)
+     select x.* from (
+       select ${DOCUMENT_COLUMNS}, ${NEEDS_REVIEW_SQL} as "needsReview", (select t from ub) as "upperBound", ${MATCH_SQL}
+       ${DOCUMENT_LIST_FROM}
+       ${filters}
+       and ${dateFilterSql(14)}
+     ) x
+     where x."match" is not null
+     order by x."${active ? 'createdAt' : 'purgeAt'}" ${active ? 'desc' : 'asc'}, x.id ${active ? 'desc' : 'asc'}
      limit $12`,
-    [familyId, accountId, input.status, input.patientId, input.unassigned, input.documentType, input.needsReview, input.includeDuplicates, active ? input.upperBound ?? null : null, input.after?.k ?? null, input.after?.id ?? null, input.pageSize + 1],
+    [...listArgs, search.q, ...dateFilterArgs(search)],
   );
-  const upperBound = (r.rows[0]?.upperBound as Date | undefined) ?? new Date();
-  const all = r.rows.map(({ upperBound: _u, ...x }) => toDocumentRow(x as DocumentRaw));
+  return toDocumentPage(r.rows as ListedRaw[], input, active);
+}
+
+type ListedRaw = DocumentRaw & { upperBound: Date };
+
+function toDocumentPage(raw: ListedRaw[], input: DocumentPageInput, active: boolean): DocumentPage {
+  const upperBound = (raw[0]?.upperBound as Date | undefined) ?? new Date();
+  const all = raw.map(({ upperBound: _u, ...x }) => toDocumentRow(x));
   const rows = all.slice(0, input.pageSize);
   const last = rows[rows.length - 1];
   const lastKey = last ? (active ? last.createdAt : last.purgeAt) : null;

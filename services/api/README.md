@@ -12,11 +12,11 @@ npm ci                 # 安装（版本由 package-lock.json 锁定）
 npm run build          # 生成契约 + tsc → dist/
 npm run migrate        # 执行迁移（需 DATABASE_URL）；不随服务启动自动执行
 npm start              # 生产入口（见下）
-npm test               # build + 契约测试 + 集成测试（slc001 + slc002 + slc002-review，串行）
+npm test               # build + 契约测试 + 集成测试（slc001、slc002、slc002-review 与五个 slc006-*，串行）
 node dist/cli/purge.js # 回收站清除任务（需 DATABASE_URL、STORAGE_ROOT；由外部调度定期执行，可重复运行）
 ```
 
-集成测试在仓库 `tests/integration/`（独立 npm 包，先在那里 `npm ci`），用 embedded-postgres 启动真实 PostgreSQL，逐响应校验契约：`slc001.test.mjs` 覆盖 AC-001~AC-014，`slc002.test.mjs` 覆盖 AC-101/107/108/113/114/117/118 及会话状态机、游标，`slc002-review.test.mjs` 覆盖 AC-102/103/105/109/110/111/112/115/116/121、INV-007 删除解除关联及识别任务串行/重放/失败映射/重启恢复/处理顺序（识别端口与重复检测器经 `startHarness({ recognition, duplicateDetector })` 注入，闸门式假端口控制完成时机；只验证状态迁移与数据规则，**不代表真实 OCR 识别质量**）。身份与数据库状态由夹具构造——这是服务端集成层证据，不是真实登录或真机验收。
+集成测试在仓库 `tests/integration/`（独立 npm 包，先在那里 `npm ci`），用 embedded-postgres 启动真实 PostgreSQL，逐响应校验契约：`slc001.test.mjs` 覆盖 AC-001~AC-014，`slc002.test.mjs` 覆盖 AC-101/107/108/113/114/117/118 及会话状态机、游标，`slc002-review.test.mjs` 覆盖 AC-102/103/105/109/110/111/112/115/116/121、INV-007 删除解除关联及识别任务串行/重放/失败映射/重启恢复/处理顺序（识别端口与重复检测器经 `startHarness({ recognition, duplicateDetector })` 注入，闸门式假端口控制完成时机；只验证状态迁移与数据规则，**不代表真实 OCR 识别质量**）。 SLC-006 的五个文件共用 `slc006-fixture.mjs`：`slc006-search.test.mjs` 覆盖 AC-601~606 与 AC-104（查档搜索、片段与删除流转），`slc006-pagetext.test.mjs` 钉住逐页正文的写入、替换与 20000 码点上限，`slc006-indicators.test.mjs` 覆盖 AC-607/608/615 与 AC-106，`slc006-follows.test.mjs` 覆盖 AC-609~612，`slc006-propagation.test.mjs` 覆盖 AC-613/614（删除与改归属传播到搜索、指标与关注）。夹具收尾会等服务端确认连接全部关闭后再关库（IR9R-05）。身份与数据库状态由夹具构造——这是服务端集成层证据，不是真实登录或真机验收。
 
 ## 生产入口的硬约束
 
