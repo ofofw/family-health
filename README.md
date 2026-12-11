@@ -33,4 +33,4 @@ python3 -m unittest discover -s tools/tests -v
 
 服务端 SLC-001/SLC-002/SLC-006 的全部 26 个操作已由 TASK-001/003/004/009/010 实现并各有三层证据（夹具身份、本地目录存储、替身识别：不代表真实登录、真实 OCR 识别质量或真机）。Android 侧 TASK-002（SLC-001 客户端首切片）、TASK-005（批量收纳）、TASK-006（疑点核对）已按 DEC-022 的门槛（integration + independent_review）完成，三任务证据绑在同一代码摘要；设备运行六例全部通过，见 [TASK-007/008 验收报告](reviews/007-008-device.md)。DEC-003 已定为腾讯云；DEC-005（登录方式）、DEC-007（有效期）仍 open，不阻断本地实现与集成测试，但阻断真实部署；不得用测试认证替身证明真实登录已经验收。查档搜索、指标趋势与各自关注的服务端已实现（夹具身份、可编排识别端口：同样不代表真实登录或真实 OCR 识别质量），Android 客户端与设备验收未做，契约、用例与任务见 [SLC-006](specs/slices/006-search-and-trends.md)。其他功能先保持边界规约，轮到实现时再细化契约和用例。变更历史见 changes/。
 
-最近一次规约检查记录：[实际检查输出](evidence/baseline-check.log)与[快照记录](evidence/baseline-check.json)；规约摘要与检查器测试数以该记录为准（EV-SPEC-013，CHG-010 收口：八份独立审查记录换新，检查结果见所附日志）。工具链事实验证见 [toolchain-002](evidence/toolchain-002.json)。历史快照记录归档为 baseline-check-001~012。
+最近一次规约检查记录：[实际检查输出](evidence/baseline-check.log)与[快照记录](evidence/baseline-check.json)；规约摘要与检查器测试数以该记录为准（EV-SPEC-014，SLC-006 服务端收口：TASK-009 / TASK-010 转 done，五份独立审查记录换新，检查结果见所附日志）。工具链事实验证见 [toolchain-002](evidence/toolchain-002.json)。历史快照记录归档为 baseline-check-001~013。

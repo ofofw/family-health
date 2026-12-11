@@ -1,0 +1,15 @@
+{
+  "id": "EV-SPEC-013",
+  "layer": "spec_check",
+  "task": null,
+  "spec_digest": "650cdfa116b236fa88104dfa1f1655bde58718f44e452ca4bc8086fbbbea8aed",
+  "task_definitions_digest": "21d9cda9bd14228c21f215298ca446ca32b2adbe3c9e7143144c6205a59db0e8",
+  "code_digest": null,
+  "cases": [],
+  "command": "python3 tools/check_specs.py && python3 -m unittest discover -s tools/tests -v",
+  "exit_code": 0,
+  "output_path": "evidence/baseline-check.log",
+  "timestamp": "2026-12-11T12:48:09+08:00",
+  "environment": "Python 3.12.3 on Linux; no product service or device",
+  "note": "CHG-010 查档搜索与指标趋势：八份独立审查记录全部换新后的门禁及检查器自测（登记提交 c6b0e9c，工作区只差本记录的归档与新日志）。"
+}
