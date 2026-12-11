@@ -1,0 +1,161 @@
+{
+  "slice": "SLC-006",
+  "verdict": "ready",
+  "reviewer": "CHG-010 第二轮复审 claude-sonnet-5-5 via T3 delegate（独立于实现代理），verdict ready（reviews/006-slice-readiness-round2.md；所审 5524091：第一轮 IR6R-01~07 全部已解决，修订增量恰四文件且全部落在 SLC-006 自有文本，未引入新的语义不一致，未触碰共享语义、删除语义、费用与首版范围；3 项 info 非阻断 IR6R2-01~03；翻 ready 后的规约摘要经其干跑模拟预告，与本记录绑定值逐字节一致）；第一轮就绪审查 claude-sonnet-5-5 via T3 delegate（独立于实现代理），verdict ready（reviews/006-slice-readiness.md；所审 df94149：范围、行为、失败语义、契约与验收已写全并互相一致，26 个操作与「21+5」相符，搜索五类来源与片段双重约束无泄露通道，四个已登记不变量各有正反用例，需求映射全部 user_confirmed，DEC-026/027 归类恰当；7 项非阻断 IR6R-01~07，其中 medium 1）",
+  "spec_digest": "bae697a327c12e90dfff05fe0bf0c088137d8f959b62f622d75fe8f133a5749b",
+  "task_definitions_digest": "21d9cda9bd14228c21f215298ca446ca32b2adbe3c9e7143144c6205a59db0e8",
+  "scope": {
+    "operations": [
+      "listDocuments",
+      "listIndicators",
+      "getIndicatorResults",
+      "listFollows",
+      "followIndicator",
+      "unfollowIndicator"
+    ],
+    "invariants": [
+      "INV-001",
+      "INV-004",
+      "INV-007",
+      "INV-008"
+    ],
+    "note": "INV-009（重复资料折叠）由 SLC-002 主有，不列入 SLC-006 的不变量清单；本切片以 AC-605 行使（AC-605.invariants=[\"INV-009\"]），第一轮 IR6R-01 的最小修法。"
+  },
+  "findings": [
+    {
+      "id": "IR6R-01",
+      "blocking": false,
+      "status": "resolved",
+      "severity": "low",
+      "file": "specs/slices/006-search-and-trends.md:21；specs/slices.json；changes/010 §4；specs/acceptance.json AC-605",
+      "issue": "切片文件把重复资料折叠规则冠以 INV-009，但 slices.json 的 SLC-006 不变量清单、changes/010 §4 与 AC-605 三处均未标注，登记口径漂移。",
+      "resolution": "AC-605.invariants 加 INV-009；changes/010 §4 补句；切片 :21 注记「不变量由 SLC-002 主有，本切片以 AC-605 行使」。slices.json 的 SLC-006 不变量清单保持 001/004/007/008 未加 INV-009（INV-009 的 positive+negative 仍由 SLC-002 的 AC-115/116 承担）。第二轮核对已解决。",
+      "evidence": "reviews/006-slice-readiness-round2.md §1"
+    },
+    {
+      "id": "IR6R-02",
+      "blocking": false,
+      "status": "resolved",
+      "severity": "medium",
+      "file": "specs/slices/006-search-and-trends.md:27",
+      "issue": "识别正文规则 (a)「任务仍是该资料当前版本的任务」两读（最新一次发起未被取代 / 属于资料当前版本），与 SLC-002、AC-103「版本已前进仍写候选」的口径可能被实现为相反行为。",
+      "resolution": "重写为「写回门槛与候选完全相同（AC-103）：只核验资料在档——任务发起后资料版本即使已前进也照写；同资料同版本同时只有一个未完成任务；资料已删除或已清除时整个结果丢弃（任务 failed(document_deleted)）」。第二轮逐项对照 SLC-002 :21／AC-103／requestRecognition 描述核对一致。",
+      "evidence": "reviews/006-slice-readiness-round2.md §1"
+    },
+    {
+      "id": "IR6R-03",
+      "blocking": false,
+      "status": "resolved",
+      "severity": "low",
+      "file": "specs/slices/006-search-and-trends.md:35；specs/contracts/openapi.json IndicatorResults.truncated；specs/acceptance.json AC-615",
+      "issue": "「超过 1000 条只返回最近 1000 条」未定义保留端、未知日期与同起始日并列的取舍，AC-615 不可证伪。",
+      "resolution": "三处文本统一为「起始日最新者优先、起始日相同观察值 id 较大者优先、未知日期最先被截去，返回子集仍按原排序给出」；AC-615 给定增「第三个分组 1200 条起始日互不相同」，then 钉住「被截去的最早 200 条不在返回中」。子分支无用例使其成为决定性分支一事另记 IR6R2-01。",
+      "evidence": "reviews/006-slice-readiness-round2.md §1"
+    },
+    {
+      "id": "IR6R-04",
+      "blocking": false,
+      "status": "resolved",
+      "severity": "low",
+      "file": "specs/acceptance.json AC-609/AC-611/AC-612；specs/slices/006-search-and-trends.md:33",
+      "issue": "三条已定义失败语义没有任何 AC 行使：重放遇已取消关注 404、查询不存在的分组 404、listIndicators 游标不符 422。",
+      "resolution": "AC-609 补「取消关注后重放同一幂等键 → 404、不重建，关注列表不变」；AC-612 补「查询不存在的分组 → 404」；AC-611 补「他人账号签发的 listIndicators 游标 → 422」，切片 :33 同步补游标绑定句（该句的申报见 IR6R2-02）。",
+      "evidence": "reviews/006-slice-readiness-round2.md §1"
+    },
+    {
+      "id": "IR6R-05",
+      "blocking": false,
+      "status": "resolved",
+      "severity": "low",
+      "file": "changes/010-search-and-trends-spec.md §7",
+      "issue": "§7 留有 {{SPEC}}/{{TASKDEFS}} 占位符（IR8R-01 同类再现）。",
+      "resolution": "按审查员给出的收口顺序在翻 ready 之后填写最终摘要（本记录所在提交）：规约摘要 bae697a3…、任务定义摘要 21d9cda9…。changes/** 不在规约快照清单内，填写不使绑定失效。",
+      "evidence": "reviews/006-slice-readiness-round2.md §1；changes/010-search-and-trends-spec.md §7"
+    },
+    {
+      "id": "IR6R-06",
+      "blocking": false,
+      "status": "resolved",
+      "severity": "info",
+      "file": "specs/slices/006-search-and-trends.md:41",
+      "issue": "「同键重放返回首次结果」缺「先验证当前资格」限定（INV-008、x-idempotency.authorizationBeforeReplay=true），单读可能实现为撤销资格后重放仍回放 201。",
+      "resolution": "补「同键重放（先验证当前资格，INV-008）返回首次结果」。资格撤销后的同键重放仍无用例行使，另记 IR6R2-03。",
+      "evidence": "reviews/006-slice-readiness-round2.md §1"
+    },
+    {
+      "id": "IR6R-07",
+      "blocking": false,
+      "status": "resolved",
+      "severity": "info",
+      "file": "specs/acceptance.json AC-603/AC-616~620；specs/slices/006-search-and-trends.md:35；specs/contracts/openapi.json",
+      "issue": "(a) AC-603 的 operations 超出场景实际行使路径；(b) IndicatorResults 响应的 followedByCaller/followId 切片 getIndicatorResults 段未提；(c) AC-616~620 的 RQ-014 引用口径不一。",
+      "resolution": "(a) AC-603.operations 收窄为 listDocuments；(b) 切片与 openapi description 同步补「followedByCaller/followId 只反映调用账号自己的关注」；(c) AC-616→[RQ-001,RQ-007]、AC-619→[RQ-001,RQ-008]，五个 Android 用例口径统一，RQ-014 仍由 AC-405 承接。",
+      "evidence": "reviews/006-slice-readiness-round2.md §1"
+    },
+    {
+      "id": "IR6R2-01",
+      "blocking": false,
+      "status": "open",
+      "severity": "info",
+      "file": "specs/slices/006-search-and-trends.md:35；specs/contracts/openapi.json；specs/acceptance.json AC-615",
+      "issue": "截断取舍的两个子分支（同起始日 id 较大者优先、未知日期最先截去）三处文本钉住，但没有用例的夹具使其成为决定性分支（1200 条组起始日互不相同；同日组只有 2 条且远离 1000 边界）。",
+      "deferred_to": "TASK-010：集成用例在 AC-615 名下补边界夹具（第 1000/1001 条同起始日，或 >1000 条中含未知日期）；changes/010 §8 登记。",
+      "evidence": "reviews/006-slice-readiness-round2.md §5"
+    },
+    {
+      "id": "IR6R2-02",
+      "blocking": false,
+      "status": "resolved",
+      "severity": "info",
+      "file": "specs/slices/006-search-and-trends.md:33；changes/010-search-and-trends-spec.md §8",
+      "issue": "listIndicators 句尾「游标绑定账号、家庭、患者与页大小，不符或无效 422」为修订新增但主代理的处置清单未申报（修订本身核对无误，恰好补上 IR6R-04(c) 指出的切片侧缺口）。",
+      "resolution": "changes/010 §8 的处置记录补申报该句。",
+      "evidence": "reviews/006-slice-readiness-round2.md §5"
+    },
+    {
+      "id": "IR6R2-03",
+      "blocking": false,
+      "status": "open",
+      "severity": "info",
+      "file": "specs/slices/006-search-and-trends.md:41；specs/acceptance.json AC-609/AC-611",
+      "issue": "followIndicator「资格撤销后同键重放 → 404」有定义无用例行使（AC-609 行使资格有效时的重放与取消后重放，AC-611 行使撤销后的全新操作）。",
+      "deferred_to": "TASK-010：集成用例补「撤销资格后重放幂等键断言 404」；changes/010 §8 登记。",
+      "evidence": "reviews/006-slice-readiness-round2.md §5"
+    }
+  ],
+  "resolution_owner": "主代理",
+  "history": [
+    {
+      "spec_digest": "424c7ba1202037d3e241d6c693a7fbaf472d97dab417005c361298e74c9c4b0e",
+      "task_definitions_digest": "21d9cda9bd14228c21f215298ca446ca32b2adbe3c9e7143144c6205a59db0e8",
+      "reviewer": "claude-sonnet-5-5 via T3 delegate（独立于实现代理）",
+      "change": "CHG-010 第一轮",
+      "verdict": "ready",
+      "report": "reviews/006-slice-readiness.md",
+      "evidence": "evidence/slc-readiness-review-chg010.log",
+      "timestamp": "2026-12-11T10:57:52+08:00",
+      "summary": "SLC-006 首次就绪审查（所审 df94149）：0 阻断 / 7 非阻断（medium 1、low 4、info 2）。同批给出 SLC-001/SLC-002 重绑复核 rebind_ready（重绑触发因子核实为且仅为新增 TASK-009~012）。"
+    },
+    {
+      "spec_digest": "e744369815cf663d76435ad601c96645ac2b802fcd9c4c4a8a2f0cb3c6a1bfde",
+      "task_definitions_digest": "21d9cda9bd14228c21f215298ca446ca32b2adbe3c9e7143144c6205a59db0e8",
+      "reviewer": "claude-sonnet-5-5 via T3 delegate（独立于实现代理）",
+      "change": "CHG-010 第二轮",
+      "verdict": "ready",
+      "report": "reviews/006-slice-readiness-round2.md",
+      "evidence": "evidence/slc-readiness-review-chg010-round2.log",
+      "timestamp": "2026-12-11T11:31:18+08:00",
+      "summary": "按第一轮 IR6R-01~07 修订规约后的复审（所审 5524091；相对第一轮增量恰为 specs/slices/006、acceptance.json、openapi.json、changes/010 四文件）：七项全部已解决（IR6R-05 为收口时序处置）；修订对抗检查未发现新的两读或不一致，未触碰共享/删除/费用/首版范围语义，无需新的用户授权；SLC-001/SLC-002 维持 rebind_ready。新发现 3 项 info（IR6R2-01~03）。"
+    },
+    {
+      "spec_digest": "bae697a327c12e90dfff05fe0bf0c088137d8f959b62f622d75fe8f133a5749b",
+      "task_definitions_digest": "21d9cda9bd14228c21f215298ca446ca32b2adbe3c9e7143144c6205a59db0e8",
+      "reviewer": "主代理（翻 ready 后绑定）",
+      "change": "CHG-010 收口",
+      "verdict": "ready",
+      "timestamp": "2026-12-11T11:42:00+08:00",
+      "summary": "按第二轮收口顺序翻 SLC-006 为 ready：slices.json 的 status 改 ready 并加 review 指针，切片文件第 3 行状态句同步为 SLC-002 同款句式；相对第二轮所审摘要 e744369815cf663d76435ad601c96645ac2b802fcd9c4c4a8a2f0cb3c6a1bfde 的差异只有这两处状态翻转。实算摘要与第二轮审查员干跑模拟预告值（bae697a3…）逐字节一致，故其 ready 结论直接适用于本绑定；审查员未见过本记录文件（reviews/ 不入规约摘要）。"
+    }
+  ],
+  "limitations": "审查员两轮均只读：未修改受跟踪文件，未运行集成/设备/契约测试（本批零代码改动），未重建 contract.generated.json（TASK-009 范围），未跑 tools 自测；干跑模拟在 /tmp 一次性副本上做、已删除，模拟中的就绪记录为占位内容。审查员按任务书无会话记录访问权限，DEC-026 用户引文只做了 changes/010 §2 与 DEC-026 的文本互证，未对会话原文逐字复核（第一轮 Limitations 自述）。未验证识别正文在真实 OCR 供应商下的覆盖率（规约明文归 TASK-009 之后的验证）。IR6R2-01/03 两项 info 未闭合：截断取舍子分支与资格撤销后的同键重放 404 有定义无用例，延后到 TASK-010 集成用例补齐（changes/010 §8 登记）。SLC-006 的范围由 5 个新操作加细化的 listDocuments 组成；listDocuments 不带搜索条件时的行为仍由 SLC-002 的就绪记录认证。"
+}

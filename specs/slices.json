@@ -176,7 +176,7 @@
     {
       "id": "SLC-006",
       "title": "查档搜索与指标趋势",
-      "status": "specified",
+      "status": "ready",
       "requirements": [
         "RQ-001",
         "RQ-002",
@@ -223,7 +223,8 @@
         "AC-106"
       ],
       "blocking_decisions": [],
-      "path": "specs/slices/006-search-and-trends.md"
+      "path": "specs/slices/006-search-and-trends.md",
+      "review": "reviews/006-slice-readiness.json"
     }
   ]
 }
