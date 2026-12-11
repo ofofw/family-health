@@ -90,7 +90,7 @@ SLC-001/SLC-002 重绑：两轮就绪审查员的附带结论均为 rebind_ready
 
 ## 9. 当前文件快照及执行证据
 
-- 提交链：df94149（规约批次）→ bf818d0（第一轮审查归档）→ 5524091（规约修订）→ 81edd3d（第二轮审查归档）→ db69c03（SLC-006 翻 ready 与就绪记录）→ 5d5f045（生成物重生成）→ 2abb344（契约示例格式修正与生成物）→ ddb3e59（证据重绑，中间态）→ f1fadff（登记 Android 与设备侧五任务的增量审查，中间态：服务端三份待换）→ 本提交（登记服务端三任务增量审查与就绪重绑复核，八份审查记录全部换新）。
+- 提交链：df94149（规约批次）→ bf818d0（第一轮审查归档）→ 5524091（规约修订）→ 81edd3d（第二轮审查归档）→ db69c03（SLC-006 翻 ready 与就绪记录）→ 5d5f045（生成物重生成）→ 2abb344（契约示例格式修正与生成物）→ ddb3e59（证据重绑，中间态）→ f1fadff（登记 Android 与设备侧五任务的增量审查，中间态：服务端三份待换）→ c6b0e9c（登记服务端三任务增量审查与就绪重绑复核，八份审查记录全部换新）→ 本提交（收口：EV-SPEC-013 基线检查回填）。
 - 规约摘要 f5766001… → 650cdfa1…；任务定义摘要 9ef68f11… → 21d9cda9…。
 - 执行证据：干净检出 /tmp/fh-clean @ 2abb344（git status 干净）——构建后生成物逐字节未变；契约 4/4、集成 43/43，日志为 evidence/task-001、003、004 的 contract.log 与 integration.log；首跑失败（5d5f045，契约 3/4）日志 evidence/chg010-contract-attempt1-failed.log。Android 与设备运行证据只换规约摘要。
-- 门禁：ddb3e59 上 check_specs 报 22 FAIL，全部来自八份绑旧摘要的独立审查记录；f1fadff 换掉五份后剩 12 FAIL，全部来自 TASK-001/003/004 的三份旧审查记录（规约过期 + 代码不匹配，门禁对 done 任务重复校验故各报两遍）；本提交再换三份后 0 FAIL。EV-SPEC-013 基线检查（check_specs + 检查器自测 36 项）在本提交上重跑，数字在收口提交回填。
+- 门禁：ddb3e59 上 check_specs 报 22 FAIL，全部来自八份绑旧摘要的独立审查记录；f1fadff 换掉五份后剩 12 FAIL，全部来自 TASK-001/003/004 的三份旧审查记录（规约过期 + 代码不匹配，门禁对 done 任务重复校验故各报两遍）；c6b0e9c 再换三份后 0 FAIL。EV-SPEC-013 基线检查在 c6b0e9c 上重跑（2026-12-11T12:48:09+08:00）：check_specs PASS（SPEC 650cdfa1…、TASKDEF 21d9cda9…），检查器自测 36/36、132.4s、退出 0；记录为 evidence/baseline-check.json/.log，EV-SPEC-012 存档为 baseline-check-012.json/.log。
