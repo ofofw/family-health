@@ -94,3 +94,13 @@ SLC-001/SLC-002 重绑：两轮就绪审查员的附带结论均为 rebind_ready
 - 规约摘要 f5766001… → 650cdfa1…；任务定义摘要 9ef68f11… → 21d9cda9…。
 - 执行证据：干净检出 /tmp/fh-clean @ 2abb344（git status 干净）——构建后生成物逐字节未变；契约 4/4、集成 43/43，日志为 evidence/task-001、003、004 的 contract.log 与 integration.log；首跑失败（5d5f045，契约 3/4）日志 evidence/chg010-contract-attempt1-failed.log。Android 与设备运行证据只换规约摘要。
 - 门禁：ddb3e59 上 check_specs 报 22 FAIL，全部来自八份绑旧摘要的独立审查记录；f1fadff 换掉五份后剩 12 FAIL，全部来自 TASK-001/003/004 的三份旧审查记录（规约过期 + 代码不匹配，门禁对 done 任务重复校验故各报两遍）；c6b0e9c 再换三份后 0 FAIL。EV-SPEC-013 基线检查在 c6b0e9c 上重跑（2026-12-11T12:48:09+08:00）：check_specs PASS（SPEC 650cdfa1…、TASKDEF 21d9cda9…），检查器自测 36/36、132.4s、退出 0；记录为 evidence/baseline-check.json/.log，EV-SPEC-012 存档为 baseline-check-012.json/.log。
+
+## 10. 实现与验证（SLC-006 服务端：TASK-009 / TASK-010，2026-12-11）
+
+- 运行态：86d2018 把 TASK-009 / TASK-010 翻 in_progress（SLC-006 已 ready；阻断决策 DEC-004/010/012/026/027 均已采纳）。
+- 实现提交 91f3d7a（范围 services/api/ 与 tests/integration/）：listDocuments 的 q / dateFrom / dateTo 与 match（DEC-027：去首尾空白、≤120 码点、字面子串不区分字母大小写，匹配标题 > 患者称呼 > 机构 > 项目名 > 正文并给片段；日期按精度展开后完整落入才命中；搜索条件并入游标 filter 摘要）；识别结果可带逐页正文，作为派生数据写 page_texts（迁移 v4；同一次识别整体替换、单页上限 20000 码点、页码须落在该资料原件的引用页段内且同页唯一，否则任务 failed recognition_unavailable 一行不写；资料不在档时 failed document_deleted）；指标与关注五个操作（迁移 v5：按项目名 + 单位分组、仅日精度 latest、结果不翻页取 1001 判截断；关注按账号 + 患者 + 项目名 + 单位保存，每患者每账号上限 50，取消后幂等键墓碑化）。
+- 实现中发现并修复 1 处缺陷：指标结果「来源页」的原件子查询在多份原件覆盖同一页时触发标量子查询多行错误（503）。改为「覆盖该页的原件引用恰有一条时才给出来源」，由 AC-607 用例钉住（修复前该用例 503）。首版用 min(uuid) 不可行（PostgreSQL 无此聚合，42883），故用 case count(*) when 1 then (array_agg(...))[1] end。
+- 夹具收尾加固 IR9R-05（reviews/009-readiness-rebind.md 遗留）：pg-pool 3.14 的 end() 在连接真正关闭前回调，紧接 embedded-postgres 快速关库会偶发杀掉仍在处理 Terminate 的后端，无人监听的 error 事件把通过写成失败。harness.mjs 现在 pool.on(error) 兜底（运行期间照旧抛出，仅收尾阶段降为 stderr 记录），并用一条控制连接等服务端确认本库无其他客户端连接后再关库。变红→复绿证明在合入前的暂存副本上做：给 Client.prototype.end 加临时补丁把 Terminate 推后 300ms（保留完成语义），修复前 3/3 运行响亮失败（FATAL 57P01 terminating connection due to administrator command，文件级失败、无断言失败），修复后同一补丁下 3/3 通过、去掉补丁后通过；补丁未入库，修复代码与 91f3d7a 逐字节一致。日志 evidence/slc006-ir9r05-teardown-red.log / -green.log。
+- 执行证据（32bfd9f）：干净检出 /tmp/fh-clean @ 91f3d7a（运行前 git status 干净；构建后生成物逐字节未变，26 操作、sourceSha256 cf2c2e5e…）——契约 4/4、集成 68/68（slc001 14 + slc002 11 + slc002-review 18 + slc006-search 7 + slc006-pagetext 6 + slc006-indicators 6 + slc006-follows 4 + slc006-propagation 2；122.5s，日志无 FATAL）。TASK-009 / TASK-010 的 contract + integration 四份新记录登记；TASK-001/003/004 的六份运行记录重绑（SLC-001/SLC-002 的 43 项断言逐字未变且全部通过）。范围内代码摘要 fd438e97… → d2df4b14…（五任务 allowed_paths 相同，一次性干净检出上分别实算一致）。
+- 门禁：91f3d7a 上 18 FAIL（六份运行记录与三份独立审查记录绑旧代码摘要）；32bfd9f 重绑运行记录后 6 FAIL，余下全部来自 TASK-001/003/004 的三份旧审查记录（门禁对 done 任务重复校验故各报两遍，IR10A-01）。
+- 独立审查：待出（实现 + 运行证据 + 三任务换绑一并送审）。
