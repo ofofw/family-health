@@ -1,0 +1,100 @@
+SLC-006 第二轮增量审查操作日志（IR11I-01/02 修复复核 + 重取证据复核 + 文档更正核对）
+审查员：claude-sonnet-5-5 via T3 delegate（独立于实现代理 pi/glm-5.4）
+所审提交：6cca409b13080a5b600a195bbec5c15add71b737（主仓 HEAD）；增量范围 0caf6c0..6cca409
+开始：2026-12-12T06:38:06+08:00（一次性克隆建立）；机器 1 CPU，全程未并行任何两个 node/npm 进程；Node 在 /opt/node-v24.22.3-linux-x64/bin
+
+=== 0. 环境与范围 ===
+$ cd /workspace/t3dev/family-health && git log --oneline -12 && git status --short && git rev-parse HEAD
+→ HEAD 6cca409b13080a5b600a195bbec5c15add71b737；工作区干净（0caf6c0→5c86054→d20a811→6cca409）
+$ git diff --stat 0caf6c0..6cca409
+→ 31 files changed（d20a811：两份测试文件 + 变异日志；5c86054：第一轮报告与日志；6cca409：十份运行记录 + 两份第一轮审查记录 + 两份就绪记录 + changes/010 §10 与 evidence/README）
+$ git diff 91f3d7a..6cca409 -- services/api/src
+→ 空（实现源码自 91f3d7a 起未变，核实）
+$ git show --stat d20a811 → 仅 tests/integration/slc006-pagetext.test.mjs（+50/-11 段）、slc006-search.test.mjs（+34）、evidence/slc006-ir11i-01-02-mutations.log（+57）
+$ rm -rf /tmp/fh-review-slc006-r2 && git clone -q /workspace/t3dev/family-health /tmp/fh-review-slc006-r2 && git checkout -q 6cca409 && git rev-parse HEAD
+→ CLONE_OK 2026-12-12T06:38:06+08:00，HEAD=6cca409b13080a5b600a195bbec5c15add71b737
+
+=== 1. 静态核对（读主仓与克隆） ===
+- tests/integration/slc006-pagetext.test.mjs（d20a811 后）：「不合规正文」用例改为对象数组 cases + for (const c of cases)；五个子用例（页码越界 page=2>pageTo=1、同页重复两页 page=1、超过 20000 码点 5+20000=20005、来源 randomUUID、页码低于引用页段起点 page=1<pageFrom=2 [narrow 置 page_from=2,page_to=3]）各只违反一条规则；PT3-对照 合规对照组（own source、page 1、单页、短文本）断言 complete + observations 写入 + textsOf + 可搜；每条独立留存词、逐个断言 leaks 不可搜；textsOf deepEqual texts 数组；PT3-EDGE 改为 '字'.repeat(19994)+'结尾的目标词' = 恰 20000 码点（0caf6c0 时为 19990+6=19996，非恰 20000——d20a811 一并补准）。
+- services/api/src/recognition/executor.ts resultViolations（63~82 行）：sourceFileId ∈ sources（72-73）、page 为整数且 ≥pageFrom ≤pageTo（74）、单页 [...text].length ≤ MAX_PAGE_TEXT_CHARS=20000（75）、同页唯一 seen（66、76-78）——与五个子用例一一对应，M3/M3b/M4/M5/M5b 变异靶点确认。
+- services/api/src/db/documents.ts MATCH_SQL：' in lower(' 恰 8 处（618/620/623/627×2/630/633/634/637）= M1 靶点；'lower($13::text) as lq' 恰 1 处（691）= M1b 靶点。
+- tests/integration/slc006-search.test.mjs：新增 AC-601 大小写用例——五类来源（'CT Report ABC' 标题 / 患者 'Élodie Smith' / 机构 'Hôpital AMBROISE' / 项目 'Cholesterol Total' / 正文 'Kinase MB Index'）以大小写错位关键词命中，match 用 fieldMatch/textMatch（夹具 window() 独立重算片段与 start）；负例 'elodie'（去重音）与 'ＣＴ'（全角）不命中——只钉住字母大小写折叠，与 openapi SearchQuery description（「不区分字母大小写；不分词、不做全半角或模糊匹配」）、DEC-027(1)、切片 006:13 一致，未越界要求归一化。
+- evidence/slc006-ir11i-01-02-mutations.log：7 个变异体（M1/M1b/M3/M3b/M4/M5/M5b）全部变红；对照 14/14 绿；失败用例与首条断言逐轮记录（见下文第 4 节比对）。
+- specs/tasks.json：TASK-009 cases=AC-601~606,613,614,104（9 项）；TASK-010 cases=AC-607~612,615,106（8 项）；五任务 allowed_paths 均 ["services/api/","tests/integration/"]；TASK-001/003/004 evidence 指向 review-13/6/5（未动）；TASK-009/010 evidence 仅 contract+integration（第一轮审查记录确实未挂 tasks.json）。
+- evidence/task-009-review.json（4 findings：IR11I-01 high / 02 low / 03 low / 04 info，status 全 open、review_rounds [1]、code_digest 06193e59…、timestamp 2026-12-11T16:52:00+08:00）与 evidence/task-010-review.json（IR11I-03/04）逐字段与第一轮报告（reviews/011-slc006-implementation.md 发现清单）比对：文本忠实（压缩改写但事实与数字一致）。
+- reviews/001-slice-readiness.json：IR9R-05 status open→closed，evidence 追加 reviews/011 §C/§F 与审查日志，resolution 补写（加固内容 + 红/绿 3/3 + 审查员判 closed），history 追加一条「主代理（按独立实现审查员判定登记）」；reviews/006-slice-readiness.json：IR6R2-01/03 open→resolved（evidence 追加 task-010-integration / 变异日志 / reviews/011 §B/§F，resolution 补写决定性夹具与 M9/M12 变红），history 各追加一条；IR6R2-02 未动（open）。两份 diff 43 行全部为上述内容，无其他改动。
+- git diff 0caf6c0..6cca409 -- changes/010-search-and-trends-spec.md：9 行全部落在 §10（执行证据重取、第一轮审查、IR11I-01/02 修复叙述、变异证明与 IR11P-01、IR11I-03 更正、IR11I-04 维持 open、「第二轮增量审查：待出」）。
+- git diff 0caf6c0..6cca409 -- tests/integration/{slc001,slc002,slc002-review}.test.mjs harness.mjs package.json contract.test.mjs slc006-fixture.mjs → 空（换绑触发因子只有两份 slc006 测试文件，核实）。
+- 静态 test() 计数：slc001 15 / slc002 12 / slc002-review 16 / slc006-search 8 / slc006-pagetext 6 / slc006-indicators 6 / slc006-follows 4 / slc006-propagation 2（合计 69）。
+- evidence 目录：md5sum 十份日志——task-{001,003,004,009,010}-contract.log 五份同为 a4c98a166c2bd9ad2a197ac50beed2e6；task-{001,003,004,009,010}-integration.log 五份同为 4a2204bca1e30ee9660953edf9fb9526（同一次运行）。
+- 入库 task-009-integration.log：tests 69 / pass 69 / fail 0 / duration_ms 117701.905092（=申报 117.7s、note「约 118 秒」）；grep -ci fatal = 0；✔ 69 行；[pg] 时间 06:26:21 → 06:28:12（记录 timestamp 06:28:17 在其后，自洽）；contract.log：tests 4 / pass 4 / fail 0 / duration_ms 2997.13616（记录 timestamp 06:26:18 与集成 06:26:21 顺承，自洽）。
+- 入库 integration.log 的 69 个用例名（剥离耗时后）与本审查复跑输出逐字节相同（diff 为空）；69 个名字与八份测试文件静态 test() 名一一对应（每文件缺失=none），逐文件计数 15/12/16/8/6/6/4/2 三方互证（静态 + 日志归属 + 单文件复跑）。
+- 六份重绑记录（task-001/003/004 × contract/integration）与 0caf6c0 版本结构比对：键序未变、cases 未动、变化仅 code_digest/environment/timestamp/note 四键；note 编辑 ops 全部为三类：①关库信号链句就地更正（IR12I-01：新句「postmaster 收到 SIGINT（fast shutdown）后向各后端发 SIGTERM，…后端在处理 Terminate 前收到的是 SIGTERM」，与 IR12I-01 原发现「需区分 postmaster 接收 SIGINT 和后端接收 SIGTERM」一致）；②尾段重绑句就地更新（2026-12-11→12、测试补充 094d77b→094d77b/d20a811、@ 094d77b→@ d20a811、68/68→69/69、25 项→26 项）；③末尾追加「本次重绑同时更正上文关库信号链表述（IR12I-01…）。」；旧句其余逐字保留。
+- IR11P-01 全库检索：仅出现在 changes/010 §10（未入任何台账 JSON，与申报一致）。
+- TASK-001/003/004 三份旧审查记录（review-13/6/5）open findings 清单：TASK-001 IR9I-01、IR2-02、IR4-04、IR5-04、IR7I-03、IR11I-01（旧——切片 002 键记录措辞张力，与 SLC-006 的 IR11I-01 同号异物）、IR12I-01；TASK-003 IR3-03、IR3T-02、IR3-05、IR3T-04、IR3-08、IR3-09；TASK-004 IR4-05、IR4-06。本批未触碰（文件不在 6cca409 diff 内）。
+
+=== 2. 克隆复跑 ===
+$ export PATH=/opt/node-v24.22.3-linux-x64/bin:$PATH
+$ cd tests/integration && npm ci → exit 0（@embedded-postgres/linux-x64 postinstall 告警为安装脚本审批提示，无错误）
+$ cd ../../services/api && npm ci → exit 0；npm run build → exit 0（contract.generated.json: 26 operations, source cf2c2e5e570a…）；构建后 git status --short 为空（生成物可重现）
+$ npm run test:contract → exit 0；tests 4 / pass 4 / fail 0；duration_ms 3145.071509
+$ npm run test:integration → exit 0；tests 69 / pass 69 / fail 0 / cancelled 0 / skipped 0 / todo 0；duration_ms 115064.546493（墙钟 115.7s；证据申报 117.7s，同机单 CPU 负载差异）；grep -ci fatal = 0；✔ 69 行
+$ 门禁 python3 tools/check_specs.py → exit 1，恰 6 FAIL：「TASK-001 缺当前代码证据」×2、「TASK-003 缺当前代码证据」×2、「TASK-004 缺当前代码证据」×2（三份旧审查记录绑 fd438e97…，FAIL 消息不带文件名、done 任务重复报两遍 = IR10A-01 形态再现）
+$ 摘要实算：
+  python3 tools/check_specs.py --code-digest TASK-009 → 1e105241ab5ee1e5ba5a3e968c8fdc2e1a794c47f31f61025d65cce305ce0895
+  同命令 TASK-001 / TASK-003 / TASK-004 / TASK-010 → 五任务输出全部相同
+  SPEC（spec_digest）= 650cdfa116b236fa88104dfa1f1655bde58718f44e452ca4bc8086fbbbea8aed
+  TASKDEF（task_definitions_digest）= 21d9cda9bd14228c21f215298ca446ca32b2adbe3c9e7143144c6205a59db0e8
+  → 与十份记录绑定值逐字节一致
+
+=== 3. 单文件复跑（变异前的基线核对 + 终态还原确认） ===
+$ node --test ../../tests/integration/slc006-search.test.mjs → exit 0，tests 8 / pass 8 / fail 0（终态复跑）
+$ node --test ../../tests/integration/slc006-pagetext.test.mjs → exit 0，tests 6 / pass 6 / fail 0（终态复跑）
+（变异轮之间的还原重建见第 4 节；全部 7 轮 BUILD_EXIT=0，无 BUILD_FAIL 分支）
+
+=== 4. 变异独立重做（每轮：改源码 → npm run build → node --test 单文件 → git checkout -- 还原 → 下一轮重建；最后一轮后重建并复跑基线） ===
+[M1] documents.ts 8 处 ' in lower(' → ' in ('（grep -c = 8，全替换）
+  BUILD_EXIT=0；slc006-search：exit 1，tests 8 / pass 5 / fail 3
+  失败：AC-601 关键词匹配不区分字母大小写…、AC-605 重复资料的命中…、AC-104 搜索删除传播…
+  首条断言 AssertionError：标题：{"q":"ct report abc"}（slc006-search.test.mjs:106 经夹具 sameSet）
+  → 与入库变异日志 M1 完全一致（同 3 个失败用例、同首条断言）。RED ✓
+[M1b] documents.ts 'lower($13::text) as lq' → '$13::text as lq'（count=1）
+  BUILD_EXIT=0；slc006-search：exit 1，tests 8 / pass 5 / fail 3
+  失败：同 M1 的三个用例
+  首条断言 AssertionError：患者称呼（含拉丁大写字母 É）：{"q":"éLODIE sm"}
+  → 与入库日志 M1b 完全一致。RED ✓
+[M3] executor.ts 去页码上限：'p.page >= (src?.pageFrom ?? 1) && p.page <= (src?.pageTo ?? 0)' → 'p.page >= (src?.pageFrom ?? 1)'
+  BUILD_EXIT=0；slc006-pagetext：exit 1，tests 6 / pass 5 / fail 1
+  首条断言 AssertionError：页码越界：任务失败（slc006-pagetext.test.mjs:148）
+  → 与入库日志 M3 完全一致；证明 IR11I-01 修复后「页码越界」子用例真实行使目标规则（修复前 M3 全绿）。RED ✓
+[M3b] executor.ts 去页码下限：'Number.isInteger(p.page) && p.page >= (src?.pageFrom ?? 1) && p.page' → 'Number.isInteger(p.page) && p.page'
+  BUILD_EXIT=0；slc006-pagetext：exit 1，tests 6 / pass 5 / fail 1
+  首条断言 AssertionError：页码低于引用页段起点：任务失败
+  → 与入库日志 M3b 完全一致；证明 d20a811 新增的第五条子用例钉住 pageFrom 下限（该缺口系修后变异证明时新暴露）。RED ✓
+[M4] executor.ts '[...p.text].length > MAX_PAGE_TEXT_CHARS)' → '… > MAX_PAGE_TEXT_CHARS + 10)'
+  BUILD_EXIT=0；slc006-pagetext：exit 1，tests 6 / pass 5 / fail 1
+  首条断言 AssertionError：超过 20000 码点：任务失败
+  → 与入库日志 M4 完全一致（第一轮省略的 M4 本轮补齐）。RED ✓
+[M5] executor.ts 删同页唯一检查（'const seen = new Set<string>();' 与 k/seen.has/seen.add 三行）
+  BUILD_EXIT=0；slc006-pagetext：exit 1，tests 6 / pass 5 / fail 1
+  失败用例 = PT3「不合规正文」用例本身；断言 AssertionError：超时：任务 f6dff67a-7d86-4540-a7d0-6474b05ad05a 终态
+  测试日志内可见 [pg] ERROR: duplicate key value violates unique constraint "document_page_texts_pkey"
+  → 与入库日志 M5 一致（超时式变红）；IR11P-01 所述机理（校验被去掉后写入撞主键 → 完成阶段抛错 → 任务停在 processing → waitTask 超时）以主证据核实。RED ✓
+[M5b] executor.ts 'const src = sources.find(…)' → '… ?? ({ sourceFileId: p.sourceFileId, pageFrom: 1, pageTo: 1 })' 并删 'if (!src) bad.push(`pages[${i}].sourceFileId`);'
+  BUILD_EXIT=0；slc006-pagetext：exit 1，tests 6 / pass 5 / fail 1
+  断言 AssertionError：超时：任务 c84b8581-cbd7-47c9-a336-067bee13c380 终态
+  测试日志内可见 [pg] ERROR: insert or update on table "document_page_texts" violates foreign key constraint "document_page_texts_document_id_source_file_id_fkey"
+  → 与入库日志 M5b 一致（超时式变红 + FK 冲突）。RED ✓
+还原与终态：每轮 git checkout -- <file>；第 7 轮后 npm run build → exit 0，git status --short 为空；复跑 slc006-search 8/8、slc006-pagetext 6/6 全绿（基线复绿确认）。
+（主仓只读；七轮全部在克隆内做，未触碰主仓任何跟踪文件。）
+
+=== 5. 其余核对摘录 ===
+- 十份记录逐字段：spec_digest / code_digest 与实算一致；cases 与 tasks.json 定义一致（009 九项、010 八项、001 十四项、003 七项、004 十项）；exit_code 全 0；command 与环境描述一致；timestamp 带时区且与日志内 [pg] 时刻自洽（契约 06:26:18 → 集成 06:28:17；PG 06:26:21~06:28:12）；output_path 均存在；五份 integration.log、五份 contract.log 各自 md5 相同。
+- task-009-integration note：「slc001 15 项、slc002 12 项、slc002-review 16 项…与 slc006-* 26 项」= 69 ✓（IR11I-03 更正落地）；「69/69（exit 0，约 118 秒）」✓；IR11I-01/02 修复与变异叙述与两文件实况、入库变异日志一致；IR9R-05 叙述与 changes/010 §10 及第一轮 §C 一致。
+- evidence/README.md 末两段：「十份为同一次运行、逐字节相同」✓（md5）；用例拆分 15/12/16/8/6/6/4/2 ✓；「TASK-001/003/004 的三份审查记录仍绑 fd438e97…，第二轮增量审查后换绑」✓（门禁 6 FAIL 复现）。
+- changes/010 §10：「117.7s」✓；「26 操作、sourceSha256 cf2c2e5e…」✓（本审查构建输出同值）；「fd438e97… → 1e105241…」✓；「22 个文件」✓（git diff --stat 86d2018..91f3d7a = 22 files changed，14 改 + 8 新）；「实现源码自 91f3d7a 起未变」✓；「M5 / M5b 的变红方式…撞数据库唯一约束 / 外键后崩溃、任务停在 processing 直至用例超时」✓（日志内 pkey/FK 错误行）；「IR11I-04（info）维持 open」✓。
+- 全程无并行 node/npm 进程（单 CPU 约束遵守）。
+
+=== 终态 ===
+一次性克隆 /tmp/fh-review-slc006-r2 于 2026-12-12T06:51:41+08:00 删除，确认方式：ls /tmp/fh-review-slc006-r2 → "No such file or directory"。
+主仓结束态：git status --short 干净，随后仅新建 reviews/011-slc006-implementation-2.md 与 evidence/slc006-implementation-review-2.log 两份产物。

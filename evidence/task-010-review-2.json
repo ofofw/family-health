@@ -1,0 +1,61 @@
+{
+  "id": "EV-TASK-010-REVIEW-2",
+  "layer": "independent_review",
+  "task": "TASK-010",
+  "spec_digest": "650cdfa116b236fa88104dfa1f1655bde58718f44e452ca4bc8086fbbbea8aed",
+  "code_digest": "1e105241ab5ee1e5ba5a3e968c8fdc2e1a794c47f31f61025d65cce305ce0895",
+  "cases": [
+    "AC-607",
+    "AC-608",
+    "AC-609",
+    "AC-610",
+    "AC-611",
+    "AC-612",
+    "AC-615",
+    "AC-106"
+  ],
+  "command": "独立审查员在一次性克隆检出 6cca409：核实增量范围（git diff --stat；services/api/src 自 91f3d7a 起空 diff）；逐子用例对照 resultViolations 与夹具数据；npm ci ×2 → npm run build → npm run test:contract（4/4）→ npm run test:integration（69/69）；十份运行记录逐字段核对（日志 md5、时刻自洽、用例拆分三方互证）；7 轮变异（M1/M1b/M3/M3b/M4/M5/M5b，每轮 build → 单文件 node --test → 还原）；三个摘要与门禁实算。命令和结果见审查日志。",
+  "exit_code": 0,
+  "output_path": "evidence/slc006-implementation-review-2.log",
+  "timestamp": "2026-12-12T06:52:38+08:00",
+  "environment": "本地 Linux x86_64（1 CPU，全程串行）；只读静态核对，另在一次性克隆 /tmp/fh-review-slc006-r2（检出 6cca409，2026-12-12T06:51:41+08:00 删除，ls 确认不存在）实算三个摘要、完整执行构建 → 契约 → 集成测试并独立重做 7 轮变异；未在主仓运行 npm 或 build。",
+  "reviewer": "claude-sonnet-5-5 via T3 delegate",
+  "verdict": "ready",
+  "previous_review": "reviews/011-slc006-implementation.md",
+  "previous_record": "evidence/task-010-review.json",
+  "ledger_source": "reviews/011-slc006-implementation-2.md（G 遗留台账、发现清单与逐条处置）",
+  "carry_forward": "IR11I-03/04 沿袭自 evidence/task-010-review.json（第一轮），status/disposition 采用第二轮审查员交付的登记文本（review_rounds 记为 [1, 2]）。",
+  "findings": [
+    {
+      "id": "IR11I-03",
+      "severity": "low",
+      "blocking": false,
+      "status": "resolved",
+      "review_rounds": [
+        1,
+        2
+      ],
+      "title": "运行证据用例拆分数字不实（同 TASK-009 的 IR11I-03）",
+      "detail": "同 TASK-009：三处文档/note 已更正为实测 15/12/16（+slc006-* 8/6/6/4/2 = 69）。",
+      "recommendation": "无进一步动作。",
+      "evidence": "reviews/011-slc006-implementation.md IR11I-03、reviews/011-slc006-implementation-2.md §C/§E",
+      "disposition": "resolved（第二轮核实）：更正已落地并经实测互证。"
+    },
+    {
+      "id": "IR11I-04",
+      "severity": "info",
+      "blocking": false,
+      "status": "open",
+      "review_rounds": [
+        1,
+        2
+      ],
+      "title": "MATCH_SQL 的 lower() 自检在「小写化改变码点长度」的极端字符（如 İ）下偏移漂移 → 按未命中处理（宁漏报不错报）",
+      "detail": "维持 open，待下次触碰规约/实现时在 AC-601 名下入档。",
+      "recommendation": "同 TASK-009。",
+      "evidence": "reviews/011-slc006-implementation.md IR11I-04、reviews/011-slc006-implementation-2.md §G",
+      "disposition": "open（维持）。"
+    }
+  ],
+  "note": "第二轮增量独立审查（reviews/011-slc006-implementation-2.md，所审 6cca409，审查员 claude-sonnet-5-5 via T3 delegate，2026-12-12 06:38–06:52）：verdict ready、0 阻断、0 新增发现；核实范围与复跑记录见 evidence/task-009-review-2.json note。本任务无专属发现；共享的 IR11I-03 经核实 resolved，IR11I-04（属 TASK-009 的搜索）维持 open（info）。第一轮记录 evidence/task-010-review.json（绑 06193e59…）仅作追溯。编号提示：本台账的 IR11I-01~04 出自 reviews/011（SLC-006 实现审查），与 TASK-001 台账里出自其第十一轮审查的 IR11I-01（info，open，切片 002 澄清句措辞张力）同号异物；后续新发现项的编号须避开「审查文件序号 = 某任务轮次」的撞号。AC 状态仍为 specified（夹具身份，不代表真实登录或真实 OCR 识别质量）。审查局限见报告「局限」节。登记由主代理执行。"
+}

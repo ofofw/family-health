@@ -1,0 +1,106 @@
+{
+  "id": "EV-TASK-009-REVIEW-2",
+  "layer": "independent_review",
+  "task": "TASK-009",
+  "spec_digest": "650cdfa116b236fa88104dfa1f1655bde58718f44e452ca4bc8086fbbbea8aed",
+  "code_digest": "1e105241ab5ee1e5ba5a3e968c8fdc2e1a794c47f31f61025d65cce305ce0895",
+  "cases": [
+    "AC-601",
+    "AC-602",
+    "AC-603",
+    "AC-604",
+    "AC-605",
+    "AC-606",
+    "AC-613",
+    "AC-614",
+    "AC-104"
+  ],
+  "command": "独立审查员在一次性克隆检出 6cca409：核实增量范围（git diff --stat；services/api/src 自 91f3d7a 起空 diff）；逐子用例对照 resultViolations 与夹具数据；npm ci ×2 → npm run build → npm run test:contract（4/4）→ npm run test:integration（69/69）；十份运行记录逐字段核对（日志 md5、时刻自洽、用例拆分三方互证）；7 轮变异（M1/M1b/M3/M3b/M4/M5/M5b，每轮 build → 单文件 node --test → 还原）；三个摘要与门禁实算。命令和结果见审查日志。",
+  "exit_code": 0,
+  "output_path": "evidence/slc006-implementation-review-2.log",
+  "timestamp": "2026-12-12T06:52:38+08:00",
+  "environment": "本地 Linux x86_64（1 CPU，全程串行）；只读静态核对，另在一次性克隆 /tmp/fh-review-slc006-r2（检出 6cca409，2026-12-12T06:51:41+08:00 删除，ls 确认不存在）实算三个摘要、完整执行构建 → 契约 → 集成测试并独立重做 7 轮变异；未在主仓运行 npm 或 build。",
+  "reviewer": "claude-sonnet-5-5 via T3 delegate",
+  "verdict": "ready",
+  "previous_review": "reviews/011-slc006-implementation.md",
+  "previous_record": "evidence/task-009-review.json",
+  "ledger_source": "reviews/011-slc006-implementation-2.md（G 遗留台账、发现清单与逐条处置）",
+  "carry_forward": "IR11I-01~04 的条目沿袭自 evidence/task-009-review.json（第一轮，reviews/011-slc006-implementation.md）：title/detail/recommendation 与 status/disposition 采用第二轮审查员交付的登记文本（review_rounds 记为 [1, 2]）；IR11P-01 为第二轮新增（主代理在 changes/010 §10 申报的观察项，审查员核实收口）。",
+  "findings": [
+    {
+      "id": "IR11I-01",
+      "severity": "high",
+      "blocking": false,
+      "status": "resolved",
+      "review_rounds": [
+        1,
+        2
+      ],
+      "title": "slc006-pagetext「不合规正文」用例 for (const [name, plan] of cases.entries()) 解构错误，四个子用例（页码越界/同页重复/超过 20000 码点/来源异源）均未行使目标校验规则",
+      "detail": "第一轮发现：entries() 产出 [index, value]，plan 得到整个数组并被 ScriptedPort 原样当作识别结果返回 → resultViolations 在 result.fields.patient 抛 TypeError → 走崩溃→recognition_unavailable 路径；M3 全绿。第二轮复核：d20a811 改为对象数组 + for (const c of cases)，五个子用例（含新增「页码低于引用页段起点」，钉住修后变异证明中 M3b 存活所暴露的 pageFrom 下限缺口）各只违反一条规则并配同形状合规对照组 PT3-对照；PT3-EDGE 改为恰 20000 码点（0caf6c0 时为 19996，第一轮报告「恰 20000」一句在旧树上不准确，d20a811 已补准）。",
+      "recommendation": "（第一轮）改为 for (const [name, plan] of cases)，修后补跑 M3/M4/M5 同型变异确认变红；已按此执行。",
+      "evidence": "reviews/011-slc006-implementation.md IR11I-01、reviews/011-slc006-implementation-2.md §A 与变异检查表、evidence/slc006-ir11i-01-02-mutations.log、evidence/slc006-implementation-review-2.log（7 轮独立重做全部变红且逐轮与入库日志一致）",
+      "disposition": "resolved（第二轮核实）：修复有效，变异 M3/M3b/M4/M5/M5b 独立重做全部变红，断言独立于实现输出；无进一步动作。"
+    },
+    {
+      "id": "IR11I-02",
+      "severity": "low",
+      "blocking": false,
+      "status": "resolved",
+      "review_rounds": [
+        1,
+        2
+      ],
+      "title": "「按字面子串、不区分字母大小写匹配」（DEC-027(1)、openapi SearchQuery description）无用例钉住：全部查询与存储文本同大小写",
+      "detail": "第一轮发现：M1（MATCH_SQL 去掉全部 lower()，SQL 完好）slc006-search 7/7 全绿。第二轮复核：d20a811 在 AC-601 名下新增大小写用例——五类来源以大小写错位关键词命中，match 按原文给片段与 start（正文例 start=7），负例 elodie（去重音）与全角 ＣＴ 不命中，只折叠字母大小写、不越界要求归一化，与规约原文逐字一致。",
+      "recommendation": "（第一轮）在 AC-601 名下补一条大小写错位命中断言；已按此执行。",
+      "evidence": "reviews/011-slc006-implementation.md IR11I-02、reviews/011-slc006-implementation-2.md §B 与变异检查表、evidence/slc006-ir11i-01-02-mutations.log、evidence/slc006-implementation-review-2.log（M1/M1b 双向独立变红）",
+      "disposition": "resolved（第二轮核实）：M1/M1b 独立重做均变红（8/5/3，首条断言与入库日志一致）；用例边界（不做去重音/全半角归一化）由负例钉住；无进一步动作。"
+    },
+    {
+      "id": "IR11I-03",
+      "severity": "low",
+      "blocking": false,
+      "status": "resolved",
+      "review_rounds": [
+        1,
+        2
+      ],
+      "title": "运行证据用例拆分数字不实：changes/010 §10 与 evidence/README 写「slc001 14 + slc002 11 + slc002-review 18」，task-009-integration note 写 14/11/15（14+11+15+25=65≠68 自相矛盾）",
+      "detail": "第一轮实测 slc001 15 + slc002 12 + slc002-review 16（+slc006-* 25 = 68）。第二轮核实：三处均已更正为 15/12/16（slc006-* 8/6/6/4/2），与本审查三方互证（静态计数 + 日志用例名归属 + 单文件复跑）一致；总数 69/69、117.7s 均属实。",
+      "recommendation": "（第一轮）登记时更正两处文档与 note；已执行。",
+      "evidence": "reviews/011-slc006-implementation.md IR11I-03、reviews/011-slc006-implementation-2.md §C/§E（逐文件计数三方互证）",
+      "disposition": "resolved（第二轮核实）：changes/010 §10、evidence/README、task-009-integration note 数字与实测一致；无进一步动作。"
+    },
+    {
+      "id": "IR11I-04",
+      "severity": "info",
+      "blocking": false,
+      "status": "open",
+      "review_rounds": [
+        1,
+        2
+      ],
+      "title": "MATCH_SQL 的 lower() 自检在「小写化改变码点长度」的极端字符（如 İ）下偏移漂移 → 按未命中处理（宁漏报不错报）",
+      "detail": "实现有意取舍且注释已声明（services/api/src/db/documents.ts MATCH_SQL 注释）。本轮只触碰测试文件，新大小写用例不涉及该分支，维持 open。",
+      "recommendation": "下次触碰规约/实现时在 AC-601 名下补一条边界说明或断言，使取舍入档。",
+      "evidence": "reviews/011-slc006-implementation.md IR11I-04、reviews/011-slc006-implementation-2.md §G",
+      "disposition": "open（维持）：本批仅测试修复，不动其状态；待下次触碰规约/实现批次处理。"
+    },
+    {
+      "id": "IR11P-01",
+      "severity": "info",
+      "blocking": false,
+      "status": "resolved",
+      "review_rounds": [
+        2
+      ],
+      "title": "M5/M5b 的变红方式不是干净的 failed：校验被去掉后写入撞 document_page_texts_pkey / 外键，完成阶段抛错、任务停在 processing，用例以「超时：任务 … 终态」失败（主代理申报的观察项，原仅写在 changes/010 §10）",
+      "detail": "第二轮复核：独立重做 M5/M5b 复现超时式变红，且测试日志内直接可见 duplicate key … document_page_texts_pkey 与 violates foreign key constraint document_page_texts_document_id_source_file_id_fkey——机理属实；变异仍被捕获，不构成假通过。注意不对称：同页唯一与来源归属两条规则有 DB 约束兜底，页码区间与 20000 码点两条规则无 DB 兜底（PT3 用例为唯一防线，M3/M3b/M4 以干净断言失败变红已证明其有效）。",
+      "recommendation": "接受主代理立场（resultViolations 第一道防线、DB 约束第二道，不改实现）；登记时可在 disposition 保留「页码区间与 20000 码点无 DB 兜底」备忘（非文档必改项）。",
+      "evidence": "changes/010-search-and-trends-spec.md §10（IR11P-01 原始申报）、reviews/011-slc006-implementation-2.md §A/G 与变异检查表、evidence/slc006-implementation-review-2.log",
+      "disposition": "resolved（第二轮核实收口）：机理属实、无假通过、取舍成立；无进一步动作。备忘：页码区间与 20000 码点规则无 DB 兜底，PT3 用例为唯一防线。"
+    }
+  ],
+  "note": "第二轮增量独立审查（reviews/011-slc006-implementation-2.md，所审 6cca409，审查员 claude-sonnet-5-5 via T3 delegate，2026-12-12 06:38–06:52）：verdict ready、0 阻断、0 新增发现。审查员在一次性克隆独立重做 7 个变异（M1/M1b/M3/M3b/M4/M5/M5b）全部变红且逐轮与入库变异日志一致（第一轮省略的 M4/M5 本轮补齐）；完整复跑契约 4/4、集成 69/69（115.1s，无 FATAL）；十份运行记录逐字段核对一致（五份 contract.log、五份 integration.log 各自 md5 相同；用例拆分 15/12/16/8/6/6/4/2 三方互证）；五任务 CODE 与 SPEC/TASKDEF 实算一致。IR11I-01、IR11I-02、IR11I-03 经核实 resolved；IR11I-04 维持 open（info）；主代理申报的观察项 IR11P-01 经核实收口（不改实现）。findings 文本取自审查员交付的登记用 JSON，登记时更正两处、均未经审查员复核（审查员报告原文未改）：①笔误「第二轮融资核」→「第二轮复核」；②IR11I-01 detail「钉住第一轮 M3b 存活暴露的 pageFrom 下限缺口」→「钉住修后变异证明中 M3b 存活所暴露的 pageFrom 下限缺口」——M3b（去页码下限）是主代理在 d20a811 变异证明里新做的变异体，第一轮报告的变异检查表未列（其 C-2 行只说明 M4/M5 省略）。编号提示：本台账的 IR11I-01~04 出自 reviews/011（SLC-006 实现审查），与 TASK-001 台账里出自其第十一轮审查的 IR11I-01（info，open，切片 002 澄清句措辞张力）同号异物；后续新发现项的编号须避开「审查文件序号 = 某任务轮次」的撞号。第一轮报告「恰 20000 码点的接受侧用例」在 0caf6c0 上实为 19996 码点、d20a811 已改为恰 20000，第一轮追溯记录保留原文。本记录取代 evidence/task-009-review.json（第一轮，绑 0caf6c0 的代码摘要 06193e59…，仅作追溯）。AC 状态仍为 specified（夹具身份、可编排识别端口与临时目录存储，不代表真实登录或真实 OCR 识别质量）。审查局限见报告「局限」节。登记由主代理执行。"
+}
