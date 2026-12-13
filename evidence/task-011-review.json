@@ -1,0 +1,90 @@
+{
+  "id": "EV-TASK-011-REVIEW",
+  "layer": "independent_review",
+  "task": "TASK-011",
+  "spec_digest": "650cdfa116b236fa88104dfa1f1655bde58718f44e452ca4bc8086fbbbea8aed",
+  "code_digest": "c91149a21f9ec1db3516331160bab79a81b1b06e3056384edd4978475e9b83ed",
+  "cases": [
+    "AC-616",
+    "AC-617",
+    "AC-618",
+    "AC-619",
+    "AC-620"
+  ],
+  "command": "独立复核：/tmp 一次性克隆实算三项摘要与门禁；通读实现、契约、三层测试与三份证据日志；构建服务器一次性克隆（/home/fhdev/fh-rev-t11 @ fc3376c，已删）做 5 组变异（m1a/m1b/m2/m3/m4）。命令与关键输出见审查日志。",
+  "exit_code": 0,
+  "output_path": "evidence/task-011-review.log",
+  "timestamp": "2026-12-14T03:55:26+08:00",
+  "environment": "本机 Linux（无 JDK/SDK）：只读静态复核与一次性克隆（/tmp/fh-review-t11，审查结束已删）验证，所审代码 fc3376c、证据提交 b2aaa09；变异在构建服务器 root@1.15.62.20 的一次性克隆（fhdev 身份，JDK 17 / Android SDK 36 / Robolectric，FH_ROBOLECTRIC_REPO 腾讯云镜像）执行，每变异跑后 git checkout -- 还原，结束删克隆并清理 Gradle 守护进程，/home/fhdev/fh-android-work 全程未动（HEAD 与 status 复核不变）。未做真机/模拟器运行（设备验收在 TASK-012，DEC-022）。",
+  "reviewer": "claude-sonnet-5-5 via T3 delegate",
+  "verdict": "ready",
+  "findings": [
+    {
+      "id": "IR11A-01",
+      "severity": "minor",
+      "blocking": false,
+      "status": "open",
+      "title": "SearchViewModelTest.a_stale_response_is_discarded 未钉住「丢弃」分支（变异 m1a 全绿）",
+      "detail": "移除 search() 的 job?.cancel() 与 started!=generation 丢弃后该用例仍 7/7 绿。时序：MockResponse.setBodyDelay 只延迟 body、headers 即回，旧响应续体在 awaitUntil 的 advanceUntilIdle 中被排空（body.string() 在测试线程阻塞 400ms 时代次仍相等→应用旧列表），随后新查询整体覆盖 items——用例钉住「终态=新结果」，未钉住「晚到旧响应被丢弃、不打乱滚动位置」分支本身。实际风险有限：await() 的 invokeOnCancellation、覆盖路径与 loadMore 代次守卫俱在，AC-618 的 404 清空分支被 m1b 证明钉住。",
+      "recommendation": "下次触碰该用例时让旧响应的续体确定在新结果之后运行（如响应门控/手动放行），或增加「旧响应到达后不产生第二次 items 写入」的断言。",
+      "evidence": "evidence/task-011-review.log §5 m1a（命令、7/7 PASSED、时序复盘）；apps/android/core-api/src/main/kotlin/app/familyhealth/core/HttpFamilyApi.kt:148-159",
+      "disposition": "留待下次触碰 SearchViewModelTest 的批次；不影响当前验收结论。"
+    },
+    {
+      "id": "IR11A-02",
+      "severity": "info",
+      "blocking": false,
+      "status": "open",
+      "title": "无引用字符串 3+3 条；IR6-02/IR6-03 的「下次触碰一并处理」未在本批兑现",
+      "detail": "本批新增 indicator_group_result_gone、original_from_document、search_date_hide_action 三条字符串零引用；TASK-006 遗留的 review_confirmed、review_unknown、review_patient_required 仍零引用；IR6-03 的「更正数值」KDoc 仍错位（DocumentReviewScreen.kt:487 紧贴 490 行 Dismissal 声明）——本批触碰了该文件但其处置语（下次触碰 apps/android 代码的批次一并处理）未兑现。均不影响行为。",
+      "recommendation": "下批触碰 apps/android 时删除或注明保留原因、把 KDoc 挪到正确声明上方。",
+      "evidence": "evidence/task-011-review.log §7；evidence/task-006-review-3.json（IR6-02/03 原文）",
+      "disposition": "open 备查，并入下批触碰 apps/android 的改动。"
+    },
+    {
+      "id": "IR11A-03",
+      "severity": "minor",
+      "blocking": false,
+      "status": "open",
+      "title": "SearchViewModel.refreshInPlace 的 KDoc 与实现不符：注释称失败「只给错误行」，但 items 非空时界面不渲染 error",
+      "detail": "SearchScreen 的渲染分支只在 items 为空时显示 ErrorPanel；静默刷新失败（keepItemsOnError）把 error 写进状态但没有任何渲染点（LazyColumn 只有 search_updating 行与 moreError 行），用户得不到失败反馈。AC-616 只要求返回后位置与条件不丢，验收未违背；SearchViewModelTest.refresh_in_place_keeps_the_list_when_it_fails 是状态级断言，与实现一致，只是与 KDoc 措辞不符。",
+      "recommendation": "改注释为实际行为，或在列表顶部补一行可恢复的错误提示（下次触碰该文件的批次）。",
+      "evidence": "apps/android/app/src/main/kotlin/app/familyhealth/android/ui/search/SearchViewModel.kt:100-103；SearchScreen.kt:170-208",
+      "disposition": "open 备查；不阻断。"
+    },
+    {
+      "id": "IR11A-04",
+      "severity": "info",
+      "blocking": false,
+      "status": "open",
+      "title": "AC-617「失败不显示为没有结果」只有状态级覆盖，UI 级映射无用例行使",
+      "detail": "设备/排练用例不触发搜索请求失败；「error!=null 且无结果→ErrorPanel」与「无结果→search_empty 空态」的分支映射（SearchScreen.kt:171-179）没有被任何用例在失败场景下走过。两提示的文案来自共享组件 ErrorPanel 与 search_empty，映射本身 5 行、风险低；evidence note 对覆盖范围的表述（由 SearchViewModelTest 404 清空与刷新失败两例覆盖）与事实一致。",
+      "recommendation": "下批设备/排练用例在搜索页注入一次失败（如停服务）断言不出现空态文案。",
+      "evidence": "SearchScreen.kt:171-179；evidence/task-011-integration.json note 末段；evidence/task-011-review.log §4",
+      "disposition": "open 备查。"
+    },
+    {
+      "id": "IR11A-05",
+      "severity": "low",
+      "blocking": false,
+      "status": "open",
+      "title": "空态文案与验收/切片引文不一致：「还没有已确认的检查结果，无法按指标查看」vs「暂无已确认结果」",
+      "detail": "AC-619/AC-620 与切片 §失败语义均引用显示文案「暂无已确认结果」；实现为 indicators_empty「还没有已确认的检查结果，无法按指标查看」。语义一致（空态、不提供关注入口——AC-620 的另一半由分组列表为空时整个分区不存在保证，并有排练断言「我的关注」不出现），仅措辞偏离引文。",
+      "recommendation": "下次触碰文案时与验收引文对齐，或在规约侧注明引文为释义。",
+      "evidence": "apps/android/app/src/main/res/values/strings.xml:235；specs/slices/006-search-and-trends.md §失败语义；Slice006DeviceTest 排练断言",
+      "disposition": "open 备查；语义达成，不阻断。"
+    },
+    {
+      "id": "IR11A-06",
+      "severity": "minor",
+      "blocking": false,
+      "status": "open",
+      "title": "followIndicator 请求体契约缺口：openapi 无 requestBody、FollowCreate 零引用，服务端不拒绝多余字段（实现者申报属实）",
+      "detail": "独立证实实现者的申报：specs/contracts/openapi.json 的 followIndicator 操作只有 parameters+responses（无 requestBody），components.FollowCreate（additionalProperties:false、required=[name,unit]）零引用；services/api/src/http/contract.generated.json 的 operations.followIndicator.request=null，contract.ts validateBody() 对 request=null 直接返回 []，因此多余/缺型字段不拒绝；indicators.ts 直接读 body.name/body.unit，存在性与分组匹配由 groupPresence 业务校验兜底（name/unit 不符 422）。服务端行为宽松但与契约声明的严格性不符。属 TASK-010 范围（specs/contracts 与 services/api 不在 TASK-011 allowed_paths，本任务不得修）；TASK-011 客户端按契约正确发送（unit 显式 null，m3 变异证明被钉住）。",
+      "recommendation": "规约修订（CHG）给 followIndicator 补 requestBody 引用 FollowCreate，重新生成 contract.generated.json，重取 TASK-010 契约/集成证据；顺带核查其他无 requestBody 的写操作是否有同类缺口。",
+      "evidence": "grep requestBody specs/contracts/openapi.json（10 处均属其他操作）；services/api/src/http/contract.generated.json（request=null）；services/api/src/contract.ts:119-124；services/api/src/http/indicators.ts:190-216；evidence/task-011-review.log §3",
+      "disposition": "open，移交 TASK-010 台账；不阻断 TASK-011。"
+    }
+  ],
+  "note": "TASK-011 实现独立审查 ready（报告 reviews/012-android-implementation.md）。要点：三项摘要实算一致（SPEC 650cdfa1…、TASKDEF 21d9cda9…、CODE c91149a2…）；范围核对通过（fc3376c 对 specs/tasks.json 只改 TASK-011 status 为 in_progress，其余 26 文件在 allowed_paths 内）；契约一致性逐项成立（请求参数、本地校验按码点、响应严格复核、错误体映射、followIndicator 显式 unit=null 与幂等键、关注账号私有，无私造字段/默认值/状态/权限例外）；AC-616~620 逐条核对见报告 §4（覆盖性质逐格注明）；证据日志三份 HEAD/干净行、116 通过无跳过、[db] 增量、RESULT PASS 与 evidence JSON 逐项相符，运行器 UTF-8 修复与两处实现期修复经独立核证属实。变异 5 组：m1b（404 清空）、m2（原件页数来源）、m3（followIndicator 请求体 unit=null）、m4（可画点/不可比分区）红在预言处；m1a（AC-618 丢弃机制）未变红，如实记为 IR11A-01（用例钉住终态而非丢弃分支）。发现 6 条均非阻断：IR11A-01/02/03/04/05 留待下批触碰 apps/android 处理，IR11A-06 属 TASK-010（followIndicator 契约 requestBody 缺口，独立证实申报属实），移交 TASK-010 台账。局限：无真机/模拟器证据（TASK-012 承担 AC-405，大字号真机表现未经设备证据）；AC-617 失败分支与 AC-618 丢弃分支的覆盖缺口如实记录。登记由主代理执行；服务器与 /tmp 一次性克隆均已删除，主仓未改任何受跟踪文件。"
+}

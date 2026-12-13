@@ -1,0 +1,140 @@
+TASK-002/005/006/007/008 重绑（TASK-011 后）独立审查操作日志
+审查员：独立审查子代理（claude-sonnet-5-5 via T3 delegate），独立于实现代理
+开始：2026-12-14T03:36+08:00  结束：（见报告）
+所审：主仓 b2aaa09（工作区干净），代码 fc3376c；本仓只读（审查未改任何受跟踪文件）
+本机无 JDK/SDK：摘要与门禁在一次性克隆 /tmp/fh-rebind-t11（b2aaa09，审查结束已删）上实算；
+未重跑任何 Android / 设备测试（理由见报告「局限」节）
+============================================================================
+$ git clone <repo> /tmp/fh-rebind-t11 && git checkout b2aaa09
+  -> HEAD b2aaa09（b2aaa09），工作区状态: 0 个改动（应 0）
+
+$ python3 tools/check_specs.py --digest
+  650cdfa116b236fa88104dfa1f1655bde58718f44e452ca4bc8086fbbbea8aed
+
+$ python3 tools/check_specs.py --task-digest
+  21d9cda9bd14228c21f215298ca446ca32b2adbe3c9e7143144c6205a59db0e8
+
+$ python3 tools/check_specs.py --code-digest TASK-002
+  c91149a21f9ec1db3516331160bab79a81b1b06e3056384edd4978475e9b83ed
+$ python3 tools/check_specs.py --code-digest TASK-005
+  c91149a21f9ec1db3516331160bab79a81b1b06e3056384edd4978475e9b83ed
+$ python3 tools/check_specs.py --code-digest TASK-006
+  c91149a21f9ec1db3516331160bab79a81b1b06e3056384edd4978475e9b83ed
+$ python3 tools/check_specs.py --code-digest TASK-007
+  c91149a21f9ec1db3516331160bab79a81b1b06e3056384edd4978475e9b83ed
+$ python3 tools/check_specs.py --code-digest TASK-008
+  c91149a21f9ec1db3516331160bab79a81b1b06e3056384edd4978475e9b83ed
+$ python3 tools/check_specs.py --code-digest TASK-011
+  c91149a21f9ec1db3516331160bab79a81b1b06e3056384edd4978475e9b83ed
+$ python3 tools/check_specs.py（门禁现状）
+  exit=1
+  FAIL 行分布:
+      4 FAIL: TASK-002 缺当前代码证据
+      4 FAIL: TASK-005 缺当前代码证据
+      4 FAIL: TASK-006 缺当前代码证据
+      4 FAIL: TASK-007 缺当前代码证据
+      4 FAIL: TASK-008 缺当前代码证据
+
+$ git diff --stat 7e6fc4c fc3376c -- apps/android tests/android（TASK-011 增量，五任务 allowed_paths 相同）
+ tests/android/run-device.mjs                       |  18 +-
+ tests/android/run-integration.mjs                  |  29 +-
+ 26 files changed, 3949 insertions(+), 22 deletions(-)
+
+$ git diff --name-only 7e6fc4c fc3376c -- apps/android tests/android | wc -l
+  26 个文件
+
+$ git diff --name-only 7e6fc4c fc3376c（全量，含范围外）
+  apps/android/app/build.gradle.kts
+  apps/android/app/src/main/kotlin/app/familyhealth/android/ui/AppRoot.kt
+  apps/android/app/src/main/kotlin/app/familyhealth/android/ui/family/FamilyScreen.kt
+  apps/android/app/src/main/kotlin/app/familyhealth/android/ui/indicators/IndicatorViewModels.kt
+  apps/android/app/src/main/kotlin/app/familyhealth/android/ui/indicators/IndicatorsScreen.kt
+  apps/android/app/src/main/kotlin/app/familyhealth/android/ui/original/OriginalScreen.kt
+  apps/android/app/src/main/kotlin/app/familyhealth/android/ui/patient/PatientScreen.kt
+  apps/android/app/src/main/kotlin/app/familyhealth/android/ui/review/DocumentReviewScreen.kt
+  apps/android/app/src/main/kotlin/app/familyhealth/android/ui/search/SearchScreen.kt
+  apps/android/app/src/main/kotlin/app/familyhealth/android/ui/search/SearchViewModel.kt
+  apps/android/app/src/main/res/values/strings.xml
+  apps/android/app/src/test/kotlin/app/familyhealth/android/ui/indicators/IndicatorViewModelTest.kt
+  apps/android/app/src/test/kotlin/app/familyhealth/android/ui/original/OriginalScreenTest.kt
+  apps/android/app/src/test/kotlin/app/familyhealth/android/ui/search/SearchViewModelTest.kt
+  apps/android/app/src/test/resources/dot-3x2.png
+  apps/android/core-api/src/main/kotlin/app/familyhealth/core/DocumentApi.kt
+  apps/android/core-api/src/main/kotlin/app/familyhealth/core/InputValidation.kt
+  apps/android/core-api/src/main/kotlin/app/familyhealth/core/SearchModels.kt
+  specs/tasks.json
+  tests/android/README.md
+  tests/android/api/src/test/kotlin/app/familyhealth/api/IndicatorApiTest.kt
+  tests/android/api/src/test/kotlin/app/familyhealth/api/SearchApiTest.kt
+  tests/android/api/src/test/kotlin/app/familyhealth/api/SearchIntegrationTest.kt
+  tests/android/api/src/test/resources/report-2p.pdf
+  tests/android/device/src/main/kotlin/app/familyhealth/device/Slice006DeviceTest.kt
+  tests/android/run-device.mjs
+  tests/android/run-integration.mjs
+
+$ git diff 7e6fc4c fc3376c -- specs/ services/ tests/integration（服务端与规约应为空）
+1
+$ 旧 72 用例运行（evidence/task-006-integration.log，绑 6fa53977…）与新 116 用例运行（evidence/task-011-integration.log，绑 c91149a2…）的用例集比对
+  旧 72 例 / 新 116 例
+  旧有而新无（消失或改名）: 0 个
+  新有而旧无（新增）: 44 个
+
+$ 排练用例集（normal 与 large-font 逐用例一致）
+  两模式 7 例名单一致（Slice001 5 + Slice002 1 + Slice006 1）
+
+$ 排练与集成日志的 HEAD/干净行
+git: fc3376c153959de0cc9ce39c6d2aeb1a4984f3ed（工作区干净）
+  evidence/task-011-rehearsal-normal.log:git: fc3376c153959de0cc9ce39c6d2aeb1a4984f3ed（工作区干净）
+  evidence/task-011-rehearsal-large-font.log:git: fc3376c153959de0cc9ce39c6d2aeb1a4984f3ed（工作区干净）
+
+$ 旧设备记录所依赖的设备用例源文件在本批增量的改动（应为空 = 设备用例源零改动）
+  （以上无输出 = 零改动）
+$ 五任务现行审查记录的 open 发现与本批增量的交叠核查
+
+$ IR6-02 旧三条无引用字符串现状（review_confirmed / review_unknown / review_patient_required）
+  R.string.review_confirmed 引用数: 0
+  R.string.review_unknown 引用数: 0
+  R.string.review_patient_required 引用数: 0
+
+$ IR6-03 KDoc 错位现状（DocumentReviewScreen.kt，本批有触碰）
+ugrep: warning: apps/android/app/src/main/kotlin/app/familyhealth/android/ui/review/DocumentReviewScreen.kt: No such file or directory
+
+$ IR6T-01 固定索引定位现状（Slice002DeviceTest，本批未触碰）
+fatal: bad revision '7e6fc4c'
+0
+
+$ IR2-19/20 所指的 run-device.mjs adb/pm-path 与退出码打印路径在本批的改动行（只动了 [db] 断言与排练用例清单/夹具参数）
+fatal: bad revision '7e6fc4c'
+0
+  （以上计数 = adb/pm path/RESULT 相关改动行数，0 = 未触碰异常路径）
+
+$ IR5R-01/02 所指 Intake.kt 在本批的改动（应为空）
+fatal: bad revision '7e6fc4c'
+0
+$ 五任务现行审查记录的 open 发现与本批增量的交叠核查（续，工作目录 /workspace/t3dev/family-health）
+
+$ IR6-03 KDoc 错位现状（DocumentReviewScreen.kt，本批有触碰）
+487: * 更正数值：数值必填；单位、检查日期只在改动时提交（留空=清空）。确认后以人工值为准，并记录确认人与时间。
+488- */
+489-/** 待确认的驳回：字段候选（驳回后不再提出）或数值（重新识别时会再次提出），确认文案随之不同。 */
+490-private class Dismissal(val observation: Boolean, val action: () -> Unit)
+
+$ IR6T-01 固定索引定位现状（Slice002DeviceTest 本批改动行数）
+0
+
+$ IR2-19/20 所指 run-device.mjs 的 adb / pm path / RESULT 相关改动行数
+0
+
+$ IR5R-01/02 所指 Intake.kt 在本批的改动文件数
+0
+
+$ 本批触碰的旧屏幕改动均为追加式的证据：FamilyScreen / PatientScreen / DocumentReviewScreen / AppRoot 的删除行数
+  apps/android/app/src/main/kotlin/app/familyhealth/android/ui/family/FamilyScreen.kt: +12 −4
+  apps/android/app/src/main/kotlin/app/familyhealth/android/ui/patient/PatientScreen.kt: +9 −0
+  apps/android/app/src/main/kotlin/app/familyhealth/android/ui/review/DocumentReviewScreen.kt: +16 −3
+  apps/android/app/src/main/kotlin/app/familyhealth/android/ui/AppRoot.kt: +124 −0
+
+## 清理
+$ rm -rf /tmp/fh-rebind-t11 /tmp/fh-review-t11     # 本机两个一次性克隆（审查结束已删）
+# 变异相关的一次性克隆与临时文件属第一部分日志（/tmp/fh-review-t11、服务器 /home/fhdev/fh-rev-t11 等），
+# 已在 evidence/task-011-review.log §8 记录并删除；主仓未改任何受跟踪文件。

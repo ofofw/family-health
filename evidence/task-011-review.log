@@ -1,0 +1,274 @@
+TASK-011 实现独立审查操作日志（第一部分）
+审查员：独立审查子代理（claude-sonnet-5-5 via T3 delegate），独立于实现代理（主代理）
+开始：2026-12-14T03:30+08:00  结束：2026-12-14T03:56+08:00
+所审：代码提交 fc3376c（TASK-011 实现，diff 7e6fc4c..fc3376c 共 27 个文件）、证据提交 b2aaa09（只新增
+evidence/task-011-*.{json,log}）。主仓全程只读；审查结束只新增本审查的 4 项交付物（5 个文件，见 reviews/012 §10）。
+环境：本机无 JDK/SDK——摘要与门禁在一次性克隆 /tmp/fh-review-t11（先 b2aaa09 后 fc3376c，两提交的
+apps/android 与 tests/android 内容逐字节相同，b2aaa09 只追加 evidence/*）实算，审查结束已删；
+变异在构建服务器一次性克隆 /home/fhdev/fh-rev-t11 @ fc3376c（root@1.15.62.20，经
+ssh -o BatchMode=yes root@1.15.62.20 "runuser -u fhdev -- …" 执行，结束已删）。
+============================================================================
+## 1. 摘要复算（/tmp/fh-review-t11，干净检出）
+
+$ git clone /workspace/t3dev/family-health /tmp/fh-review-t11 && git checkout -q --detach b2aaa09
+  HEAD = b2aaa09（TASK-011 运行证据…），git status 空（0 行）→ 干净
+$ python3 tools/check_specs.py --digest
+  650cdfa116b236fa88104dfa1f1655bde58718f44e452ca4bc8086fbbbea8aed
+  == evidence/task-011-integration.json 的 spec_digest ✔（规约自 CHG-010 以来未变）
+$ python3 tools/check_specs.py --code-digest TASK-011
+  c91149a21f9ec1db3516331160bab79a81b1b06e3056384edd4978475e9b83ed
+  == evidence/task-011-integration.json 的 code_digest ✔
+$ python3 tools/check_specs.py --task-digest
+  21d9cda9bd14228c21f215298ca446ca32b2adbe3c9e7143144c6205a59db0e8
+  （fc3376c 对 specs/tasks.json 只改 TASK-011 status planned→in_progress，实现登记语义，任务定义字段未动）
+$ git checkout -q --detach fc3376c   # 变异补丁生成用；apps/android+tests 与 b2aaa09 相同
+$ python3 tools/check_specs.py（门禁现状，exit=1）
+  20 条 FAIL，全部为 TASK-002/005/006/007/008「缺当前代码证据」各 4 行
+  （每任务 2 条真 FAIL ×2 —— IR10A-01 记录的 done 分支重复校验；无规约过期类 FAIL。
+   即五任务旧 code_digest 6fa53977… 对新代码 c91149a2… 的预期中间态，第二部分重绑审查处理）
+
+## 2. 范围核对（本机克隆）
+
+$ git diff --stat 7e6fc4c fc3376c
+  27 files changed, 3950 insertions(+), 23 deletions(-)
+  其中 apps/android/ 16 + tests/android/ 9 = 26 个在 allowed_paths 内；
+  specs/tasks.json 1 个（TASK-011 status planned→in_progress，实现登记）；无 services/、tests/integration 改动
+$ git diff fc3376c b2aaa09 --stat
+  4 files：evidence/task-011-integration.json / -integration.log / -rehearsal-normal.log / -rehearsal-large-font.log
+  == 证据提交只新增四份证据文件 ✔
+
+## 3. 契约一致性核对（读 specs/contracts/openapi.json 与实现对照）
+
+- listDocuments：客户端 search() 发 status=active / includeDuplicates / patientId（固定成员时）/
+  q（去首尾空白后非空才发）/ documentType / dateFrom / dateTo / cursor，全家搜索不带 patientId、
+  不带 unassigned（SearchApiTest.search_sendsKeywordTypeDatesPatientAndNoDuplicatesAsQueryString 等
+  逐参数断言）＝契约参数集 ✔
+- 本地校验镜像：InputValidation.search()——q 按码点（codePointCount）≤120、dateFrom/dateTo 必须
+  LocalDate 可解析、from>to 记 dateFrom invalid；违例不发请求
+  （SearchApiTest.keywordOver120CodePoints…：121 码点拒绝、😀×60+血×60=120 码点可发 ✔）
+- 响应严格复核：DocumentApi.listDocuments 校验 familyId/status/patientId/UUID/needsReview 一致 +
+  带关键词时每份必带 match 且 (field==page_text) ↔ (sourceFileId!=null && page!=null)
+  （SearchApiTest.keywordListWithoutMatchOrPageTextWithoutPage_badResponse ✔）
+- 错误体映射：HttpFamilyApi.toApiError 顶层 {code,message,requestId,violations} → ApiError 分型；
+  SearchApiTest.familyNotFound_404_andOtherErrorsClassifiedByStatus 断言 requestId 透传与 422 violations ✔
+- followIndicator 请求体：显式 {"name":…,"unit":null}（unit 键必给）+ Idempotency-Key 头
+  （IndicatorApiTest.followIndicator_sendsIdempotencyKey_andExplicitNullUnit_decodesFollow 断言
+  body 逐字节 == {"name":"隐血","unit":null} ✔；契约 FollowCreate required=[name,unit] ✔）
+- 关注按账号私有：客户端只调 listFollows/followIndicator/unfollowIndicator 当前账号资源；
+  账号隔离由服务端保证并由 SearchIntegrationTest.indicators_resultsAndPerAccountFollows
+  （真实 services/api：两账号互不可见、取消他人 404、各自关注同分组互不计数）钉住 ✔
+- 未发现客户端私造字段、默认值、状态或权限例外；SearchQuery.includeDuplicates 默认 false = 契约默认；
+  类型选择器的 "all" 在 UI 层映射为 null（不发送），非协议字段 ✔
+
+$ 服务端 followIndicator 请求体契约缺口核证（实现者申报、属 TASK-010 范围）：
+$ grep -c "FollowCreate" specs/contracts/openapi.json            -> 1（仅 components 定义，零引用）
+$ python3 -（followIndicator 操作是否有 requestBody）
+  openapi.json followIndicator 键集合无 requestBody；components.schemas.FollowCreate
+  additionalProperties=false、required=[name,unit] 但无任何操作引用（死 schema）
+$ services/api/src/http/contract.generated.json -> operations.followIndicator.request = null
+$ services/api/src/contract.ts validateBody(): if (!op.request) return []  -> 请求体形状不校验
+$ services/api/src/http/indicators.ts followIndicator: body.name/body.unit 直接读取，
+  存在性/分组匹配由 groupPresence 业务校验兜底（name/unit 不符 422），多余字段不拒绝
+  => 申报属实：contract 写 additionalProperties:false 而服务端不拒绝多余字段。
+  归属 TASK-010（specs/contracts/openapi.json 与 services/api 均不在 TASK-011 allowed_paths），
+  本审查记 IR11A-06，不阻断 TASK-011。
+
+## 4. 测试期望核对（期望来自验收而非实现）
+
+- SearchViewModelTest 7 例与验收对照：keyword_waits…（防抖=工程选择，非验收）、
+  a_stale_response_is_discarded（AC-618 丢弃）、not_found_clears_items_and_snippets（AC-618 404）、
+  an_invalid_condition…（切片客户端校验口径）、refresh_in_place…（AC-616 返回不丢）、
+  load_more_appends_and_dedupes（分页）、family_search_resolves_member_names（AC-617 行显示）
+  ——断言均为行为终态，无 substring 式放宽；404 用例断言 items 清空 + nextCursor null + error 类型 ✔
+- Robolectric 让步逐条写明且不改变终态断言：OriginalScreenTest 图片损坏例
+  （「真机解码失败；Robolectric 影子可能给出假图——两种结果都不能崩溃」）、PDF 渲染例
+  （「要么返回失败，要么抛出由界面兜底；两种情况下缓存目录都不多出文件」）、
+  Slice006DeviceTest.awaitOriginalRendered 排练分支（「排练里 Robolectric 不能解码 / 渲染，
+  接受『无法显示』」，真机分支仍要求渲染出页面图像）——均为环境差异让步，真机终态断言保留 ✔
+- 设备用例同一份源码进设备包与 JVM 排练：DeviceTestSupport.arg() 真机读
+  InstrumentationRegistry、排练反射 RehearsalHooks（app 模块单测源码）；run-device.mjs
+  排练与真机用同一 runnerArgs（仅传递方式不同）✔
+- Slice006DeviceTest 终态断言（经接口复核服务端状态）：
+  assertEquals(2, get(webp).version)、assertEquals(2, get(pdf).version)、
+  listIndicators==4、listFollows 空 ✔ 与 run-device.mjs 新 [db] 断言（会话 6、版本 1,1,2,2,3,5、
+  confirmed 8 + dismissed 1）一致：ac119 两份(1,3) + 核对 1 份(5) + 查档 webp/pdf(2,2) + 待归档(1) ✔
+
+## 5. 变异验证（构建服务器一次性克隆 /home/fhdev/fh-rev-t11 @ fc3376c）
+
+准备：
+$ pkill -u fhdev -f org.gradle.launcher.daemon; pkill -u fhdev -f "Gradle Test Executor"
+$ runuser -u fhdev -- git clone -q /home/fhdev/fh-android-work /home/fhdev/fh-rev-t11
+$ runuser -u fhdev -- git checkout -q --detach fc3376c && git status --short | wc -l  -> 0
+环境变量（每次运行）：LC_ALL=C.utf8 LANG=C.utf8 JAVA_HOME=/opt/jdk-17
+  ANDROID_HOME=/opt/android-sdk ANDROID_SDK_ROOT=/opt/android-sdk
+  PATH=/opt/node-v24.22.3-linux-x64/bin:/opt/jdk-17/bin:$PATH
+  FH_ROBOLECTRIC_REPO=https://mirrors.cloud.tencent.com/nexus/repository/maven-public/
+执行方式：补丁以 base64 经 ssh stdin 传入、git apply；每个变异跑后 git checkout -- . 还原并核对干净。
+
+--- m1a：SearchViewModel.kt 移除 AC-618 丢弃机制（search() 的 job?.cancel() 与 started!=generation 丢弃）
+$ git apply m1a.patch && ./gradlew :app:testDebugUnitTest --tests "app.familyhealth.android.ui.search.SearchViewModelTest" --console=plain --no-daemon
+  结果：BUILD SUCCESSFUL，7/7 PASSED，exit=0 —— **未变红**（见 IR11A-01 分析）
+  时序复盘：setBodyDelay 只延迟 body、headers 即回；旧响应续体在 awaitUntil 的 advanceUntilIdle 中被
+  排空（body.string() 在测试线程阻塞 400ms 后代次仍相等→应用旧列表），随后新查询整体覆盖 items——
+  用例钉住「终态=新结果」，未钉住「丢弃」分支本身。
+$ git checkout -- .   -> 干净 ✔
+--- m1b：SearchViewModel.kt 404 分支不清空（SearchState(...) 改为 _state.value.copy(...)）
+$ git apply m1b.patch && ./gradlew :app:testDebugUnitTest --tests "…SearchViewModelTest" --console=plain --no-daemon
+  结果：exit=1；SearchViewModelTest > not_found_clears_items_and_snippets **FAILED**，其余 6 例 PASSED
+  → AC-618 的「404 清空列表与片段」被确定性钉住 ✔ 红在预言处
+$ git checkout -- .   -> 干净 ✔
+--- m2：OriginalScreen.kt 页数不取登记值（firstOrNull { it.sourceFileId==… } → firstOrNull { false }，
+      网络形态不变、登记页数永不匹配）
+$ git apply m2.patch && ./gradlew :app:testDebugUnitTest --tests "…OriginalScreenTest" --console=plain --no-daemon
+  结果：exit=1；page_count_comes_from_the_registered_original_even_if_rendering_fails **FAILED**，
+  其余 4 例 PASSED → 页数取自资料详情登记原件的行为被钉住 ✔ 红在预言处（实现者申报的修复有测试咬住）
+$ git checkout -- .   -> 干净 ✔
+--- m3：DocumentApi.kt followIndicator 无单位时省略 unit 键（put("unit", …?:JsonNull) → unit?.let{put}）
+$ git apply m3.patch && ./gradlew :test-api:test --tests "app.familyhealth.api.IndicatorApiTest" --console=plain --no-daemon
+  结果：exit=1；followIndicator_sendsIdempotencyKey_andExplicitNullUnit_decodesFollow **FAILED**，
+  其余 9 例 PASSED → unit=null 请求体形态被逐字节钉住 ✔ 红在预言处
+$ git checkout -- .   -> 干净 ✔
+--- m4：IndicatorViewModels.kt 不可比原因全归定性（when 分支删 month/year → else QUALITATIVE）
+$ git apply m4.patch && ./gradlew :app:testDebugUnitTest --tests "…IndicatorViewModelTest" --console=plain --no-daemon
+  结果：exit=1；group_state_partitions_plottable_and_non_plottable_results **FAILED**，
+  其余 7 例 PASSED → 可画点/不可比分区被钉住 ✔ 红在预言处
+$ git checkout -- .   -> 干净 ✔（变异补丁均未入库；克隆随后整体删除）
+
+## 6. 证据日志核对
+
+$ head -4 evidence/task-011-integration.log
+  git: fc3376c153959de0cc9ce39c6d2aeb1a4984f3ed（工作区干净）  ✔ 与申报一致
+$ grep "db: server_encoding" evidence/task-011-integration.log
+  db: server_encoding=UTF8  ✔（运行器 UTF-8 修复生效；五任务旧日志均为 SQL_ASCII，见下）
+$ grep -cE "PASSED$" evidence/task-011-integration.log -> 116；FAILED 0；测试级 SKIPPED 0
+  （3 处 SKIPPED 为 Gradle 任务级行，非测试跳过）
+$ 分层计数（日志 [junit] 行）：单元 68（7 个结果文件）/ 集成 19（4）/ 应用单元 29（5）= 116 ✔
+  与 evidence JSON 的分套件计数逐项相符（HttpFamilyApiTest 11 + IdempotentCreateTest 5 +
+  InputValidationTest 8 + PatientListControllerTest 12 + ReviewApiTest 10 + SearchApiTest 12 +
+  IndicatorApiTest 10 = 68；14+1+2+2=19；4+5+7+8+5=29）
+$ grep "RESULT\|\[db\]" evidence/task-011-integration.log
+  [db] 写入增量 {"patients":7,"families":1,"memberships":1}，期望 {"patients":7,"families":1,"memberships":1}
+  RESULT PASS  ✔
+$ 两份排练日志：git: fc3376c…（工作区干净）；7/7 PASSED（Slice001 5 + Slice002 1 + Slice006 1，
+  两模式用例名单逐条一致）；[db] 写入增量 {"patients":1,"families":0,"memberships":0} 与期望一致；
+  RESULT PASS ✔ 与 evidence JSON supporting_logs 声明一致
+$ 排练断言覆盖 note 声明抽查：Slice006DeviceTest 内 AC-616（返回后 keywordField 断言仍含关键词、
+  「已显示全部 2 份资料」）、AC-617（成员：/待归档/空态文案）、AC-620（关注→已关注，点此取消→取消，
+  listFollows 终态）、AC-619（散点图 contentDescription、年精度按原文列出）均有对应断言行 ✔
+$ run-integration.mjs 的 UTF-8 修复核证：五任务旧运行日志均为
+  「The default database encoding has accordingly been set to "SQL_ASCII"」
+  （task-002-integration.log:16、task-006-integration.log:17 等），服务端 MATCH_SQL
+  （services/api/src/db/documents.ts:616-633）用 position()/substr() 按字符计——SQL_ASCII 下按字节，
+  契约的码点偏移（SearchMatch.start）会错位；修复只在 initdb/启动期间设 LC_ALL=C.utf8、启动后
+  show server_encoding 校验、非 UTF8 响亮失败、env 还原——问题真实、修法最小、未掩盖其他编码假设 ✔
+$ 实现者申报的两处实现期修复核证：
+  ① 原件页数回填：OriginalScreen.kt load() 取 docs.get(documentId).originals…pageCount，
+     渲染器页数只兜底（pageCountKnown）——OriginalScreenTest.page_count_comes_from… 钉住，
+     m2 变异实证其有效 ✔
+  ② 无可画点结果的独立文案：IndicatorsScreen indicator_group_no_plottable
+     （「这个分组没有能画点的结果…」）独立于不可比分区标题——Slice006DeviceTest 排练两处断言钉住 ✔
+
+## 7. 遗留与波及核查
+
+$ IR6-02（task-006-review-3.json：三条字符串无引用）
+  review_confirmed / review_unknown / review_patient_required 引用数：0 / 0 / 0 —— 仍无引用、仍 open；
+  本批新增又有三条无引用（indicator_group_result_gone、original_from_document、search_date_hide_action，
+  grep 均为 0 引用）→ IR11A-02
+$ IR6-03（KDoc 错位）：DocumentReviewScreen.kt:487 「更正数值…」KDoc 仍紧贴 490 行 Dismissal 声明，
+  本批触碰了该文件但未处置（其处置语为「下次触碰 apps/android 代码的批次一并处理」）→ 并入 IR11A-02
+$ IR6T-01（Slice002DeviceTest 固定索引）：Slice002DeviceTest 在 7e6fc4c..fc3376c 零改动，现状不变；
+  本批在核对页新增的「查看原件」按钮文本不同名，clickables("驳回")[3] 的索引语义不受影响（排练全绿实证）
+
+## 8. 清理证据
+
+服务器（root@1.15.62.20）：
+$ runuser -u fhdev -- bash /tmp/fh-mut.sh revert m4 && state  -> REVERTED-m4；fc3376c；status 0 行
+$ rm -rf /home/fhdev/fh-rev-t11                               -> ls /home/fhdev | grep fh-rev-t11 = 0 行
+$ rm -f /tmp/fh-mut.sh /tmp/fh-mut-*.b64 /tmp/fh-mut-*.log /tmp/fh-mut-*.done
+$ pkill -u fhdev -f org.gradle.launcher.daemon; pkill -u fhdev -f "Gradle Test Executor"
+$ git -C /home/fhdev/fh-android-work log --oneline -1 -> fc3376c…（取证工作区 HEAD 未动）
+$ git -C /home/fhdev/fh-android-work status --short | wc -l -> 0（未 checkout/修改/清理）
+$ df -h / -> /dev/vda1 40G 35G 5.2G 88%（与开始时相同）
+本机：
+$ rm -rf /tmp/fh-review-t11 /tmp/fh-rebind-t11（一次性克隆，见第二部分日志）
+变异补丁与执行脚本只存在于 /tmp，未入 git；git status --short 仅新增本审查 4 个交付文件。
+（附：五组变异的实际 diff，供复核；均未入库）
+
+===== m1a.patch =====
+diff --git a/apps/android/app/src/main/kotlin/app/familyhealth/android/ui/search/SearchViewModel.kt b/apps/android/app/src/main/kotlin/app/familyhealth/android/ui/search/SearchViewModel.kt
+index 473a686..874f1ba 100644
+--- a/apps/android/app/src/main/kotlin/app/familyhealth/android/ui/search/SearchViewModel.kt
++++ b/apps/android/app/src/main/kotlin/app/familyhealth/android/ui/search/SearchViewModel.kt
+@@ -105,7 +105,6 @@ class SearchViewModel(
+     private fun search(delayMs: Long, keepItemsOnError: Boolean) {
+         generation += 1
+         val started = generation
+-        job?.cancel()
+         val query = _state.value.query
+         _state.value = _state.value.copy(loading = true, error = null, moreError = null)
+         job = viewModelScope.launch {
+@@ -113,7 +112,6 @@ class SearchViewModel(
+                 if (delayMs > 0) delay(delayMs)
+                 val page = docs.search(patientId, query, null)
+                 // 其间又改了条件：这是旧条件的响应，丢弃
+-                if (started != generation) return@launch
+                 _state.value = _state.value.copy(loading = false, items = page.items, nextCursor = page.nextCursor, names = names, error = null)
+             } catch (e: CancellationException) {
+                 throw e
+===== m1b.patch =====
+diff --git a/apps/android/app/src/main/kotlin/app/familyhealth/android/ui/search/SearchViewModel.kt b/apps/android/app/src/main/kotlin/app/familyhealth/android/ui/search/SearchViewModel.kt
+index 473a686..cdf809e 100644
+--- a/apps/android/app/src/main/kotlin/app/familyhealth/android/ui/search/SearchViewModel.kt
++++ b/apps/android/app/src/main/kotlin/app/familyhealth/android/ui/search/SearchViewModel.kt
+@@ -122,7 +122,7 @@ class SearchViewModel(
+                 val error = e.asApiError()
+                 _state.value = when {
+                     // 404：家庭不存在或当前账号无资格，列表与命中片段一并清空，不再显示任何资料（AC-618）
+-                    error is ApiError.NotFound -> SearchState(query = query, loading = false, error = error, names = names)
++                    error is ApiError.NotFound -> _state.value.copy(loading = false, error = error)
+                     keepItemsOnError -> _state.value.copy(loading = false, error = error)
+                     else -> _state.value.copy(loading = false, items = emptyList(), nextCursor = null, error = error)
+                 }
+===== m2.patch =====
+diff --git a/apps/android/app/src/main/kotlin/app/familyhealth/android/ui/original/OriginalScreen.kt b/apps/android/app/src/main/kotlin/app/familyhealth/android/ui/original/OriginalScreen.kt
+index 91d899c..3d5d1d2 100644
+--- a/apps/android/app/src/main/kotlin/app/familyhealth/android/ui/original/OriginalScreen.kt
++++ b/apps/android/app/src/main/kotlin/app/familyhealth/android/ui/original/OriginalScreen.kt
+@@ -106,7 +106,7 @@ class OriginalViewModel(
+             }
+             // 页数以资料登记的原件页数为准：本机渲染不出（缺 PDF 支持、文件损坏）时仍能知道命中在第几页、仍能翻页；渲染器回报的页数只是兜底
+             val registered = try {
+-                docs.get(documentId).originals.firstOrNull { it.sourceFileId == sourceFileId }?.pageCount ?: 0
++                docs.get(documentId).originals.firstOrNull { false }?.pageCount ?: 0
+             } catch (e: CancellationException) {
+                 throw e
+             } catch (e: Throwable) {
+===== m3.patch =====
+diff --git a/apps/android/core-api/src/main/kotlin/app/familyhealth/core/DocumentApi.kt b/apps/android/core-api/src/main/kotlin/app/familyhealth/core/DocumentApi.kt
+index c7528d3..b3deb69 100644
+--- a/apps/android/core-api/src/main/kotlin/app/familyhealth/core/DocumentApi.kt
++++ b/apps/android/core-api/src/main/kotlin/app/familyhealth/core/DocumentApi.kt
+@@ -281,7 +281,7 @@ class DocumentApi(private val client: OkHttpClient, private val session: Session
+     suspend fun followIndicator(patient: String, name: String, unit: String?, key: String): Follow {
+         require(InputValidation.isUuid(patient)) { "患者 ID 不是 UUID" }
+         require(name.isNotEmpty() && unit?.isNotEmpty() != false) { "项目名与单位不能为空串" }
+-        val body = buildJsonObject { put("name", name); put("unit", unit?.let(::JsonPrimitive) ?: JsonNull) }
++        val body = buildJsonObject { put("name", name); unit?.let { put("unit", JsonPrimitive(it)) } }
+         val follow = decode(request("POST", listOf("patients", patient, "follows"), body.body(), key), Follow.serializer())
+         if (follow.familyId != family || follow.patientId != patient || follow.name != name || follow.unit != unit) throw badResponse("关注项")
+         return follow
+===== m4.patch =====
+diff --git a/apps/android/app/src/main/kotlin/app/familyhealth/android/ui/indicators/IndicatorViewModels.kt b/apps/android/app/src/main/kotlin/app/familyhealth/android/ui/indicators/IndicatorViewModels.kt
+index 511bacc..fe9e8b6 100644
+--- a/apps/android/app/src/main/kotlin/app/familyhealth/android/ui/indicators/IndicatorViewModels.kt
++++ b/apps/android/app/src/main/kotlin/app/familyhealth/android/ui/indicators/IndicatorViewModels.kt
+@@ -193,8 +193,6 @@ enum class NonPlottableReason { QUALITATIVE, MONTH, YEAR, NO_DATE }
+ fun IndicatorResult.nonPlottableReason(): NonPlottableReason {
+     val date = observedOn ?: return NonPlottableReason.NO_DATE
+     return when (date.precision) {
+-        "month" -> NonPlottableReason.MONTH
+-        "year" -> NonPlottableReason.YEAR
+         else -> NonPlottableReason.QUALITATIVE
+     }
+ }
+
