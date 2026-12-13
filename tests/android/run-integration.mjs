@@ -22,7 +22,8 @@ const args = process.argv.slice(2);
 const arg = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
 const gradleBin = arg('--gradle') || process.env.FH_GRADLE || join(androidDir, 'gradlew');
 
-// 客户端测试新建：A 家庭 7 名患者（AC-003 ×4、AC-005 ×1、校验 ×1、并发 ×1）、1 个家庭（及其 1 条管理员资格）
+// 客户端测试新建：A 家庭 7 名患者（AC-003 ×4、AC-005 ×1、校验 ×1、并发 ×1）、1 个家庭（及其 1 条管理员资格）；
+// SLC-006 用例只归档资料、关注指标，不新建患者/家庭/资格，404/422/409 路径也不得产生写入
 const EXPECTED = { patients: 7, families: 1, memberships: 1 };
 const EXIT_ORDER = [4, 2, 3, 5]; // 多档同时命中时取靠前者：有失败 > 结果缺失 > 有跳过 > 写入量不符
 
@@ -74,13 +75,34 @@ function gitHead() {
   }
 }
 
+/**
+ * 嵌入式 PostgreSQL 的编码跟随环境 locale：POSIX 环境（构建服务器）下 initdb 得到 SQL_ASCII，
+ * 服务端 MATCH_SQL 的 position()/substr() 就按字节计，契约要求的「码点偏移」会错位
+ * （标题「血小板复查」命中「复查」得 start=9 而非 3）。harness 没有暴露编码选项（见 TASK-010 台账），
+ * 这里只在 initdb / postgres 进程启动期间给出 UTF-8 locale，启动后校验编码，不是 UTF8 就响亮失败。
+ */
+async function startHarnessUtf8() {
+  const current = process.env.LC_ALL || process.env.LC_CTYPE || process.env.LANG || '';
+  const was = process.env.LC_ALL;
+  if (!/utf-?8/i.test(current)) process.env.LC_ALL = 'C.utf8';
+  try {
+    const h = await startHarness();
+    const encoding = (await h.pool.query('show server_encoding')).rows[0].server_encoding;
+    log(`db: server_encoding=${encoding}`);
+    if (encoding !== 'UTF8') throw new Error(`嵌入式数据库编码必须是 UTF8（契约的码点偏移依赖它），实际 ${encoding}`);
+    return h;
+  } finally {
+    if (was === undefined) delete process.env.LC_ALL; else process.env.LC_ALL = was;
+  }
+}
+
 async function main() {
   log(`repo: ${repoRoot}`);
   log(`gradle: ${gradleBin}`);
   log(`node: ${process.version}  时间: ${new Date().toISOString()}`);
   log(`git: ${gitHead()}`);
 
-  const h = await startHarness();
+  const h = await startHarnessUtf8();
   let exitCode = 0;
   try {
     // ---------- 夹具 ----------
@@ -104,7 +126,8 @@ async function main() {
         'and-outsider': h.token('and-outsider'), 'and-empty': h.token('and-empty'), 'and-revoked': 'revoked.and-revoked',
       },
       families: { A: A.familyId, P: P.familyId, B: B.familyId, C: C.familyId, E: E.familyId },
-      patients: { inB: B.patientIds[0], inC: C.patientIds[0] },
+      // inP / inP2：分页家庭 P 的前两位患者，SLC-006 集成用例各自独占一位（指标与关注按患者统计，互不干扰）
+      patients: { inB: B.patientIds[0], inC: C.patientIds[0], inP: P.patientIds[0], inP2: P.patientIds[1] },
     };
     const before = await counts(h);
     log(`[api] 服务已监听 ${apiUrl}；夹具：A/P/B/C/E 五个家庭，P 含 25 名患者；基线 ${JSON.stringify(before)}`);

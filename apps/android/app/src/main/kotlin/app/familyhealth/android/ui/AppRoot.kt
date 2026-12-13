@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import android.net.Uri
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
@@ -26,6 +27,10 @@ import app.familyhealth.android.AppContainer
 import app.familyhealth.android.ui.connect.ConnectScreen
 import app.familyhealth.android.ui.family.FamilyScreen
 import app.familyhealth.android.ui.family.HomeScreen
+import app.familyhealth.android.ui.indicators.IndicatorGroupScreen
+import app.familyhealth.android.ui.indicators.IndicatorsScreen
+import app.familyhealth.android.ui.original.OriginalScreen
+import app.familyhealth.android.ui.search.SearchScreen
 import app.familyhealth.android.ui.patient.PatientNewScreen
 import app.familyhealth.android.ui.patient.PatientScreen
 import app.familyhealth.android.ui.review.DocumentReviewScreen
@@ -39,15 +44,33 @@ object Routes {
     const val PATIENT = "patients/{familyId}/{patientId}"
     const val REVIEW_QUEUE = "review/{familyId}"
     const val REVIEW = "review/{familyId}/{documentId}"
+    const val SEARCH_FAMILY = "search/{familyId}"
+    const val SEARCH_PATIENT = "search/{familyId}/{patientId}"
+    const val INDICATORS = "indicators/{familyId}/{patientId}"
+    const val INDICATOR_GROUP = "indicators/{familyId}/{patientId}/group?name={name}&unit={unit}"
+    const val ORIGINAL = "original/{familyId}/{documentId}/{sourceFileId}/{page}"
 
     fun family(familyId: String) = "family/$familyId"
     fun patientNew(familyId: String) = "patients/new/$familyId"
     fun patient(familyId: String, patientId: String) = "patients/$familyId/$patientId"
     fun reviewQueue(familyId: String) = "review/$familyId"
     fun review(familyId: String, documentId: String) = "review/$familyId/$documentId"
+    fun searchFamily(familyId: String) = "search/$familyId"
+    fun searchPatient(familyId: String, patientId: String) = "search/$familyId/$patientId"
+    fun indicators(familyId: String, patientId: String) = "indicators/$familyId/$patientId"
+
+    /** 分组页的项目名与单位走查询参数（项目名可含任意文字；单位缺失表示无单位分组）。 */
+    fun indicatorGroup(familyId: String, patientId: String, name: String, unit: String?): String =
+        "indicators/$familyId/$patientId/group?name=${Uri.encode(name)}" + (unit?.let { "&unit=${Uri.encode(it)}" } ?: "")
+
+    fun original(familyId: String, documentId: String, sourceFileId: String, page: Int) = "original/$familyId/$documentId/$sourceFileId/$page"
 }
 
 private const val ARG_DOCUMENT = "documentId"
+private const val ARG_SOURCE_FILE = "sourceFileId"
+private const val ARG_PAGE = "page"
+private const val ARG_NAME = "name"
+private const val ARG_UNIT = "unit"
 
 /** 让返回后露出的那一页重新读取：核对页改动过资料后，来源列表（待核对列表 / 成员资料页）要刷新。 */
 private fun NavHostController.markPreviousForRefresh() {
@@ -109,6 +132,7 @@ private fun HomeNavigation(container: AppContainer, session: Session) {
                 onNewPatient = { navController.navigate(Routes.patientNew(familyId)) },
                 onOpenPatient = { patientId -> navController.navigate(Routes.patient(familyId, patientId)) },
                 onReviewQueue = { navController.navigate(Routes.reviewQueue(familyId)) },
+                onSearchFamily = { navController.navigate(Routes.searchFamily(familyId)) },
             )
         }
         composable("trash/{familyId}") { entry ->
@@ -146,6 +170,106 @@ private fun HomeNavigation(container: AppContainer, session: Session) {
                     if (changed) navController.markPreviousForRefresh()
                     navController.popBackStack()
                 },
+                onOpenOriginal = { sourceFileId, page -> navController.navigate(Routes.original(familyId, documentId, sourceFileId, page)) },
+            )
+        }
+        // SLC-006：查报告 / 全家搜索（同一页，按是否固定成员区分）、指标、原件来源页
+        composable(Routes.SEARCH_FAMILY, arguments = listOf(navArgument(ARG_FAMILY) { type = NavType.StringType })) { entry ->
+            val familyId = entry.arguments?.getString(ARG_FAMILY).orEmpty()
+            val needsRefresh = remember(entry) { entry.savedStateHandle.getStateFlow(ARG_NEEDS_REFRESH, false) }
+            SearchScreen(
+                container = container,
+                session = session,
+                familyId = familyId,
+                patientId = null,
+                needsRefresh = needsRefresh,
+                onConsumedRefresh = { entry.savedStateHandle[ARG_NEEDS_REFRESH] = false },
+                onBack = { navController.popBackStack() },
+                onOpenDocument = { documentId -> navController.navigate(Routes.review(familyId, documentId)) },
+                onOpenOriginal = { documentId, sourceFileId, page -> navController.navigate(Routes.original(familyId, documentId, sourceFileId, page)) },
+            )
+        }
+        composable(
+            Routes.SEARCH_PATIENT,
+            arguments = listOf(navArgument(ARG_FAMILY) { type = NavType.StringType }, navArgument(ARG_PATIENT) { type = NavType.StringType }),
+        ) { entry ->
+            val familyId = entry.arguments?.getString(ARG_FAMILY).orEmpty()
+            val patientId = entry.arguments?.getString(ARG_PATIENT).orEmpty()
+            val needsRefresh = remember(entry) { entry.savedStateHandle.getStateFlow(ARG_NEEDS_REFRESH, false) }
+            SearchScreen(
+                container = container,
+                session = session,
+                familyId = familyId,
+                patientId = patientId,
+                needsRefresh = needsRefresh,
+                onConsumedRefresh = { entry.savedStateHandle[ARG_NEEDS_REFRESH] = false },
+                onBack = { navController.popBackStack() },
+                onOpenDocument = { documentId -> navController.navigate(Routes.review(familyId, documentId)) },
+                onOpenOriginal = { documentId, sourceFileId, page -> navController.navigate(Routes.original(familyId, documentId, sourceFileId, page)) },
+            )
+        }
+        composable(
+            Routes.INDICATORS,
+            arguments = listOf(navArgument(ARG_FAMILY) { type = NavType.StringType }, navArgument(ARG_PATIENT) { type = NavType.StringType }),
+        ) { entry ->
+            val familyId = entry.arguments?.getString(ARG_FAMILY).orEmpty()
+            val patientId = entry.arguments?.getString(ARG_PATIENT).orEmpty()
+            IndicatorsScreen(
+                container = container,
+                session = session,
+                familyId = familyId,
+                patientId = patientId,
+                onBack = { navController.popBackStack() },
+                onOpenGroup = { name, unit -> navController.navigate(Routes.indicatorGroup(familyId, patientId, name, unit)) },
+            )
+        }
+        composable(
+            Routes.INDICATOR_GROUP,
+            arguments = listOf(
+                navArgument(ARG_FAMILY) { type = NavType.StringType },
+                navArgument(ARG_PATIENT) { type = NavType.StringType },
+                navArgument(ARG_NAME) { type = NavType.StringType },
+                navArgument(ARG_UNIT) { type = NavType.StringType; nullable = true; defaultValue = null },
+            ),
+        ) { entry ->
+            val familyId = entry.arguments?.getString(ARG_FAMILY).orEmpty()
+            val patientId = entry.arguments?.getString(ARG_PATIENT).orEmpty()
+            val name = entry.arguments?.getString(ARG_NAME).orEmpty()
+            val unit = entry.arguments?.getString(ARG_UNIT)
+            IndicatorGroupScreen(
+                container = container,
+                session = session,
+                familyId = familyId,
+                patientId = patientId,
+                name = name,
+                unit = unit,
+                onBack = { navController.popBackStack() },
+                onOpenDocument = { documentId -> navController.navigate(Routes.review(familyId, documentId)) },
+                onOpenOriginal = { documentId, sourceFileId, page -> navController.navigate(Routes.original(familyId, documentId, sourceFileId, page)) },
+            )
+        }
+        composable(
+            Routes.ORIGINAL,
+            arguments = listOf(
+                navArgument(ARG_FAMILY) { type = NavType.StringType },
+                navArgument(ARG_DOCUMENT) { type = NavType.StringType },
+                navArgument(ARG_SOURCE_FILE) { type = NavType.StringType },
+                navArgument(ARG_PAGE) { type = NavType.IntType },
+            ),
+        ) { entry ->
+            val familyId = entry.arguments?.getString(ARG_FAMILY).orEmpty()
+            val documentId = entry.arguments?.getString(ARG_DOCUMENT).orEmpty()
+            val sourceFileId = entry.arguments?.getString(ARG_SOURCE_FILE).orEmpty()
+            val page = entry.arguments?.getInt(ARG_PAGE) ?: 1
+            OriginalScreen(
+                container = container,
+                session = session,
+                familyId = familyId,
+                documentId = documentId,
+                sourceFileId = sourceFileId,
+                page = page,
+                onBack = { navController.popBackStack() },
+                onOpenDocument = { navController.navigate(Routes.review(familyId, documentId)) },
             )
         }
         composable(Routes.PATIENT_NEW, arguments = listOf(navArgument(ARG_FAMILY) { type = NavType.StringType })) { entry ->
@@ -180,6 +304,8 @@ private fun HomeNavigation(container: AppContainer, session: Session) {
                 onOpenDocument = { documentId -> navController.navigate(Routes.review(familyId, documentId)) },
                 needsRefresh = needsRefresh,
                 onConsumedRefresh = { entry.savedStateHandle[ARG_NEEDS_REFRESH] = false },
+                onSearch = { navController.navigate(Routes.searchPatient(familyId, patientId)) },
+                onIndicators = { navController.navigate(Routes.indicators(familyId, patientId)) },
             )
         }
     }

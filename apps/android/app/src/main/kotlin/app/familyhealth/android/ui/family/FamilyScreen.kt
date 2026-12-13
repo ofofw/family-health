@@ -69,6 +69,7 @@ fun FamilyScreen(
     onNewPatient: () -> Unit,
     onOpenPatient: (String) -> Unit,
     onReviewQueue: () -> Unit = {},
+    onSearchFamily: () -> Unit = {},
 ) {
     val vm: FamilyViewModel = viewModel(
         key = "family/$familyId",
@@ -121,6 +122,8 @@ fun FamilyScreen(
                 ) {
                     // 待核对入口固定在列表最前（SLC-002）：识别出候选的资料都要经家人确认才成为事实
                     item { ReviewQueueRow(onOpen = onReviewQueue) }
+                    // 全家搜索入口紧随待核对入口（SLC-006）：按关键词 / 类型 / 日期查全家的在档资料，含待归档
+                    item { EntryRow(stringResource(R.string.family_search_entry), stringResource(R.string.family_search_entry_hint), stringResource(R.string.family_search_open_action), onSearchFamily) }
                     if (state.empty) {
                         item {
                             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -165,17 +168,23 @@ fun FamilyScreen(
 
 /** 待核对资料入口：与档案行同一外观与触控尺寸。 */
 @Composable
-private fun ReviewQueueRow(onOpen: () -> Unit) {
+private fun ReviewQueueRow(onOpen: () -> Unit) = EntryRow(
+    stringResource(R.string.review_queue_entry), stringResource(R.string.review_queue_entry_hint), stringResource(R.string.review_queue_open_action), onOpen,
+)
+
+/** 列表顶部的入口行（待核对 / 全家搜索）：与档案行同一外观与触控尺寸。 */
+@Composable
+private fun EntryRow(title: String, hint: String, openLabel: String, onOpen: () -> Unit) {
     val containerColor = MaterialTheme.colorScheme.surfaceContainer
     ListItem(
-        headlineContent = { Text(stringResource(R.string.review_queue_entry), style = MaterialTheme.typography.titleMedium) },
-        supportingContent = { Text(stringResource(R.string.review_queue_entry_hint)) },
+        headlineContent = { Text(title, style = MaterialTheme.typography.titleMedium) },
+        supportingContent = { Text(hint) },
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp)
             .clip(CardDefaults.shape)
             .background(containerColor)
-            .clickable(onClickLabel = stringResource(R.string.review_queue_open_action), role = Role.Button, onClick = onOpen)
+            .clickable(onClickLabel = openLabel, role = Role.Button, onClick = onOpen)
             .heightIn(min = 56.dp),
         colors = ListItemDefaults.colors(containerColor = containerColor),
     )

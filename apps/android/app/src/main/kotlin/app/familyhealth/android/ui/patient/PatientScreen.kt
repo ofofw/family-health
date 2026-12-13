@@ -2,6 +2,7 @@ package app.familyhealth.android.ui.patient
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -11,6 +12,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -94,6 +96,8 @@ fun PatientScreen(
     onOpenDocument: (String) -> Unit = {},
     needsRefresh: StateFlow<Boolean> = MutableStateFlow(false),
     onConsumedRefresh: () -> Unit = {},
+    onSearch: () -> Unit = {},
+    onIndicators: () -> Unit = {},
 ) {
     val vm: PatientViewModel = viewModel(
         key = "patients/$familyId/$patientId",
@@ -141,6 +145,11 @@ fun PatientScreen(
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(stringResource(R.string.patient_detail_id_label), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         SelectionContainer { Text(current.patient.id, style = MaterialTheme.typography.bodyMedium) }
+                    }
+                    // SLC-006：按关键词 / 类型 / 日期查这位家人的报告；按指标看已确认结果
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = onSearch) { Text(stringResource(R.string.patient_search_action)) }
+                        OutlinedButton(onClick = onIndicators) { Text(stringResource(R.string.patient_indicators_action)) }
                     }
                     IntakePanel(
                         app.familyhealth.core.DocumentApi(container.okHttpClient, session, familyId), patientId, familyId, container::disconnect,

@@ -418,7 +418,7 @@
       "id": "TASK-011",
       "title": "Android 查档、全家搜索、指标视图与关注",
       "slice": "SLC-006",
-      "status": "planned",
+      "status": "in_progress",
       "blocking_decisions": [
         "DEC-006",
         "DEC-008"

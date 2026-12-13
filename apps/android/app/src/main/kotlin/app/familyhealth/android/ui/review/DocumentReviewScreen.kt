@@ -65,6 +65,7 @@ fun DocumentReviewScreen(
     familyId: String,
     documentId: String,
     onBack: (changed: Boolean) -> Unit,
+    onOpenOriginal: (sourceFileId: String, page: Int) -> Unit = { _, _ -> },
 ) {
     val vm: ReviewViewModel = viewModel(
         key = "review/$familyId/$documentId",
@@ -102,7 +103,7 @@ fun DocumentReviewScreen(
                     }
                 }
 
-                doc != null -> ReviewBody(doc, state, vm, container)
+                doc != null -> ReviewBody(doc, state, vm, container, onOpenOriginal)
             }
         }
     }
@@ -117,7 +118,7 @@ private fun noticeText(notice: ReviewNotice): String = when (notice) {
 }
 
 @Composable
-private fun ReviewBody(doc: ReviewDocument, state: ReviewUiState, vm: ReviewViewModel, container: AppContainer) {
+private fun ReviewBody(doc: ReviewDocument, state: ReviewUiState, vm: ReviewViewModel, container: AppContainer, onOpenOriginal: (String, Int) -> Unit) {
     val busy = state.busy
     val pendingObservations = doc.pendingObservations()
     // 驳回不可撤销（候选不再出现，重跑识别也不会写回）：先经确认对话框
@@ -249,6 +250,19 @@ private fun ReviewBody(doc: ReviewDocument, state: ReviewUiState, vm: ReviewView
         StatusLine(stringResource(R.string.review_all_done), color = MaterialTheme.colorScheme.primary)
     } else {
         StatusLine(stringResource(R.string.review_summary, confirmedCount, pendingObservations.size))
+    }
+
+    // ---- 原件（SLC-006）：逐份列出，可打开原件查看；结果来源页与正文命中也从这里进入 ----
+    SectionTitle(stringResource(R.string.review_section_originals))
+    doc.originals.forEach { original ->
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Text(
+                "${original.fileName} · ${original.pageCount} 页",
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = { onOpenOriginal(original.sourceFileId, 1) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.review_open_original_action)) }
+        }
     }
 
     // ---- 对话框 ----
@@ -415,7 +429,7 @@ private fun ActionButton(label: String, busy: Boolean, onClick: () -> Unit) {
 
 /** 单选对话框（成员 / 资料类型）：整行可点、读屏可操作；选中后立即提交。 */
 @Composable
-private fun ChoiceDialog(title: String, options: List<Pair<String, String>>, selected: String?, onSelect: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun ChoiceDialog(title: String, options: List<Pair<String, String>>, selected: String?, onSelect: (String) -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },

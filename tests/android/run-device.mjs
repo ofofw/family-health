@@ -41,11 +41,12 @@ const installedPackages = ['app.familyhealth.android.debug', 'app.familyhealth.d
 const FONT_SCALE = mode === 'normal' ? 1.0 : 2.0;
 const TALKBACK_ON = mode === 'talkback';
 const EXPECTED = { patients: 1, families: 0, memberships: 0 }; // 界面测试新建 1 名患者（显示名“界面测试xxxx”）；资料、识别与核对不在这三项里
-// 运行器收尾时核对数据库终态（[db] 断言）：上传会话 3 个均已归档（ac119 两个 + 核对用例经接口归档一个），资料 3 份均在档，
+// 运行器收尾时核对数据库终态（[db] 断言）：上传会话 6 个均已归档（ac119 两个 + 核对用例 1 个 + 查档用例 3 个，均经接口归档），资料 6 份均在档，
 // 版本依次为 1（首次归档即成功）、3（另一份经“重试此项”补归档 + 回收站恢复）、5（核对用例：驳回日期、采纳类型、别人两次改动医疗机构）；
 // 核对用例的数值：4 条已确认（替身给出的两条 + 重新识别后按现行服务端契约再次提出的两条，界面“全部确认”）、1 条已驳回（再次提出的数值经界面驳回，
 // 再跑一次识别后仍按契约再次提出）。识别在后台完成、不改资料版本，
-// ac119 两份资料的识别状态不在此断言。
+// ac119 两份资料的识别状态不在此断言。查档用例（Slice006）经接口归档 3 份：两份识别后采纳三个字段候选（版本 2）并确认替身给出的数值
+// （每份 2 条，共 4 条已确认），一份上传后不归档（待归档，版本 1、无识别任务）。合计：会话 6、资料版本 1,1,2,2,3,5、已确认 8、已驳回 1。
 const EXIT_ORDER = [4, 2, 3, 5]; // 多档同时命中时取靠前者：有失败 > 结果缺失 > 有跳过 > 写入量不符
 
 function log(msg) { process.stdout.write(`${msg}\n`); }
@@ -267,11 +268,12 @@ async function main() {
       apiUrl,
       reportJpeg: readFileSync(join(here, "api/src/test/resources/report.jpg")).toString("base64"),
       reportWebp: readFileSync(join(here, "api/src/test/resources/report.webp")).toString("base64"),
+      reportPdf: readFileSync(join(here, "api/src/test/resources/report-2p.pdf")).toString("base64"),
       fontScale: String(FONT_SCALE),
       talkback: String(TALKBACK_ON),
       'token.and-member': h.token('and-member'),
       'family.P': P.familyId, 'family.A': A.familyId, 'family.B': B.familyId,
-      'patient.inB': B.patientIds[0], 'patient.a': A.patientIds[0],
+      'patient.inB': B.patientIds[0], 'patient.a': A.patientIds[0], 'patient.p2': P.patientIds[1],
     };
     const before = await counts(h);
     log(`[api] 服务监听 ${apiUrl}；夹具 P=25 名患者（createdAt 稳定排序）、A、B；基线 ${JSON.stringify(before)}`);
@@ -282,7 +284,7 @@ async function main() {
     // ---------- Gradle ----------
     // 真机：构建并安装调试包与测试包，运行 connectedDebugAndroidTest；排练：同一份用例在 :app 的 JVM 单测里跑
     const gradleArgs = rehearse
-      ? [':app:testDebugUnitTest', '--tests', 'app.familyhealth.device.Slice001DeviceTest', '--tests', 'app.familyhealth.device.Slice002DeviceTest', '--console=plain', '--no-daemon', `-PfhArgs=${JSON.stringify(runnerArgs)}`]
+      ? [':app:testDebugUnitTest', '--tests', 'app.familyhealth.device.Slice001DeviceTest', '--tests', 'app.familyhealth.device.Slice002DeviceTest', '--tests', 'app.familyhealth.device.Slice006DeviceTest', '--console=plain', '--no-daemon', `-PfhArgs=${JSON.stringify(runnerArgs)}`]
       : [':test-device:connectedDebugAndroidTest', '--console=plain', '--no-daemon'];
     if (!rehearse) for (const [k, v] of Object.entries(runnerArgs)) gradleArgs.push(`-Pandroid.testInstrumentationRunnerArguments.${k}=${v}`);
     // Robolectric 运行时要下载 android-all：仓库地址属环境级配置（镜像不进仓库），由 FH_ROBOLECTRIC_REPO 传入
@@ -313,10 +315,10 @@ async function main() {
     const snapshots = (await h.pool.query('select status, version from documents order by version')).rows;
     const sessions = (await h.pool.query('select status from upload_sessions')).rows;
     const observations = (await h.pool.query('select status, count(*)::int as n from observations group by status order by status')).rows;
-    if (sessions.length !== 3 || sessions.some(row => row.status !== 'saved') ||
-        snapshots.length !== 3 || snapshots.some(row => row.status !== 'active') ||
-        snapshots.map((r) => r.version).join(',') !== '1,3,5' ||
-        observations.length !== 2 || observations[0].status !== 'confirmed' || observations[0].n !== 4 ||
+    if (sessions.length !== 6 || sessions.some(row => row.status !== 'saved') ||
+        snapshots.length !== 6 || snapshots.some(row => row.status !== 'active') ||
+        snapshots.map((r) => r.version).join(',') !== '1,1,2,2,3,5' ||
+        observations.length !== 2 || observations[0].status !== 'confirmed' || observations[0].n !== 8 ||
         observations[1].status !== 'dismissed' || observations[1].n !== 1) {
       log(`[db] 批量归档、重试、回收站或核对的最终状态与预期不符：sessions=${JSON.stringify(sessions)} documents=${JSON.stringify(snapshots)} observations=${JSON.stringify(observations)}`);
       problems.push(5);

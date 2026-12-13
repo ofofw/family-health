@@ -43,6 +43,33 @@ object InputValidation {
 
     fun familyId(value: String): Violation? = if (isUuid(value)) null else Violation("familyId", "invalid")
     fun patientId(value: String): Violation? = if (isUuid(value)) null else Violation("patientId", "invalid")
+
+    /** 契约：q 按原始长度（码点）≤ 120；去除首尾空白后为空视为未传。 */
+    const val SEARCH_Q_MAX = 120
+
+    /**
+     * 搜索条件的镜像校验（listDocuments）：dateFrom / dateTo 须是真实日历日期且 dateFrom ≤ dateTo；
+     * 违例字段与服务端同口径（dateFrom 晚于 dateTo 时记为 dateFrom invalid）。
+     */
+    fun search(query: SearchQuery): List<Violation> {
+        val violations = ArrayList<Violation>()
+        if (query.q.codePointCount(0, query.q.length) > SEARCH_Q_MAX) violations += Violation("q", "too_long")
+        val from = parseCalendarDate(query.dateFrom)
+        val to = parseCalendarDate(query.dateTo)
+        if (query.dateFrom != null && from == null) violations += Violation("dateFrom", "invalid")
+        if (query.dateTo != null && to == null) violations += Violation("dateTo", "invalid")
+        if (from != null && to != null && from.isAfter(to)) violations += Violation("dateFrom", "invalid")
+        return violations
+    }
+
+    /** 两端都能解析为日历日期且 dateFrom 晚于 dateTo（给界面区分“日期无效”与“范围颠倒”的提示用）。 */
+    fun dateFromAfterTo(query: SearchQuery): Boolean {
+        val from = parseCalendarDate(query.dateFrom) ?: return false
+        val to = parseCalendarDate(query.dateTo) ?: return false
+        return from.isAfter(to)
+    }
+
+    private fun parseCalendarDate(value: String?): LocalDate? = try { value?.let(LocalDate::parse) } catch (_: DateTimeParseException) { null }
 }
 
 object IdempotencyKeys {

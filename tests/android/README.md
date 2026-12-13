@@ -6,7 +6,7 @@ TASK-002（SLC-001 Android 家庭档案连接首切片，已 done）的测试与
 | --- | --- | --- |
 | `api/` | 纯 JVM：MockWebServer 请求形态与错误映射、列表/创建状态机、输入校验（`test`）；对接真实 `services/api`（`integrationTest`） | `:test-api:test`、`:test-api:integrationTest` |
 | `apps/android/app` 的 `src/test` | 应用界面层的纯 JVM 单元测试（`app.familyhealth.android.*`，如创建状态的可观察性）；同时存放排练专用的 `RehearsalHooks` | `:app:testDebugUnitTest --tests "app.familyhealth.android.*"` |
-| `device/` | Compose 界面用例（调试包 `app.familyhealth.android.debug`）：`Slice001DeviceTest`（家庭档案）、`Slice002DeviceTest`（疑点核对），共用 `DeviceTestSupport`。同一份源码既打进设备测试包，也在 JVM（Robolectric）上原样编译执行，用于上设备前的排练 | `:test-device:connectedDebugAndroidTest`；排练 `:app:testDebugUnitTest` |
+| `device/` | Compose 界面用例（调试包 `app.familyhealth.android.debug`）：`Slice001DeviceTest`（家庭档案）、`Slice002DeviceTest`（疑点核对）、`Slice006DeviceTest`（查档、全家搜索、指标与关注），共用 `DeviceTestSupport`。同一份源码既打进设备测试包，也在 JVM（Robolectric）上原样编译执行，用于上设备前的排练 | `:test-device:connectedDebugAndroidTest`；排练 `:app:testDebugUnitTest` |
 
 ## 运行
 

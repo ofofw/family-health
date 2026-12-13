@@ -3,6 +3,7 @@ package app.familyhealth.core
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.*
 import okhttp3.MediaType.Companion.toMediaType
@@ -11,6 +12,9 @@ import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
+
+/** 契约：getOriginalContent 的 ETag 为带引号的 64 位十六进制 sha256 */
+private val ETAG_SHAPE = Regex("^\"[0-9a-fA-F]{64}\"$")
 
 @Serializable
 data class IntakeDocument(
@@ -24,10 +28,30 @@ data class IntakeDocument(
     val recognitionStatus: String = "never",
     val date: PartialDate? = null,
     val documentType: String? = null,
+    /** 仅带关键词的列表返回：该资料最高优先级的一次命中（SLC-006）；无关键词时为 null。 */
+    val match: SearchMatch? = null,
 )
 
 @Serializable
 data class IntakePage(val items: List<IntakeDocument>, val nextCursor: String? = null)
+
+/**
+ * 查报告 / 全家搜索的条件（SLC-006）。q 是家人输入的原文（契约按原始长度校验，匹配用去除首尾空白后的词）；
+ * documentType 为七类之一或 null（全部）；dateFrom / dateTo 为 YYYY-MM-DD 或 null（开放区间）；
+ * includeDuplicates 默认 false：已折叠为重复的副本不参与，勾选后副本独立命中。条件任一项变化都是一次新的查询。
+ */
+data class SearchQuery(
+    val q: String = "",
+    val documentType: String? = null,
+    val dateFrom: String? = null,
+    val dateTo: String? = null,
+    val includeDuplicates: Boolean = false,
+) {
+    /** 实际发出的关键词：去首尾空白；为空视为未传（与服务端同一规则）。 */
+    val keyword: String? get() = q.trim().ifEmpty { null }
+
+    val hasCondition: Boolean get() = keyword != null || documentType != null || dateFrom != null || dateTo != null
+}
 
 /** 服务端可能已执行写入，必须保留原键与原件以重查或重放。 */
 class UncertainUploadResponse : java.io.IOException("上传结果暂时无法确认")
@@ -122,6 +146,8 @@ class DocumentApi(private val client: OkHttpClient, private val session: Session
 
     private fun badResponse(what: String): ApiError.BadResponse = ApiError.BadResponse("服务端返回的$what 与请求不符")
 
+    private fun <T> decode(element: JsonElement, serializer: DeserializationStrategy<T>): T = json.decodeFromJsonElement(serializer, element)
+
     /** [patient] 为 null 表示待归档上传（归属在核对页再定）。返回上传会话 ID。 */
     suspend fun create(patient: String?, name: String, type: String, file: File, hash: String, key: String): String {
         val declaration = buildJsonObject {
@@ -156,22 +182,119 @@ class DocumentApi(private val client: OkHttpClient, private val session: Session
         val query = mutableMapOf("status" to if (deleted) "deleted" else "active", "includeDuplicates" to "true")
         if (patient != null) query["patientId"] = patient
         if (cursor != null) query["cursor"] = cursor
-        return listDocuments(query, patient)
+        return listDocuments(query, patient, keyword = null)
     }
 
     /** 待核对列表（SLC-002）：有效、needsReview=true、不含已折叠的重复资料；归属成员逐条确认前 patientId 可能为 null。 */
     suspend fun listNeedsReview(cursor: String?): IntakePage =
-        listDocuments(mutableMapOf("status" to "active", "needsReview" to "true", "includeDuplicates" to "false").also { if (cursor != null) it["cursor"] = cursor }, null)
+        listDocuments(mutableMapOf("status" to "active", "needsReview" to "true", "includeDuplicates" to "false").also { if (cursor != null) it["cursor"] = cursor }, null, keyword = null)
 
-    private suspend fun listDocuments(query: MutableMap<String, String>, patient: String?): IntakePage {
+    private suspend fun listDocuments(query: MutableMap<String, String>, patient: String?, keyword: String?): IntakePage {
         val page = json.decodeFromJsonElement<IntakePage>(request("GET", listOf("documents"), query = query))
         if (page.items.any { it.familyId != family || it.status != query["status"] ||
                 (patient != null && it.patientId != patient) || !InputValidation.isUuid(it.id) ||
                 (query["needsReview"] == "true" && !it.needsReview) }) {
             throw ApiError.BadResponse("返回的资料与请求的家庭、归属或筛选不符")
         }
+        // 带关键词时每份命中资料恰好带一个 match，且只有正文命中给出原件与页码（契约 SearchMatch）
+        if (keyword != null && page.items.any { it.match == null || (it.match.field == "page_text") != (it.match.sourceFileId != null && it.match.page != null) }) {
+            throw ApiError.BadResponse("带关键词的列表缺少命中信息或命中信息不自洽")
+        }
         return page
     }
+
+    // ---- SLC-006 查档搜索 ----
+
+    /**
+     * 查报告（[patient] 固定为某位成员）或搜索全家（[patient] 为 null：结果含待归档资料）。
+     * 只作用于在档资料；条件在本地按契约镜像校验（不满足时抛 Invalid，不发请求）；游标由调用方按同条件翻页时传入。
+     */
+    suspend fun search(patient: String?, query: SearchQuery, cursor: String? = null): IntakePage {
+        InputValidation.search(query).takeIf { it.isNotEmpty() }?.let { throw ApiError.Invalid(it, null) }
+        if (patient != null) InputValidation.patientId(patient).let { if (it != null) throw ApiError.Invalid(listOf(it), null) }
+        val params = mutableMapOf("status" to "active", "includeDuplicates" to query.includeDuplicates.toString())
+        if (patient != null) params["patientId"] = patient
+        query.keyword?.let { params["q"] = it }
+        query.documentType?.let { params["documentType"] = it }
+        query.dateFrom?.let { params["dateFrom"] = it }
+        query.dateTo?.let { params["dateTo"] = it }
+        if (cursor != null) params["cursor"] = cursor
+        return listDocuments(params, patient, keyword = query.keyword)
+    }
+
+    /** 下载原件（契约 getOriginalContent）：字节、媒体类型与带引号的 sha256 ETag；校验字节摘要与 ETag 一致。 */
+    suspend fun getOriginalContent(documentId: String, sourceFileId: String): OriginalContent = withContext(Dispatchers.IO) {
+        require(InputValidation.isUuid(documentId) && InputValidation.isUuid(sourceFileId)) { "资料或原件 ID 不是 UUID" }
+        val url = base.newBuilder().addPathSegment("documents").addPathSegment(documentId).addPathSegment("originals").addPathSegment(sourceFileId).addPathSegment("content").build()
+        val req = Request.Builder().url(url).header("Accept", OriginalContent.MEDIA_TYPES.joinToString(","))
+            .header("Authorization", "Bearer ${session.credential}").build()
+        client.newCall(req).await().use { response ->
+            val bytes = response.body.bytes()
+            if (!response.isSuccessful) throw HttpFamilyApi.toApiError(response.code, bytes.toString(Charsets.UTF_8), response.header("X-Request-Id"), response.header("Retry-After"), json)
+            val mediaType = response.header("Content-Type")?.substringBefore(';')?.trim()?.lowercase()
+            val etag = response.header("ETag")?.trim()
+            if (mediaType == null || mediaType !in OriginalContent.MEDIA_TYPES || etag == null || !ETAG_SHAPE.matches(etag) || bytes.isEmpty()) {
+                throw ApiError.BadResponse("原件响应缺少媒体类型、ETag 或内容为空（HTTP ${response.code}）")
+            }
+            val digest = java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+            if (!etag.equals("\"$digest\"", ignoreCase = true)) throw ApiError.BadResponse("原件字节与 ETag 不符")
+            OriginalContent(bytes, mediaType, etag)
+        }
+    }
+
+    // ---- SLC-006 指标分组与关注 ----
+
+    /** 指标分组概览（listIndicators）：只给 name/unit/resultCount/latest 与调用账号自己的关注状态；无已确认结果时为空页。 */
+    suspend fun listIndicators(patient: String, cursor: String? = null): IndicatorPage {
+        require(InputValidation.isUuid(patient)) { "患者 ID 不是 UUID" }
+        val query = mutableMapOf<String, String>().also { if (cursor != null) it["cursor"] = cursor }
+        val page = decode(request("GET", listOf("patients", patient, "indicators"), query = query), IndicatorPage.serializer())
+        if (page.items.any { it.followedByCaller != (it.followId != null) }) throw badResponse("指标分组")
+        return page
+    }
+
+    /** 一个分组的全部已确认结果（getIndicatorResults）；该患者当前没有这个分组时 404。unit 为 null 表示无单位的项目。 */
+    suspend fun indicatorResults(patient: String, name: String, unit: String?): IndicatorResults {
+        require(InputValidation.isUuid(patient)) { "患者 ID 不是 UUID" }
+        require(name.isNotEmpty() && unit?.isNotEmpty() != false) { "项目名与单位不能为空串" }
+        val query = mutableMapOf("name" to name)
+        if (unit != null) query["unit"] = unit
+        val results = decode(request("GET", listOf("patients", patient, "indicator-results"), query = query), IndicatorResults.serializer())
+        if (results.name != name || results.unit != unit || results.results.any { it.plottable != (it.numericValue != null && it.observedOn?.precision == "day") }) {
+            throw ApiError.BadResponse("返回的指标结果与请求的分组不符或可画点标记不自洽")
+        }
+        return results
+    }
+
+    /** 当前账号在该患者名下的全部关注项（listFollows）：其他账号的关注项不出现在任何位置。 */
+    suspend fun listFollows(patient: String): List<Follow> {
+        require(InputValidation.isUuid(patient)) { "患者 ID 不是 UUID" }
+        val list = decode(request("GET", listOf("patients", patient, "follows")), FollowList.serializer())
+        if (list.items.any { it.familyId != family || it.patientId != patient }) throw badResponse("关注项")
+        return list.items
+    }
+
+    /**
+     * 关注一个分组（followIndicator，需幂等键）。unit 为 null 时显式以 null 发出（契约要求 unit 键必给）。
+     * 重复关注 409 StateConflict；分组不存在 422 Invalid（name 或 unit）；结果未定时调用方用同一键重试。
+     */
+    suspend fun followIndicator(patient: String, name: String, unit: String?, key: String): Follow {
+        require(InputValidation.isUuid(patient)) { "患者 ID 不是 UUID" }
+        require(name.isNotEmpty() && unit?.isNotEmpty() != false) { "项目名与单位不能为空串" }
+        val body = buildJsonObject { put("name", name); put("unit", unit?.let(::JsonPrimitive) ?: JsonNull) }
+        val follow = decode(request("POST", listOf("patients", patient, "follows"), body.body(), key), Follow.serializer())
+        if (follow.familyId != family || follow.patientId != patient || follow.name != name || follow.unit != unit) throw badResponse("关注项")
+        return follow
+    }
+
+    /** 取消关注（unfollowIndicator）：返回剩余关注项；重复取消或关注项属于其他账号一律 404。 */
+    suspend fun unfollowIndicator(patient: String, followId: String): List<Follow> {
+        require(InputValidation.isUuid(patient) && InputValidation.isUuid(followId)) { "患者或关注项 ID 不是 UUID" }
+        val list = decode(request("DELETE", listOf("patients", patient, "follows", followId)), FollowList.serializer())
+        if (list.items.any { it.familyId != family || it.patientId != patient || it.id == followId }) throw badResponse("取消关注结果")
+        return list.items
+    }
+
 
     suspend fun delete(doc: IntakeDocument) {
         request("DELETE", listOf("documents", doc.id), query = mapOf("expectedVersion" to doc.version.toString()))

@@ -90,6 +90,8 @@ tasks.withType<Test>().configureEach {
     testLogging {
         events("passed", "failed", "skipped")
         showStandardStreams = true
+        // 协程里的断言不带行号：排练日志里给完整栈，才找得到是用例的哪一行
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     }
     rehearsalArgs.orNull?.let { systemProperty("fh.args", it) }
     // Robolectric 运行时下载 android-all 的仓库地址属环境级配置（镜像不进仓库），由运行器经 -ProbolectricRepoUrl 传入
