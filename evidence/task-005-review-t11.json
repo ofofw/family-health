@@ -1,0 +1,97 @@
+{
+  "id": "EV-TASK-005-REVIEW-T11",
+  "layer": "independent_review",
+  "task": "TASK-005",
+  "spec_digest": "650cdfa116b236fa88104dfa1f1655bde58718f44e452ca4bc8086fbbbea8aed",
+  "code_digest": "6e84467312b9e3c44b8fa2fb4309943dd9fa0dddaa5b82a1605d5c57e340c17c",
+  "cases": [
+    "AC-107",
+    "AC-114",
+    "AC-119"
+  ],
+  "command": "独立核对 Android 代码摘要、任务定义、规约变化范围与运行日志；命令和结果见审查日志。",
+  "exit_code": 0,
+  "output_path": "evidence/task-0025678-rebind-t11.log",
+  "timestamp": "2026-12-14T05:10:09+08:00",
+  "environment": "本地 Linux 只读静态复核与一次性克隆验证（所审代码 77cbf5f、证据 e4063b5）；第二轮增量核对在构建服务器一次性克隆上做变异与 JVM 排练（evidence/task-011-review-2.log）；未重跑设备测试。",
+  "reviewer": "claude-sonnet-5-5 via T3 delegate",
+  "verdict": "ready",
+  "previous_record": "evidence/task-005-review-chg010.json",
+  "ledger_source": "evidence/task-005-review-chg010.json",
+  "carry_forward": "无 origin 字段的条目逐字沿袭自 evidence/task-005-review-chg010.json，本轮未逐项重验；本轮允许路径内代码摘要已变（TASK-011 实现与修复），重绑依据见 note。IR6-02 / IR6-03 的状态按 reviews/012-android-implementation.md §11 与第二轮核实更新为 fixed。",
+  "findings": [
+    {
+      "title": "冻结上传原件与处理不完整成功响应",
+      "status": "resolved",
+      "blocking": false,
+      "origin": "a221ed5 三轮审查（evidence/task-005-review.log）"
+    },
+    {
+      "title": "家庭回收站覆盖未归档资料",
+      "status": "resolved",
+      "blocking": false,
+      "origin": "a221ed5 三轮审查（evidence/task-005-review.log）"
+    },
+    {
+      "title": "区分对象 404 和资格失效，清理失效队列并丢弃过期列表响应",
+      "status": "resolved",
+      "blocking": false,
+      "origin": "a221ed5 三轮审查（evidence/task-005-review.log）"
+    },
+    {
+      "id": "IR5R-01",
+      "severity": "info",
+      "blocking": false,
+      "status": "open",
+      "origin": "TASK-006 后重绑（reviews/005-rebind-t6.md）",
+      "title": "ac119 标题断言放宽为双形态匹配（适配 TASK-006 的「· 待核对」marker）",
+      "detail": "归档后自动识别使标题在「文件名」与「文件名 · 待核对」间漂移（完成时机不定），docTitle() 以双形态匹配并保持 size == 1 唯一性。验收核心（文件在档且唯一、重试、回收站、恢复）逐行保留；放宽只为容纳新增后缀，不构成期望削弱。",
+      "recommendation": "无需动作；TASK-008 设备验收沿用同一断言时无需再改。",
+      "disposition": "备查；无需动作。"
+    },
+    {
+      "id": "IR5R-02",
+      "severity": "info",
+      "blocking": false,
+      "status": "open",
+      "origin": "TASK-006 后重绑（reviews/005-rebind-t6.md）",
+      "title": "「归档完成」与「标题稳定」不再同一时刻（TASK-006 新增自动识别的行为面变化）",
+      "detail": "Intake.kt 归档成功后 fire-and-forget 发起识别（失败吞掉、不影响归档）。对 TASK-005 结论无影响（归档语义原样），但批量收纳的界面在归档后会继续变化（marker 出现时机不定）。ac119 已适配；家庭级回收站/恢复流程无此漂移。",
+      "recommendation": "备查：未来若有以「标题不变」为前提的用例须显式等待稳定态。",
+      "disposition": "备查；无需动作。"
+    },
+    {
+      "id": "IR10A-03",
+      "severity": "info",
+      "blocking": false,
+      "status": "resolved",
+      "origin": "CHG-010 Android 与设备侧重绑审查（reviews/010-android-rebind.md）",
+      "title": "三份集成记录 note 的「代码与测试零改动」按字面读不成立：30ccd96→ddb3e59 间 allowed_paths 内 tests/android/README.md 在 e7b5668 改过一句措辞",
+      "detail": "该改动已在 review-10 台账 IR10A-02 披露，且 .md 在代码清单排除项内、代码摘要不受影响；「零改动」只在摘要意义上成立。",
+      "recommendation": "未来 note 可写「摘要范围内零改动」。",
+      "disposition": "主代理登记本轮结论时把三份 note 的该句改为「代码摘要范围内零改动」并写明那一句措辞（纯 note 字段；规约摘要、代码摘要、绑定日志、timestamp、supporting_logs 均未变）；未经审查员复核，下次触碰这三份记录或下一轮审查时复核。"
+    },
+    {
+      "id": "IR11B-01",
+      "severity": "low",
+      "blocking": false,
+      "status": "open",
+      "title": "设备侧已验收面在本轮重绑后未经设备复验",
+      "detail": "TASK-011 改动五任务共用的 Android 代码范围；AC-403/404 的设备运行记录仍绑定旧提交，重绑只换摘要、不重跑。",
+      "recommendation": "TASK-012 设备验收（AC-405）时顺带复验 AC-403/404 的界面路径。",
+      "evidence": "reviews/013-android-rebind-t11.md §4；reviews/012-android-implementation-2.md §5",
+      "disposition": "延后到 TASK-012",
+      "origin": "TASK-011 收口重绑"
+    }
+  ],
+  "note": "TASK-011 收口 Android 重绑增量审查 ready：第一轮 reviews/013-android-rebind-t11.md（所审 fc3376c、CODE c91149a2…，五个任务均 ready、0 阻断），第二轮增量核对 reviews/012-android-implementation-2.md §5（所审修复提交 77cbf5f、CODE 6e844673…）。运行记录绑定到 77cbf5f 干净检出上的 122 用例运行（evidence/task-011-integration.log）。设备测试未重跑（设备运行记录未变）。登记由主代理执行。",
+  "previous_review": [
+    "reviews/005-rebind-chg009.md（CHG-009 重绑，记录 evidence/task-005-review-chg009.json）",
+    "reviews/010-android-rebind.md",
+    "reviews/013-android-rebind-t11.md",
+    "reviews/012-android-implementation-2.md"
+  ],
+  "supporting_logs": [
+    "evidence/task-011-review-2.log"
+  ]
+}

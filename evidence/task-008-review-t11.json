@@ -1,0 +1,61 @@
+{
+  "id": "EV-TASK-008-REVIEW-T11",
+  "layer": "independent_review",
+  "task": "TASK-008",
+  "spec_digest": "650cdfa116b236fa88104dfa1f1655bde58718f44e452ca4bc8086fbbbea8aed",
+  "code_digest": "6e84467312b9e3c44b8fa2fb4309943dd9fa0dddaa5b82a1605d5c57e340c17c",
+  "cases": [
+    "AC-404"
+  ],
+  "command": "独立核对 Android 代码摘要、任务定义、规约变化范围与运行日志；命令和结果见审查日志。",
+  "exit_code": 0,
+  "output_path": "evidence/task-0025678-rebind-t11.log",
+  "timestamp": "2026-12-14T05:10:09+08:00",
+  "environment": "本地 Linux 只读静态复核与一次性克隆验证（所审代码 77cbf5f、证据 e4063b5）；第二轮增量核对在构建服务器一次性克隆上做变异与 JVM 排练（evidence/task-011-review-2.log）；未重跑设备测试。",
+  "reviewer": "claude-sonnet-5-5 via T3 delegate",
+  "verdict": "ready",
+  "previous_record": "evidence/task-008-review-chg010.json",
+  "ledger_source": "evidence/task-008-review-chg010.json",
+  "carry_forward": "无 origin 字段的条目逐字沿袭自 evidence/task-008-review-chg010.json，本轮未逐项重验；本轮允许路径内代码摘要已变（TASK-011 实现与修复），重绑依据见 note。IR6-02 / IR6-03 的状态按 reviews/012-android-implementation.md §11 与第二轮核实更新为 fixed。",
+  "findings": [
+    {
+      "id": "IR6T-01",
+      "blocking": false,
+      "status": "open",
+      "detail": "固定夹具验证通过，定位对顺序仍有依赖"
+    },
+    {
+      "id": "IR10A-02",
+      "severity": "info",
+      "blocking": false,
+      "status": "resolved",
+      "origin": "CHG-010 Android 与设备侧重绑审查（reviews/010-android-rebind.md）",
+      "title": "evidence/task-007-device.json、task-008-device.json 本次新增的 note 字段句首带一个前导空格，与 TASK-002/005/006「既有 note 末尾追加」的形态不一致",
+      "detail": "内容核对无误，仅形态差异。",
+      "recommendation": "下次触碰这两份记录时去掉前导空格。",
+      "disposition": "主代理登记本轮结论时去掉两处前导空格（纯 note 字段；规约摘要、代码摘要、绑定归档、timestamp、supporting_logs 均未变）；未经审查员复核，下次触碰这两份记录或下一轮审查时复核。"
+    },
+    {
+      "id": "IR11B-01",
+      "severity": "low",
+      "blocking": false,
+      "status": "open",
+      "title": "设备侧已验收面在本轮重绑后未经设备复验",
+      "detail": "TASK-011 改动五任务共用的 Android 代码范围；AC-403/404 的设备运行记录仍绑定旧提交，重绑只换摘要、不重跑。",
+      "recommendation": "TASK-012 设备验收（AC-405）时顺带复验 AC-403/404 的界面路径。",
+      "evidence": "reviews/013-android-rebind-t11.md §4；reviews/012-android-implementation-2.md §5",
+      "disposition": "延后到 TASK-012",
+      "origin": "TASK-011 收口重绑"
+    }
+  ],
+  "note": "TASK-011 收口 Android 重绑增量审查 ready：第一轮 reviews/013-android-rebind-t11.md（所审 fc3376c、CODE c91149a2…，五个任务均 ready、0 阻断），第二轮增量核对 reviews/012-android-implementation-2.md §5（所审修复提交 77cbf5f、CODE 6e844673…）。运行记录绑定到 77cbf5f 干净检出上的 122 用例运行（evidence/task-011-integration.log）。设备测试未重跑（设备运行记录未变）。登记由主代理执行。",
+  "previous_review": [
+    "reviews/007-008-device.md（记录 evidence/task-008-review.json）",
+    "reviews/010-android-rebind.md",
+    "reviews/013-android-rebind-t11.md",
+    "reviews/012-android-implementation-2.md"
+  ],
+  "supporting_logs": [
+    "evidence/task-011-review-2.log"
+  ]
+}

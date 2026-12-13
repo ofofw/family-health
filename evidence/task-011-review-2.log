@@ -1,0 +1,220 @@
+TASK-011 第二轮独立审查（修复差异 77cbf5f + 重绑增量）操作日志
+审查员：独立审查子代理（claude-sonnet-5-5 via T3 delegate），独立于实现代理（主代理）
+开始：2026-12-14T04:40+08:00  结束：2026-12-14T05:12+08:00
+所审：修复提交 77cbf5f（`git diff fc3376c 77cbf5f` = 11 个文件：apps/android 3 + tests/android 3 +
+evidence/task-011-* 4 + （77cbf5f 本体含 evidence 重取记录；证据登记提交 e4063b5 只改/增 evidence 与 reviews））。
+主仓 HEAD=e4063b5、工作区干净，全程只读；审查结束只新增本审查 3 项交付物。
+环境：本机无 JDK/SDK——摘要与门禁在一次性克隆 /tmp/fh-review-t11b @ 77cbf5f 实算（结束已删）；
+变异与排练在构建服务器一次性克隆 /home/fhdev/fh-rev-t11b @ 77cbf5f（root@1.15.62.20，经
+ssh -o BatchMode=yes root@1.15.62.20 "runuser -u fhdev -- …" 执行，结束已删；/home/fhdev/fh-android-work 全程未动）。
+============================================================================
+
+## 1. 本机摘要复算（/tmp/fh-review-t11b @ 77cbf5f）
+
+$ git clone -q /workspace/t3dev/family-health /tmp/fh-review-t11b && git checkout -q --detach 77cbf5f
+  HEAD = 77cbf5faef31bab33fe5773d14f1758e60efa65d，git status --porcelain = 0 行 → 干净
+$ python3 tools/check_specs.py --digest
+  650cdfa116b236fa88104dfa1f1655bde58718f44e452ca4bc8086fbbbea8aed
+  == evidence/task-011-integration.json spec_digest ✔（与第一轮一致，规约未变）
+$ python3 tools/check_specs.py --code-digest TASK-011
+  6e84467312b9e3c44b8fa2fb4309943dd9fa0dddaa5b82a1605d5c57e340c17c
+$ python3 tools/check_specs.py --code-digest TASK-002
+  6e84467312b9e3c44b8fa2fb4309943dd9fa0dddaa5b82a1605d5c57e340c17c
+  （TASK-011 与 TASK-002 同范围同值 ✔；== evidence/task-011-integration.json code_digest ✔）
+$ python3 tools/check_specs.py（门禁现状，exit=1）
+  20 条 FAIL，全部为 TASK-002/005/006/007/008「缺当前代码证据」各 4 行（grep 计数：每任务恰好 4 条），
+  无规约过期类 FAIL → 重绑未做的预期中间态，登记由主代理按 reviews/013与本报告 B 部分执行。
+
+## 2. 证据日志核对（evidence/task-011-integration.json 与三份日志逐项）
+
+$ git diff --stat fc3376c 77cbf5f
+  11 files changed, 958 insertions(+), 62 deletions(-)
+  代码/测试 7：DocumentReviewScreen.kt(+6/−6)、SearchScreen.kt(+122/−47 附近)、strings.xml(+9 上下文)、
+  SearchResultsTest.kt(+157 新增)、SearchViewModelTest.kt(+37/−13)、Slice006DeviceTest.kt(+17)、run-device.mjs(+1/−1)
+  证据 4：task-011-integration.{json,log}、task-011-rehearsal-{normal,large-font}.log（在 77cbf5f 重取）
+$ git diff --stat 77cbf5f e4063b5
+  9 files：4 份证据文件更新 + 新增 reviews/012、reviews/013、task-011-review.{json,log}、task-0025678-rebind-t11.log
+  （纯证据与审查登记，无代码改动 ✔）
+$ grep -E 'git:|server_encoding|\[junit\]|\[db\] 写入增量|RESULT' evidence/task-011-integration.log
+  git: 77cbf5faef31bab33fe5773d14f1758e60efa65d（工作区干净）
+  db: server_encoding=UTF8
+  [junit] 单元（MockWebServer / 状态机 / 输入校验）: 68 个用例，失败 0，跳过 0（7 个结果文件）
+  [junit] 集成（真实 services/api）: 19 个用例，失败 0，跳过 0（4 个结果文件）
+  [junit] 应用单元（界面层状态，不含设备用例）: 35 个用例，失败 0，跳过 0（6 个结果文件）
+  [db] 写入增量 {"patients":7,"families":1,"memberships":1}，期望 {"patients":7,"families":1,"memberships":1}
+  RESULT PASS
+$ grep -cE ' PASSED$' evidence/task-011-integration.log → 122；FAILED 计数 0
+  分套件：HttpFamilyApiTest 11、IdempotentCreateTest 5、InputValidationTest 8、PatientListControllerTest 12、
+  ReviewApiTest 10、SearchApiTest 12、IndicatorApiTest 10（客户端单元 68 ✔）；
+  Slice001IntegrationTest 14、IntakeIntegrationTest 1、ReviewIntegrationTest 2、SearchIntegrationTest 2（集成 19 ✔）；
+  CurrentCreateTest 4、ReviewQueueViewModelTest 5、SearchViewModelTest 7、IndicatorViewModelTest 8、
+  OriginalScreenTest 5、SearchResultsTest 6（应用单元 35 ✔）
+$ grep -E 'git:|PASSED|FAILED|写入增量|RESULT' evidence/task-011-rehearsal-normal.log
+  git: 77cbf5f…（工作区干净）；7 条 PASSED（Slice001 5 + Slice002 1 + Slice006 1）、FAILED 0；
+  写入增量 {"patients":1,"families":0,"memberships":0} 与期望一致；RESULT PASS
+$ 同 grep evidence/task-011-rehearsal-large-font.log → 同上（mode: large-font（font_scale=2）），RESULT PASS
+$ JSON 字段：spec_digest/code_digest/cases(AC-616~620)/command(3 条命令)/exit_code=0/output_path/
+  supporting_logs(两份排练)/timestamp 2026-12-14T04:50:17+08:00（日志内 node 时间 2026-12-13T20:48:29Z
+  = +08:00 04:48:29，JSON 时间晚于运行结束，自洽）→ 全部与日志相符 ✔
+
+## 3. 处置核对（逐条读代码与测试，不信摘要）
+
+IR11A-01（SearchViewModelTest.a_stale_response_is_discarded 的确定次序）：
+$ sed -n '187,209p' apps/android/app/src/test/kotlin/app/familyhealth/android/ui/search/SearchViewModelTest.kt
+  用例序列：enqueue()→awaitLoaded(0)→pages.holdNextSearch()→enqueue(doc1)→update("旧")→pastDebounce()
+  →awaitUntil(queries.size==2 && held)→enqueue(doc2,doc3)→update("新")→pastDebounce()→awaitLoaded(2)
+  →release()→awaitUntil(released)→repeat(20){sleep 25; advanceUntilIdle()}→断言 [2,3]/query/loading/error==null
+  扣留闩锁实现（Pages.dispatch）：hold 取走后立刻置 held，await() 阻塞假服务端线程直到 release 置 released——
+  旧响应字节在 release 前不可能送达；新结果已 awaitLoaded(2) 就位后才放行 → 次序确定，不存在「旧响应先到」窗口。
+  变异 m1（去 cancel+代次守卫）实测变红（见 §5）→ IR11A-01 处置名副其实 ✔
+
+IR11A-02（6 条删除字符串零引用、search_refresh_failed 有引用）：
+$ for s in review_confirmed review_unknown review_patient_required search_date_hide_action \
+           original_from_document indicator_group_result_gone search_refresh_failed indicators_empty; do … grep -rn "R.string.$s\b" apps/android tests/android | wc -l; done
+  前 6 条全部 0；search_refresh_failed=3（strings.xml 定义 + SearchScreen.kt:230 + SearchResultsTest 两处断言）；
+  indicators_empty=1（IndicatorsScreen.kt:109）
+$ grep -rn 六个旧名字 --include=*.kt --include=*.mjs --include=*.xml apps tests services specs → 0 处 ✔
+
+IR11A-03（顶部错误行 + refreshInPlace KDoc）：
+  SearchScreen.kt:229-233：列表非空且 error!=null 时，列表顶部 item 渲染
+  StatusLine(R.string.search_refresh_failed, color=error) + ErrorPanel(error, onRetry)——保留列表 ✔；
+  refreshInPlace 的 KDoc（SearchViewModel.kt:100-103）「失败时保留原列表只给错误行，滚动位置不丢（AC-616）」
+  与实现（keepItemsOnError=true + 新增渲染点）一致 ✔
+
+IR11A-04（SearchResultsTest 6 条渲染界面分支）：
+  新文件 157 行：ActivityScenario.launch(MainActivity) 后 scenario.onActivity { activity.setContent { … SearchResults(state=…) } }
+  直接以给定状态渲染，替换 onCreate 的连接页组合——Robolectric 标准做法，断言前 compose 规则自动 idle 同步；
+  6 条用例分别行使：失败→unavailable×1+重试×1、search_empty×0；无结果→仅 search_empty；首载→仅 search_loading；
+  404→not_found×1+返回×1、资料标题×0；静默刷新失败→列表×1+search_refresh_failed×1+unavailable×1+重试×1、
+  search_updating×0；正常列表→资料×1+结尾行×1、无状态行。
+  assertCountEquals 均配 onAllNodesWithText(text, substring=false)：互斥文案（unavailable/search_empty/loading/
+  refresh_failed/updating/结尾行/标题）互不为前缀或子串，合并语义树不产生重复计数（按钮自成合并边界）。
+  本轮基线运行 6/6 绿（见 §5 baseline）✔
+
+IR11A-05（indicators_empty=「暂无已确认结果」+ Slice006 新步骤）：
+  strings.xml:231 = 「暂无已确认结果」== AC-619/620 与切片 §失败语义引文 ✔
+  Slice006DeviceTest.kt:383-398：patient("p1")（夹具 patient.p1 = P.patientIds[0]）→ 先 API 前置断言
+  listIndicators(p1).items 为空 → 点种子患者01 → 指标页 await "暂无已确认结果"（15s，字面=验收引文）
+  → assertIsDisplayed → clickables("关注")==0、allWithText("我的关注")==0、allWithText("全部指标")==0
+  （clickables=hasClickAction and hasText(exact)，不会被「已关注，点此取消」等长文案误中）
+  未使用任何 settled 类近似等待，全部 await+waitForIdle ✔；变异 m4 实测变红（见 §5）
+$ grep -n "patient.p1" tests/android/run-device.mjs → 276 行夹具表新增 'patient.p1': P.patientIds[0] ✔
+
+IR6-03（KDoc 归位）：
+$ git diff fc3376c 77cbf5f -- apps/android/app/src/main/kotlin/app/familyhealth/android/ui/review/DocumentReviewScreen.kt
+  仅两段 KDoc 互换位置：「更正数值…」现紧贴 @Composable private fun CorrectDialog 之上一行，
+  「待确认的驳回…」紧贴 private class Dismissal 之上一行；代码行零改动 ✔
+IR11A-06：specs/contracts 与 services/api 不在 TASK-011 allowed_paths，本批未触碰（diff 无该目录）→
+  按处置移交 TASK-010 台账，登记由主代理执行（本轮未登记，不影响审查结论）✔
+
+## 4. 变异验证（服务器一次性克隆 /home/fhdev/fh-rev-t11b @ 77cbf5f；补丁未入库，每组用后还原）
+
+环境（每个脚本内 export）：LC_ALL=C.utf8 LANG=C.utf8 JAVA_HOME=/opt/jdk-17 ANDROID_HOME=/opt/android-sdk
+ANDROID_SDK_ROOT=/opt/android-sdk PATH=/opt/node-v24.22.3-linux-x64/bin:/opt/jdk-17/bin:$PATH
+FH_ROBOLECTRIC_REPO=https://mirrors.cloud.tencent.com/nexus/repository/maven-public/
+克隆后：services/api npm ci + npm run build（API_BUILD_OK）、tests/integration npm ci（INT_NPM_OK）；
+运行前 pkill -u fhdev -f "org.gradle.launcher[.]daemon"; pkill -u fhdev -f "Gradle Test Executo[r]"
+（注：第一版命令串里 pkill 模式未加转义导致 ssh 会话自杀，改为 [.] 转义后正常——不影响任何测试结果）
+
+baseline（未变异，反向核对）：
+$ ./gradlew :app:testDebugUnitTest --tests "app.familyhealth.android.ui.search.*" --console=plain --no-daemon
+  → 13/13 PASSED（SearchResultsTest 6 + SearchViewModelTest 7），BUILD SUCCESSFUL in 26s，exit=0 ✔
+
+m1（重放主代理处置表中的 m1a）：sed -i "116d;108d" apps/android/…/ui/search/SearchViewModel.kt
+  （108=`job?.cancel()`、116=`if (started != generation) return@launch`，先看行号确认再删）
+$ ./gradlew :app:testDebugUnitTest --tests "…SearchViewModelTest.a_stale_response_is_discarded" --console=plain --no-daemon
+  → SearchViewModelTest > a_stale_response_is_discarded FAILED
+    java.lang.AssertionError: expected:<[2, 3]> but was:<[1]>
+        at …SearchViewModelTest.a_stale_response_is_discarded(SearchViewModelTest.kt:208)
+  BUILD FAILED in 21s → 红在预言处（断言失败而非超时/编译错）✔
+  $ git checkout -- . && git status --short → 空（RESTORED_CLEAN）
+
+m2（失败且列表为空的分支改渲染 search_empty）：python3 整段替换 SearchScreen.kt 217-220 行的
+  ErrorPanel{…} 为 `error != null && state.items.isEmpty() -> StatusLine(stringResource(R.string.search_empty),
+  modifier = Modifier.fillMaxWidth().padding(20.dp))`（python assert 模式唯一命中=1，M2_APPLIED）
+$ ./gradlew :app:testDebugUnitTest --tests "…SearchResultsTest" --console=plain --no-daemon
+  → a_failed_request_is_not_shown_as_no_result FAILED（Failed to assert count of nodes）
+    not_found_offers_going_back_without_any_document FAILED（同）
+    其余 4 条（空态/首载/静默刷新失败/正常列表）PASSED，BUILD FAILED in 36s
+  → 红在预言处（两个「失败却显示空态文案」的用例咬住）✔
+  $ git checkout -- . → 空（RESTORED_CLEAN）
+
+m3（删掉列表顶部错误行）：python3 删除 SearchScreen.kt 的
+  `// 静默刷新失败…` 注释 + `error != null -> Column(…) { StatusLine(search_refresh_failed…); ErrorPanel(…) }`
+  整段（python assert 唯一命中，M3_APPLIED；语句级 when 不需要穷尽，编译通过）
+$ ./gradlew :app:testDebugUnitTest --tests "…SearchResultsTest.a_failed_silent_refresh_keeps_the_list_and_explains_on_top" --console=plain --no-daemon
+  → a_failed_silent_refresh_keeps_the_list_and_explains_on_top FAILED（Failed to assert count of nodes：
+    search_refresh_failed 计数 0）BUILD FAILED in 34s → 红在预言处 ✔
+  $ git checkout -- . → 空（RESTORED_CLEAN）
+
+m4（indicators_empty 文案改回别的字）：sed -i "s|暂无已确认结果|没有任何可看的指标|" apps/android/…/values/strings.xml
+$ node tests/android/run-device.mjs --rehearse --mode normal（克隆根）
+  → Slice001 5 例 + Slice002 1 例全部 PASSED
+    Slice006DeviceTest > ac616_ac617_ac619_ac620_searchOriginalsIndicatorsAndFollows FAILED
+    [await] 等待 15000ms 仍未满足（新步骤的字面断言「暂无已确认结果」；卡住屏幕的语义树里出现的是
+    变异文案「没有任何可看的指标」1 处、验收引文 0 处）
+    BUILD FAILED in 54s，RESULT FAIL (4) → 红在预言处（恰好新步骤按字面钉住验收文案）✔
+  $ git checkout -- . → 空（RESTORED_CLEAN，HEAD 复核 77cbf5fa…）
+
+## 5. 代码质量与可访问性（读代码判断）
+
+- 顶部错误行可读性：StatusLine 带 semantics { liveRegion = Polite }（components.kt:53-61）——出现时 TalkBack
+  礼貌播报不抢焦点；ErrorPanel 的错误正文同样 liveRegion=Polite；重试按钮 Button + heightIn(min=56.dp) ≥ 48dp
+  触达尺寸；错误行位于 LazyColumn 首个 item（顶部），读屏遍历可达 ✔
+- SearchResults 参数设计：纯 state + 回调（无 ViewModel 依赖），状态分派收敛在一个 internal composable，
+  KDoc 与实现一致；familyScope 显式传参避免在行渲染处重复判断 patientId==null ✔
+- 测试确定性：SearchResultsTest 无真实时间依赖（Robolectric 主线程 + 规则 idle 同步），无 flake 面；
+  SearchViewModelTest.a_stale_response_is_discarded 的 flake 风险评估——绿路径：旧响应续体在 release 前不可能
+  被调度（假服务端线程阻塞在闩锁上），且协程在 update("新") 时已被 cancel（invokeOnCancellation→call.cancel()），
+  release 后即使字节到达也先撞代次守卫，重复推进 20×25ms 只是加强确认，不会引入假绿；
+  红路径（变异）：续体必然在 500ms 窗口内的 advanceUntilIdle 中运行并覆盖列表，断言必红。
+  Thread.sleep 仅出现在 awaitUntil 的 5ms 轮询与上述 25ms 窗口，均有界 ✔
+- 观察两条（非阻断，见 reviews/012-2 §6）：①顶部行的「重试」走 retry()（keepItemsOnError=false），重试再次失败
+  会清掉保留列表转整页错误面板——首次静默刷新失败的保留承诺（AC-616）不受影响，显式重试的失败语义属可辩护
+  设计，但与「保留列表」的心智模型有出入，值得下批触碰时定夺；②Pages 扣留闩锁若在 hold 与 release 之间用例
+  失败，闩锁永不放行、tearDown 的 server.shutdown() 可能挂起至 Gradle 超时——只影响已红用例的诊断体验，
+  不影响绿路径确定性。
+
+## 6. 重绑增量核对（77cbf5f 对五任务已验收面的波及）
+
+逐文件（fc3376c..77cbf5f 的 7 个代码/测试文件）：
+- DocumentReviewScreen.kt：纯注释换位（diff 逐行核对 +6/−6 全在 KDoc）→ TASK-006/008 的核对页/更正数值
+  对话框行为零变化 ✔
+- strings.xml：删 6 条全部零引用（§3 实测；fc3376c 上即零引用，删除不改变任何运行路径）；增 1 条与改 1 条
+  只被 SLC-006 界面（SearchScreen/IndicatorsScreen）引用，五任务已验收界面不引用 ✔
+- SearchScreen.kt：SLC-006 新文件（TASK-011 自有），五任务验收面无此文件 ✔
+- SearchViewModelTest.kt / SearchResultsTest.kt：TASK-011 测试，不在五任务用例集 ✔
+- Slice006DeviceTest.kt：TASK-011 设备用例 +17 行；旧排练子集（Slice001 5 + Slice002 1）不变 ✔
+- run-device.mjs：仅夹具表加 'patient.p1' 一行；[db] 终态断言、adb/pm-path、退出码分类零改动
+  （IR2-19/20 挂起理由未失效）✔
+- 设备用例源（Slice001DeviceTest / Slice002DeviceTest / DeviceTestSupport）：$ git diff --stat 7e6fc4c 77cbf5f -- <三文件>
+  → 空输出（自 TASK-011 实现前至修复后逐字节相同）✔
+
+用例超集（机械比对，comm）：
+$ comm -23 <(旧 72 PASSED) <(新 122 PASSED) → 空（零消失、零改名）
+$ comm -13 … | wc -l → 50（新增恰为 SearchApi 12 + IndicatorApi 10 + SearchIntegration 2 + SearchViewModel 7 +
+  IndicatorViewModel 8 + OriginalScreen 5 + SearchResults 6）
+旧 72 构成：CurrentCreate 4 + HttpFamilyApi 11 + IdempotentCreate 5 + InputValidation 8 + IntakeIntegration 1 +
+PatientListController 12 + ReviewApi 10 + ReviewIntegration 2 + ReviewQueueViewModel 5 + Slice001Integration 14
+→ TASK-002 子集 54（11+5+8+12+14+4）、TASK-005 锚点（IntakeIntegration 1、ac119∈Slice001 14、ReviewQueueViewModel 5）、
+TASK-006 锚点（ReviewIntegration 2）全部在 122 运行中 PASSED ✔
+排练超集：旧 6 例 ⊂ 新 7 例（两模式各恰新增 Slice006 1 例），旧 6 例在新代码 PASSED（normal 与 large-font
+两份日志逐条核对）✔
+
+设备证据（TASK-007/008）：运行记录 2026-12-09（代码 6fa53977…）未变、未重跑；按 reviews/013 IR11B-01 的
+管理性重绑口径换绑到 6e844673… 仍然成立，行为支撑三件事在本轮全部重新核实：设备用例源零改动（7e6fc4c..77cbf5f
+空 diff）、同源排练在 77cbf5f 全绿（7/7×2）、共享面改动为注释换位/零引用字符串/SLC-006 自有文件。
+note 必须逐字写明「设备运行记录未变、未重跑」。
+
+## 7. 服务器与本机清理
+
+$ rm -rf /home/fhdev/fh-rev-t11b → CLONE_REMOVED；ls /home/fhdev | grep fh-rev-t11b → NO_CLONE_LEFT
+$ pkill -u fhdev -f "org.gradle.launcher[.]daemon"; pkill -u fhdev -f "Gradle Test Executo[r]" → DAEMONS_KILLED
+$ cd /home/fhdev/fh-android-work && git rev-parse HEAD && git status --porcelain | wc -l
+  → 77cbf5faef31bab33fe5773d14f1758e60efa65d / 0（取证工作区未动 ✔）
+$ rm -f /tmp/rev-t11b-*.log /tmp/rev-t11b-npm*.log /tmp/t11c.bundle → TMP_CLEANED
+本机：rm -rf /tmp/fh-review-t11b /tmp/gate-t11b.txt → 已删（ls 确认不存在）
+主仓：git status --short 只新增本审查 3 个未跟踪文件（reviews/012-android-implementation-2.md、
+evidence/task-011-review-2.{log,json}），未修改/暂存任何已跟踪文件。
+============================================================================
+（日志完）

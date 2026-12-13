@@ -1,0 +1,112 @@
+{
+  "id": "EV-TASK-011-REVIEW-2",
+  "layer": "independent_review",
+  "task": "TASK-011",
+  "spec_digest": "650cdfa116b236fa88104dfa1f1655bde58718f44e452ca4bc8086fbbbea8aed",
+  "code_digest": "6e84467312b9e3c44b8fa2fb4309943dd9fa0dddaa5b82a1605d5c57e340c17c",
+  "cases": [
+    "AC-616",
+    "AC-617",
+    "AC-618",
+    "AC-619",
+    "AC-620"
+  ],
+  "command": "第二轮独立复核：/tmp 一次性克隆（@77cbf5f，已删）实算三项摘要与门禁；逐条读代码与测试核对 reviews/012 §11 处置；构建服务器一次性克隆（/home/fhdev/fh-rev-t11b @ 77cbf5f，已删）做 baseline + 4 组变异（m1 删 cancel 与代次守卫、m2 失败空列表分支改渲染空态、m3 删顶部错误行、m4 改 indicators_empty 文案跑排练），每变异跑后 git checkout -- . 还原并证明工作区干净。命令与关键输出见审查日志。",
+  "exit_code": 0,
+  "output_path": "evidence/task-011-review-2.log",
+  "timestamp": "2026-12-14T05:10:09+08:00",
+  "environment": "本机 Linux（无 JDK/SDK）：静态复核与一次性克隆（/tmp/fh-review-t11b，审查结束已删）验证，主仓 HEAD=e4063b5 只读；变异与排练在构建服务器 root@1.15.62.20 的一次性克隆（fhdev 身份，JDK 17 / Android SDK 36 / Robolectric 4.18.1 / Node v24.22.3，FH_ROBOLECTRIC_REPO 腾讯云镜像；services/api 由该提交源码 npm ci+build，tests/integration npm ci 供排练）执行，每变异跑后 git checkout -- . 还原并在日志证明 git status 干净，结束删克隆、清 Gradle 守护进程、复核 /home/fhdev/fh-android-work HEAD=77cbf5f 与 status=0 未动。未做真机/模拟器运行（设备验收在 TASK-012，DEC-022）。",
+  "reviewer": "claude-sonnet-5-5 via T3 delegate",
+  "verdict": "ready",
+  "findings": [
+    {
+      "id": "IR11C-01",
+      "severity": "info",
+      "blocking": false,
+      "status": "open",
+      "title": "顶部错误行的「重试」用 keepItemsOnError=false：重试再次失败会清掉保留的列表",
+      "detail": "SearchResults 顶部错误行的 onRetry 绑定 vm.retry()，即 search(0L, keepItemsOnError=false)；静默刷新失败保留的旧列表只在第一次失败时保留，用户点「重试」且该重试也失败时，catch 分支走 else（清 items/nextCursor），界面转整页 ErrorPanel。AC-616 要求的「返回后位置与条件不丢」由 refreshInPlace 本身保证、未被违背；AC-617 的「失败不显示为没有结果」也不违背（整页失败面板非空态）。属可辩护的显式重试失败语义，但与「刷新失败显示的仍是之前的结果」给用户建立的预期有出入。",
+      "recommendation": "下批触碰 SearchScreen/SearchViewModel 时定夺：要么 retry 从顶部行改走 keepItemsOnError=true，要么在 KDoc/文案注明重试失败将回到整页错误面板。",
+      "evidence": "apps/android/.../ui/search/SearchScreen.kt:229-233（onRetry=onRetry→vm.retry()）、SearchViewModel.kt:104-131（retry 与 catch 分支）；SearchResultsTest 基线 6/6 绿佐证现状行为被钉住",
+      "disposition": "open 备查；不阻断。"
+    },
+    {
+      "id": "IR11C-02",
+      "severity": "info",
+      "blocking": false,
+      "status": "open",
+      "title": "a_stale_response_is_discarded 的扣留闩锁在用例失败路径上可能悬挂 tearDown",
+      "detail": "Pages.dispatch 在扣留请求时无条件 latch.await()（无超时）；若用例在 holdNextSearch() 与 release() 之间断言失败（如 awaitLoaded(2) 超时抛出），闩锁永不放行，MockWebServer 的分发线程停留在 await()，tearDown 的 server.shutdown() 可能挂起直至 Gradle 测试超时兜底。只影响已经变红的用例的诊断体验（本轮 m1 变异下 21s 即正常失败，未触发该路径），绿路径确定性不受影响（release 在断言之前且 awaitUntil 有 10s 界）。",
+      "recommendation": "下次触碰该用例时把 await() 改为 await(10, SECONDS)，或在 @After 里兜底 pages.release()。",
+      "evidence": "apps/android/.../ui/search/SearchViewModelTest.kt:96-99（dispatch 扣留逻辑）、本日志 §4 m1（BUILD FAILED in 21s）",
+      "disposition": "open 备查；不阻断。"
+    },
+    {
+      "id": "IR11A-01",
+      "severity": "minor",
+      "blocking": false,
+      "status": "fixed",
+      "title": "（第一轮）a_stale_response_is_discarded 未钉住「丢弃」分支——本轮证实已修",
+      "detail": "处置（77cbf5f）：假服务端 holdNextSearch() 扣住旧条件响应，awaitUntil(queries.size==2 && held) 确认请求已被扣住，awaitLoaded(2) 等新结果就位后才 release()，再 20×(sleep25+advanceUntilIdle) 反复推进确认没有任何写入，并新增 error==null 断言。本轮独立重放变异 m1（删 108 行 job?.cancel() 与 116 行代次守卫）实测变红：expected:<[2, 3]> but was:<[1]>（断言失败而非超时/编译错），未变异时该用例在基线 13/13 绿——用例现在钉住「丢弃」分支本身。",
+      "recommendation": "无需进一步动作；IR11C-02 的闩锁健壮性为独立小项。",
+      "evidence": "本日志 §3 IR11A-01、§4 m1/baseline；SearchViewModelTest.kt:187-209、Pages.dispatch:93-96",
+      "disposition": "fixed（本评审独立验证）。"
+    },
+    {
+      "id": "IR11A-02",
+      "severity": "info",
+      "blocking": false,
+      "status": "fixed",
+      "title": "（第一轮）无引用字符串 3+3 条未清理——本轮证实已修",
+      "detail": "77cbf5f 删除 6 条字符串；本轮对 apps/android 与 tests/android 全量 grep：6 个名字（含 IR6-02 的三条）的 R.string 引用与裸名提及均为 0；新增 search_refresh_failed 有定义且有引用（SearchScreen.kt:230 + SearchResultsTest 断言×2）。IR6-02 处置语随之兑现。",
+      "recommendation": "无需进一步动作。",
+      "evidence": "本日志 §3 IR11A-02（grep 计数清单）；strings.xml diff",
+      "disposition": "fixed（本评审独立验证）。"
+    },
+    {
+      "id": "IR11A-03",
+      "severity": "minor",
+      "blocking": false,
+      "status": "fixed",
+      "title": "（第一轮）静默刷新失败无界面反馈、refreshInPlace KDoc 与实现不符——本轮证实已修",
+      "detail": "77cbf5f 在列表非空且 error!=null 时于列表顶部渲染 StatusLine(search_refresh_failed, error 色) + ErrorPanel（含重试，56dp 触达；两处文字均 liveRegion=Polite 可被读屏播报）；refreshInPlace 的 KDoc 改为「失败时保留原列表只给错误行，滚动位置不丢（AC-616）」，与实现一致；a_failed_silent_refresh_keeps_the_list_and_explains_on_top 钉住该界面，m3 变异（删顶部错误行）实测变红。",
+      "recommendation": "顶部行重试的失败语义见 IR11C-01（info，不阻断）。",
+      "evidence": "本日志 §3 IR11A-03、§4 m3；SearchScreen.kt:224-233、components.kt:53-84",
+      "disposition": "fixed（本评审独立验证）。"
+    },
+    {
+      "id": "IR11A-04",
+      "severity": "info",
+      "blocking": false,
+      "status": "fixed",
+      "title": "（第一轮）AC-617「失败不显示为没有结果」只有状态级覆盖——本轮证实已修",
+      "detail": "77cbf5f 把结果区抽成不依赖 ViewModel 的 internal SearchResults，新增 SearchResultsTest 6 条（Robolectric 上 ActivityScenario.launch(MainActivity) 后 setContent 以给定状态渲染）：失败→失败说明+重试且 search_empty×0、无结果→仅空态、首载→仅查找中、404→失败说明+返回且资料×0、静默刷新失败→列表+顶部说明、正常列表→无状态行。断言均用 substring=false 的互斥文案计数，无合并语义/子串误判面；本轮基线 6/6 绿、m2（失败空列表分支改渲染空态）实测两条失败用例变红。",
+      "recommendation": "无需进一步动作。",
+      "evidence": "本日志 §3 IR11A-04、§4 baseline/m2；SearchResultsTest.kt（157 行全文读毕）",
+      "disposition": "fixed（本评审独立验证）。"
+    },
+    {
+      "id": "IR11A-05",
+      "severity": "low",
+      "blocking": false,
+      "status": "fixed",
+      "title": "（第一轮）空态文案与验收引文不一致——本轮证实已修",
+      "detail": "77cbf5f 把 indicators_empty 改为验收原文「暂无已确认结果」（strings.xml:231），并给 Slice006DeviceTest 增加空成员（patient.p1 夹具）步骤：API 前置断言 listIndicators 为空、指标页 await+assertIsDisplayed 验收引文（字面）、clickables(\"关注\")==0、「我的关注」「全部指标」均不出现（AC-619/620 空态另一半）；未用 settled 类近似等待。m4 变异（文案改字）实测排练恰在 Slice006 新步骤变红（RESULT FAIL，语义树含变异文案、无验收引文），Slice001/Slice002 仍全绿。",
+      "recommendation": "无需进一步动作。",
+      "evidence": "本日志 §3 IR11A-05、§4 m4；Slice006DeviceTest.kt:383-398、run-device.mjs:276",
+      "disposition": "fixed（本评审独立验证）。"
+    },
+    {
+      "id": "IR11A-06",
+      "severity": "minor",
+      "blocking": false,
+      "status": "open",
+      "title": "（第一轮）followIndicator 请求体契约缺口——维持 open，属 TASK-010 台账",
+      "detail": "specs/contracts 与 services/api 不在 TASK-011 allowed_paths，77cbf5f 未触碰（本轮 diff 复核无该目录文件）；按 reviews/012 §11 处置移交 TASK-010。本轮时点 tasks.json 的 TASK-010 台账尚未登记该条（登记由主代理执行，不在本审查可写范围），门禁 20 条 FAIL 亦为五任务待重绑的预期中间态，两者都不影响本审查结论。",
+      "recommendation": "主代理登记时在 TASK-010 note 记入 IR11A-06（open），并按原建议走规约修订给 followIndicator 补 requestBody。",
+      "evidence": "git diff --name-only fc3376c 77cbf5f（无 specs/contracts、services/api 文件）；specs/tasks.json TASK-010 note 现状；reviews/012 §7 IR11A-06 原文",
+      "disposition": "open；移交 TASK-010，不阻断 TASK-011。"
+    }
+  ],
+  "note": "TASK-011 第二轮独立审查（修复差异 77cbf5f + 重绑增量）：verdict ready，阻断 0，非阻断 2（IR11C-01/02 均 info、open 备查）；IR11A-01~05 经独立重验确认 fixed（含 4 组变异全部红在预言处：m1 expected:<[2,3]> but was:<[1]>、m2/m3 SearchResultsTest 断言计数失败、m4 排练恰红在 Slice006 新步骤的字面验收断言，基线未变异 13/13 绿），IR11A-06 维持 open 移交 TASK-010（登记由主代理做）。三项摘要实算一致（SPEC 650cdfa1… 不变、CODE 6e844673…=TASK-002 同值）；evidence/task-011-integration.json 与日志逐项相符（HEAD=77cbf5f 干净、UTF8、122 PASSED 无跳过=68+19+35、排练两模式各 7/7、写入增量与 RESULT PASS）。门禁现状 exit=1 仅剩五 done 任务「缺当前代码证据」各 4 行——重绑未做的预期中间态。B 部分结论：77cbf5f 增量对五任务已验收面的波及为注释换位/零引用字符串删除/SLC-006 自有文件/运行器夹具加一行，TASK-002/005/006/007/008 维持 ready（72 旧用例 ⊂ 122 新用例机械成立、旧排练 6 ⊂ 新 7、设备用例源 7e6fc4c..77cbf5f 空 diff、TASK-007/008 按先例管理性换绑且 note 须写明「设备运行记录未变、未重跑」）。变异补丁全部未入库（每组还原后 git status 干净已记录）；服务器与 /tmp 一次性克隆均已删除；主仓未改任何受跟踪文件。"
+}

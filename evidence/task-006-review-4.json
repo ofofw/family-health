@@ -1,0 +1,113 @@
+{
+  "id": "EV-TASK-006-REVIEW-4",
+  "layer": "independent_review",
+  "task": "TASK-006",
+  "spec_digest": "650cdfa116b236fa88104dfa1f1655bde58718f44e452ca4bc8086fbbbea8aed",
+  "code_digest": "6e84467312b9e3c44b8fa2fb4309943dd9fa0dddaa5b82a1605d5c57e340c17c",
+  "cases": [
+    "AC-102",
+    "AC-110",
+    "AC-120"
+  ],
+  "command": "独立核对 Android 代码摘要、任务定义、规约变化范围与运行日志；命令和结果见审查日志。",
+  "exit_code": 0,
+  "output_path": "evidence/task-0025678-rebind-t11.log",
+  "timestamp": "2026-12-14T05:10:09+08:00",
+  "environment": "本地 Linux 只读静态复核与一次性克隆验证（所审代码 77cbf5f、证据 e4063b5）；第二轮增量核对在构建服务器一次性克隆上做变异与 JVM 排练（evidence/task-011-review-2.log）；未重跑设备测试。",
+  "reviewer": "claude-sonnet-5-5 via T3 delegate",
+  "verdict": "ready",
+  "previous_record": "evidence/task-006-review-3.json",
+  "ledger_source": "evidence/task-006-review-3.json",
+  "carry_forward": "无 origin 字段的条目逐字沿袭自 evidence/task-006-review-3.json，本轮未逐项重验；本轮允许路径内代码摘要已变（TASK-011 实现与修复），重绑依据见 note。IR6-02 / IR6-03 的状态按 reviews/012-android-implementation.md §11 与第二轮核实更新为 fixed。",
+  "findings": [
+    {
+      "id": "IR6-01",
+      "severity": "medium",
+      "blocking": false,
+      "status": "resolved",
+      "title": "tests/android/README.md 终态描述与运行器断言不一致",
+      "detail": "README 写「资料 3 份在档且版本为 1/3/4、核对用例的数值 4 条已确认」，而 run-device.mjs 的 [db] 断言为版本 1,3,5 且 observations 为 confirmed 4 + dismissed 1（已驳回一条未提）。系中断审查修补（版本 4→5、新增界面驳回）漏改文档，TASK-008 执行者按 README 预期会误判。",
+      "recommendation": "收口提交把 README 该行改为「版本为 1/3/5、核对用例的数值 4 条已确认 + 1 条已驳回」。",
+      "evidence": "reviews/006-implementation.md §7；evidence/task-006-review.log；tests/android/run-device.mjs [db] 终态断言（变异 5 交叉实证）",
+      "disposition": "主代理在收口提交回改 tests/android/README.md 该行（.md 不进代码摘要，CODE 6fa53977… 不变）；未经审查员复核，下次触碰该文件或 TASK-008 审查时复核。",
+      "review_rounds": [
+        1
+      ]
+    },
+    {
+      "id": "IR6-02",
+      "severity": "info",
+      "blocking": false,
+      "status": "fixed",
+      "title": "三条新增字符串资源无引用",
+      "detail": "review_confirmed、review_unknown、review_patient_required 在 apps/android 源码中零引用（只在 strings.xml 出现）。",
+      "recommendation": "下次触碰时删除或注明保留原因。",
+      "evidence": "reviews/006-implementation.md §7；evidence/task-006-review.log",
+      "disposition": "留待下次触碰 apps/android 代码的批次一并处理（范围内任何代码改动都会作废当前证据，需重新取证与审查）；不影响行为。 2026-12-14 在 77cbf5f 修复（reviews/012-android-implementation.md §11；第二轮核实）。",
+      "review_rounds": [
+        1
+      ]
+    },
+    {
+      "id": "IR6-03",
+      "severity": "info",
+      "blocking": false,
+      "status": "fixed",
+      "title": "DocumentReviewScreen.kt「更正数值」KDoc 错位",
+      "detail": "「更正数值：数值必填……」的 KDoc 描述的是 CorrectDialog，却紧贴 Dismissal 类声明，未附着任何声明。",
+      "recommendation": "挪到 CorrectDialog 上方。",
+      "evidence": "reviews/006-implementation.md §7；evidence/task-006-review.log",
+      "disposition": "同 IR6-02，留待下次触碰 apps/android 代码的批次；纯注释。 2026-12-14 在 77cbf5f 修复（reviews/012-android-implementation.md §11；第二轮核实）。",
+      "review_rounds": [
+        1
+      ]
+    },
+    {
+      "id": "IR6T-01",
+      "severity": "info",
+      "blocking": false,
+      "status": "open",
+      "title": "Slice002DeviceTest 以固定索引定位数值按钮",
+      "detail": "click(clickables(\"驳回\")[3]) 等按「3 个候选字段 + 2 条数值」的位置顺序取按钮，依赖夹具恒有 3 个字段候选；注释已说明，夹具固定时正确，夹具变化会静默点错对象。",
+      "recommendation": "可选：按行内文字组合定位，或在夹具变更检查单里记一笔。",
+      "evidence": "reviews/006-implementation.md §7；evidence/task-006-review.log",
+      "disposition": "夹具固定时不触发；TASK-008 审查或夹具变更时复核。",
+      "review_rounds": [
+        1
+      ]
+    },
+    {
+      "id": "IR10A-03",
+      "severity": "info",
+      "blocking": false,
+      "status": "resolved",
+      "origin": "CHG-010 Android 与设备侧重绑审查（reviews/010-android-rebind.md）",
+      "title": "三份集成记录 note 的「代码与测试零改动」按字面读不成立：30ccd96→ddb3e59 间 allowed_paths 内 tests/android/README.md 在 e7b5668 改过一句措辞",
+      "detail": "该改动已在 review-10 台账 IR10A-02 披露，且 .md 在代码清单排除项内、代码摘要不受影响；「零改动」只在摘要意义上成立。",
+      "recommendation": "未来 note 可写「摘要范围内零改动」。",
+      "disposition": "主代理登记本轮结论时把三份 note 的该句改为「代码摘要范围内零改动」并写明那一句措辞（纯 note 字段；规约摘要、代码摘要、绑定日志、timestamp、supporting_logs 均未变）；未经审查员复核，下次触碰这三份记录或下一轮审查时复核。"
+    },
+    {
+      "id": "IR11B-01",
+      "severity": "low",
+      "blocking": false,
+      "status": "open",
+      "title": "设备侧已验收面在本轮重绑后未经设备复验",
+      "detail": "TASK-011 改动五任务共用的 Android 代码范围；AC-403/404 的设备运行记录仍绑定旧提交，重绑只换摘要、不重跑。",
+      "recommendation": "TASK-012 设备验收（AC-405）时顺带复验 AC-403/404 的界面路径。",
+      "evidence": "reviews/013-android-rebind-t11.md §4；reviews/012-android-implementation-2.md §5",
+      "disposition": "延后到 TASK-012",
+      "origin": "TASK-011 收口重绑"
+    }
+  ],
+  "note": "TASK-011 收口 Android 重绑增量审查 ready：第一轮 reviews/013-android-rebind-t11.md（所审 fc3376c、CODE c91149a2…，五个任务均 ready、0 阻断），第二轮增量核对 reviews/012-android-implementation-2.md §5（所审修复提交 77cbf5f、CODE 6e844673…）。运行记录绑定到 77cbf5f 干净检出上的 122 用例运行（evidence/task-011-integration.log）。设备测试未重跑（设备运行记录未变）。登记由主代理执行。",
+  "previous_review": [
+    "reviews/006-implementation-2.md（CHG-009 重绑，记录 evidence/task-006-review-2.json）",
+    "reviews/010-android-rebind.md",
+    "reviews/013-android-rebind-t11.md",
+    "reviews/012-android-implementation-2.md"
+  ],
+  "supporting_logs": [
+    "evidence/task-011-review-2.log"
+  ]
+}

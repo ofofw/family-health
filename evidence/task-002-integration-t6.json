@@ -1,23 +1,23 @@
 {
   "task": "TASK-002",
   "spec_digest": "650cdfa116b236fa88104dfa1f1655bde58718f44e452ca4bc8086fbbbea8aed",
-  "code_digest": "6fa53977b57fdba422c47c4238bf824abdedf0689bf42f10f325275e31f3f270",
+  "code_digest": "6e84467312b9e3c44b8fa2fb4309943dd9fa0dddaa5b82a1605d5c57e340c17c",
   "cases": [
     "AC-003",
     "AC-004",
     "AC-005"
   ],
-  "timestamp": "2026-12-06T20:23:25+08:00",
+  "timestamp": "2026-12-14T04:50:17+08:00",
   "exit_code": 0,
   "id": "EV-TASK-002-INTEGRATION-T6",
   "layer": "integration",
   "command": "node tests/android/run-integration.mjs; node tests/android/run-device.mjs --rehearse --mode normal; node tests/android/run-device.mjs --rehearse --mode large-font",
-  "output_path": "evidence/task-006-integration.log",
-  "environment": "构建服务器 fhdev 工作区 /home/fhdev/fh-android-work（detach 3d25be0，工作区干净）：JDK 17、Gradle 8.14.3 / AGP 8.13.2 / Kotlin 2.2.21 / Compose BOM 2025.12.01、Android SDK 36（仅 JVM 测试，无真机/模拟器）、Node v24.22.3、真实 services/api + embedded PostgreSQL（全新数据库）与合成身份。集成运行 RUNNER_EXIT=0：46 个客户端单元、17 个集成、9 个应用单元（4 个界面状态 + 5 个待核对列表 ViewModel，后者在 Robolectric 下对接 MockWebServer）共 72 个通过，无跳过，写入增量与期望一致。JVM 排练（Robolectric，不是设备证据）normal 与 large-font 各 6 个界面用例通过（Slice001 5 个 + Slice002 1 个），数据库终态断言通过（上传会话 3 个 saved、资料 3 份在档、版本 1/3/5、观察值 4 条已确认 + 1 条已驳回）。",
+  "output_path": "evidence/task-011-integration.log",
+  "environment": "构建服务器 fhdev 工作区 /home/fhdev/fh-android-work（detach 77cbf5f，运行前后 git status 干净；services/api 的 dist 由该提交源码重新构建）：JDK 17、Gradle 8.14.3 / AGP 8.13.2 / Kotlin 2.2.21 / Compose BOM 2025.12.01 / OkHttp 5.4.0 / Robolectric 4.18.1、Android SDK 36（仅 JVM 测试，无真机/模拟器）、Node v24.22.3、真实 services/api + embedded PostgreSQL（全新数据库；运行器以 UTF-8 初始化数据库，日志 db: server_encoding=UTF8）与合成身份。集成运行 RUNNER_EXIT=0：68 个客户端单元（HttpFamilyApiTest 11 + IdempotentCreateTest 5 + InputValidationTest 8 + PatientListControllerTest 12 + ReviewApiTest 10 + SearchApiTest 12 + IndicatorApiTest 10）、19 个集成（Slice001IntegrationTest 14 + IntakeIntegrationTest 1 + ReviewIntegrationTest 2 + SearchIntegrationTest 2）、35 个应用单元（CurrentCreateTest 4 + ReviewQueueViewModelTest 5 + SearchViewModelTest 7 + IndicatorViewModelTest 8 + OriginalScreenTest 5 + SearchResultsTest 6）共 122 个通过，无跳过，写入增量与期望一致。JVM 排练（Robolectric，不是设备证据）normal 与 large-font 各 7 个界面用例通过（Slice001 5 个 + Slice002 1 个 + Slice006 1 个），写入增量与期望一致。",
   "supporting_logs": [
-    "evidence/task-006-rehearsal-normal.log",
-    "evidence/task-006-rehearsal-large-font.log"
+    "evidence/task-011-rehearsal-normal.log",
+    "evidence/task-011-rehearsal-large-font.log"
   ],
-  "note": "TASK-006 收口重绑：TASK-006 改动两任务共用的 Android 代码范围后，在构建服务器对代码 HEAD 3d25be0 重跑的完整 Android 测试集（与 task-006-integration.json 同一次运行 integration-10，日志共用）：46 单元 + 17 集成 + 9 应用单元 = 72 个用例全部通过、无跳过，含本任务全部既有单元/集成用例（HttpFamilyApiTest 11、IdempotentCreateTest 5、InputValidationTest 8、PatientListControllerTest 11、Slice001IntegrationTest 14、CurrentCreateTest 4，共 53 个）；绑定日志经 TASK-006 审查员在服务器一次性克隆独立复跑一致（RUNNER_EXIT=0、逐用例标题比对）。JVM 排练（Robolectric）normal 与 large-font 各 6 个界面用例通过，只作 supporting_logs（DEC-022：不是设备证据）。cases 只声明 AC-003/AC-004/AC-005，不代表真机或模拟器。 2026-12-07 CHG-009 规约批次 04d3f1a 后重绑：只换规约摘要。代码与测试零改动（代码摘要仍 6fa53977…），绑定日志、时间戳与 supporting_logs 不变；CHG-009 只改设备验收环境与模式（AC-403/404 的给定改为 AVD fh-api29 / android-29 / 无 KVM、只跑 normal 模式，去掉系统放大字体与 TalkBack），不在本记录 cases 声明范围内。 规约摘要其后因勘误提交 7e7c8b2（DEC-023/024/025 的日期与原话更正，规约语义未变）由 67d10e42… 换为 f5766001…；就绪重绑独立复核 rebind_ready（reviews/009-readiness-rebind.md）。 按 DEC-024，大字号 JVM 排练仅作为可选加严检查。 2026-12-11 CHG-010 收口重绑：只换规约摘要。代码摘要范围内零改动（代码摘要仍 6fa53977…；allowed_paths 内仅 tests/android/README.md 在 e7b5668 改过一句措辞，.md 不进代码摘要），绑定日志、时间戳与 supporting_logs 不变；CHG-010 新增 SLC-006（查档搜索与指标趋势），listDocuments 追加可选的 q/dateFrom/dateTo 与 match，不在本记录 cases 声明范围内；设备验收口径（DEC-023~025）未动。",
+  "note": "TASK-006 收口重绑：TASK-006 改动两任务共用的 Android 代码范围后，在构建服务器对代码 HEAD 3d25be0 重跑的完整 Android 测试集（与 task-006-integration.json 同一次运行 integration-10，日志共用）：46 单元 + 17 集成 + 9 应用单元 = 72 个用例全部通过、无跳过，含本任务全部既有单元/集成用例（HttpFamilyApiTest 11、IdempotentCreateTest 5、InputValidationTest 8、PatientListControllerTest 11、Slice001IntegrationTest 14、CurrentCreateTest 4，共 53 个）；绑定日志经 TASK-006 审查员在服务器一次性克隆独立复跑一致（RUNNER_EXIT=0、逐用例标题比对）。JVM 排练（Robolectric）normal 与 large-font 各 6 个界面用例通过，只作 supporting_logs（DEC-022：不是设备证据）。cases 只声明 AC-003/AC-004/AC-005，不代表真机或模拟器。 2026-12-07 CHG-009 规约批次 04d3f1a 后重绑：只换规约摘要。代码与测试零改动（代码摘要仍 6fa53977…），绑定日志、时间戳与 supporting_logs 不变；CHG-009 只改设备验收环境与模式（AC-403/404 的给定改为 AVD fh-api29 / android-29 / 无 KVM、只跑 normal 模式，去掉系统放大字体与 TalkBack），不在本记录 cases 声明范围内。 规约摘要其后因勘误提交 7e7c8b2（DEC-023/024/025 的日期与原话更正，规约语义未变）由 67d10e42… 换为 f5766001…；就绪重绑独立复核 rebind_ready（reviews/009-readiness-rebind.md）。 按 DEC-024，大字号 JVM 排练仅作为可选加严检查。 2026-12-11 CHG-010 收口重绑：只换规约摘要。代码摘要范围内零改动（代码摘要仍 6fa53977…；allowed_paths 内仅 tests/android/README.md 在 e7b5668 改过一句措辞，.md 不进代码摘要），绑定日志、时间戳与 supporting_logs 不变；CHG-010 新增 SLC-006（查档搜索与指标趋势），listDocuments 追加可选的 q/dateFrom/dateTo 与 match，不在本记录 cases 声明范围内；设备验收口径（DEC-023~025）未动。 2026-12-14 TASK-011 收口重绑：TASK-011 改动五任务共用的 Android 代码范围（实现 fc3376c、审查发现修复 77cbf5f），在构建服务器对代码 77cbf5f 干净检出重跑完整 Android 测试集（与 evidence/task-011-integration.json 同一次运行，日志共用）：68 客户端单元 + 19 集成 + 35 应用单元 = 122 个用例全部通过、无跳过，含本任务全部既有用例（HttpFamilyApiTest 11、IdempotentCreateTest 5、InputValidationTest 8、PatientListControllerTest 12、Slice001IntegrationTest 14、CurrentCreateTest 4，共 54 个；勘误：此前记为 11 / 53 个系笔误（IR11B-02））；绑定日志经 TASK-011 两轮审查员独立核对（reviews/013-android-rebind-t11.md、reviews/012-android-implementation-2.md §5）。JVM 排练（Robolectric）normal 与 large-font 各 7 个界面用例通过，只作 supporting_logs（DEC-022：不是设备证据）。cases 不变；本记录不代表真机或模拟器，设备运行记录未变、未重跑。",
   "previous_record": "evidence/task-002-integration-005.json"
 }

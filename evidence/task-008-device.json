@@ -6,7 +6,7 @@
     "AC-404"
   ],
   "spec_digest": "650cdfa116b236fa88104dfa1f1655bde58718f44e452ca4bc8086fbbbea8aed",
-  "code_digest": "6fa53977b57fdba422c47c4238bf824abdedf0689bf42f10f325275e31f3f270",
+  "code_digest": "6e84467312b9e3c44b8fa2fb4309943dd9fa0dddaa5b82a1605d5c57e340c17c",
   "timestamp": "2026-12-09T08:06:30.488Z",
   "command": "~/fh-work/run-mode.sh normal",
   "exit_code": 0,
@@ -34,5 +34,5 @@
     "evidence/device-20261209-normal/host.txt",
     "evidence/device-20261209-normal/junit.xml"
   ],
-  "note": "2026-12-11 CHG-010 收口重绑：只换规约摘要。代码与测试零改动（代码摘要仍 6fa53977…），绑定日志、时间戳与 supporting_logs 不变；CHG-010 新增 SLC-006（查档搜索与指标趋势），listDocuments 追加可选的 q/dateFrom/dateTo 与 match，不在本记录 cases 声明范围内；设备验收口径（DEC-023~025）未动。"
+  "note": "2026-12-11 CHG-010 收口重绑：只换规约摘要。代码与测试零改动（代码摘要仍 6fa53977…），绑定日志、时间戳与 supporting_logs 不变；CHG-010 新增 SLC-006（查档搜索与指标趋势），listDocuments 追加可选的 q/dateFrom/dateTo 与 match，不在本记录 cases 声明范围内；设备验收口径（DEC-023~025）未动。 2026-12-14 TASK-011 收口重绑：只换代码摘要（6fa53977… → 6e844673…，TASK-011 实现 fc3376c 与审查发现修复 77cbf5f 都在五任务共用的 Android 代码范围内）。AC-403/404 已验收面未被触碰：本轮改动是查档 / 搜索 / 指标 / 原件 / 关注的界面与 ViewModel、strings.xml 的无引用条目删除与查档文案、DocumentReviewScreen 的注释、Slice006 设备用例与 run-device.mjs 的夹具参数；Slice001/002 设备用例在 JVM 排练 normal 与 large-font 各通过（evidence/task-011-rehearsal-*.log，只作旁证）。设备运行记录未变、未重跑；重绑依据 reviews/013-android-rebind-t11.md 与 reviews/012-android-implementation-2.md §5；IR11B-01（low）：建议 TASK-012 设备验收时顺带复验 AC-403/404。"
 }
