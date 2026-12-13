@@ -1,0 +1,24 @@
+{
+  "id": "EV-TASK-011-INTEGRATION",
+  "layer": "integration",
+  "task": "TASK-011",
+  "spec_digest": "650cdfa116b236fa88104dfa1f1655bde58718f44e452ca4bc8086fbbbea8aed",
+  "code_digest": "c91149a21f9ec1db3516331160bab79a81b1b06e3056384edd4978475e9b83ed",
+  "cases": [
+    "AC-616",
+    "AC-617",
+    "AC-618",
+    "AC-619",
+    "AC-620"
+  ],
+  "command": "node tests/android/run-integration.mjs; node tests/android/run-device.mjs --rehearse --mode normal; node tests/android/run-device.mjs --rehearse --mode large-font",
+  "exit_code": 0,
+  "output_path": "evidence/task-011-integration.log",
+  "timestamp": "2026-12-14T03:35:33+08:00",
+  "environment": "构建服务器 fhdev 工作区 /home/fhdev/fh-android-work（detach fc3376c，运行前后 git status 干净；services/api 的 dist 由该提交源码重新构建）：JDK 17、Gradle 8.14.3 / AGP 8.13.2 / Kotlin 2.2.21 / Compose BOM 2025.12.01 / OkHttp 5.4.0 / Robolectric 4.18.1、Android SDK 36（仅 JVM 测试，无真机/模拟器）、Node v24.22.3、真实 services/api + embedded PostgreSQL（全新数据库；运行器以 UTF-8 初始化数据库，日志 db: server_encoding=UTF8）与合成身份。集成运行 RUNNER_EXIT=0：68 个客户端单元（HttpFamilyApiTest 11 + IdempotentCreateTest 5 + InputValidationTest 8 + PatientListControllerTest 12 + ReviewApiTest 10 + SearchApiTest 12 + IndicatorApiTest 10）、19 个集成（Slice001IntegrationTest 14 + IntakeIntegrationTest 1 + ReviewIntegrationTest 2 + SearchIntegrationTest 2）、29 个应用单元（CurrentCreateTest 4 + ReviewQueueViewModelTest 5 + SearchViewModelTest 7 + IndicatorViewModelTest 8 + OriginalScreenTest 5）共 116 个通过，无跳过，写入增量与期望一致。JVM 排练（Robolectric，不是设备证据）normal 与 large-font 各 7 个界面用例通过（Slice001 5 个 + Slice002 1 个 + Slice006 1 个），写入增量与期望一致。",
+  "supporting_logs": [
+    "evidence/task-011-rehearsal-normal.log",
+    "evidence/task-011-rehearsal-large-font.log"
+  ],
+  "note": "TASK-011 Android 查档、全家搜索、指标视图与关注。本任务新增 44 个 JVM 用例与 1 个界面用例：SearchApiTest（请求形态：关键词/类型/日期/成员以查询串发送、全家搜索不带成员且勾选时 includeDuplicates=true、空关键词不发送、游标透传；命中的 start 按字码换成字符串下标、关键词不在原文时为 null；正文命中带来源原件与页码，缺页或缺失字段判为坏响应；关键词超 120 字码、日期颠倒或不可解析在本地拒绝且不发请求；家庭不存在 404 与其他错误按状态分类）、IndicatorApiTest（listIndicators 游标与调用者自己的关注状态、没有任何已确认结果时给空页且不提供关注、结果按项目名与单位请求且无单位分组不带 unit、未知分组 404 与 plottable 不一致判坏响应、followIndicator 发幂等键并显式发送 unit=null、重复 409 与未知分组 422 是明确拒绝、响应与请求不一致判坏响应、listFollows 只取本家庭本患者、unfollowIndicator 返回剩余列表且重复取消 404）、getOriginalContent 三例（媒体类型 / ETag / 逐字节摘要校验，404 不区分不存在与无权、带请求标识）。SearchViewModelTest 7 例：关键词停顿后才发请求而类型立即发、过期响应丢弃（AC-618）、404 清空列表与命中片段（AC-618）、本地校验不通过不发请求并清掉旧结果、返回页面静默刷新失败保留列表、加载更多按 id 去重、全家搜索解析成员称呼。IndicatorViewModelTest 8 例：日精度且完整数值的结果与不可比较结果分区、分组页关注 / 已关注只取消、未关注时只发一次并排在最前、取消失败后从服务端刷新、版本冲突后刷新并显示服务端状态、结果未知时用同一幂等键重试、分组不存在时刷新后消失。OriginalScreenTest 5 例：原件只取一次、翻页在本地；页数取自资料详情里登记的原件（渲染器回报的页数只兜底）——设备不能渲染 PDF 时页数仍正确且翻页受限，详情 404 时内容照常显示；图片解码失败与 PDF 渲染失败都软失败；404 不留内容且可重试。SearchIntegrationTest 2 例对接真实 services/api：搜索命中字段（标题 / 成员 / 机构 / 观察值 / 正文）、正文命中带来源页、类型与日期筛选、本地校验、原件内容；指标分组、结果与按账号隔离的关注。Slice006DeviceTest 在 JVM 排练通过（normal 与 large-font）：经接口在甲家患者名下准备两份已核对完的资料与一份待归档图片；成员页「查报告」无条件列出全部在档资料并标明日期精度；正文命中给出来源页入口，进入原件第 2 页（共 2 页）并翻页，返回后条件与结果仍在（AC-616）；类型筛选空态与唯一命中、日期筛选只有日精度的落在范围内、起始晚于截止在本地提示且不发请求并清掉旧结果；指标页只列有已确认结果的 4 个分组（单位不同即不同分组）、没有关注项时不出现「我的关注」；关注后当前账号多一条关注项、按钮变为「已关注，点此取消」（AC-620）；日精度分组画一个点不连线、每条结果可回到资料与来源页（AC-619）；年精度分组不画点、按原文列出并说明原因；家庭页「搜索全家资料」结果标明成员、待归档标「待归档」、无结果给空态提示、按成员称呼搜到两条命中成员称呼（AC-617）；无结果与失败的提示不同由 SearchViewModelTest 的 404 清空与刷新失败保留列表两例覆盖。实现中发现并修复 2 处界面缺陷：原件页的页数原只来自渲染器回报，Robolectric 下 PDF 不能渲染时页数未知、翻页与「共 N 页」不出现，改为加载时回填资料详情里登记的页数，由 OriginalScreenTest 钉住；指标分组页在没有可画点结果时误用了「不可比较结果」分节的标题，改为独立文案，由排练断言钉住。夹具：识别由替身端口按文件摘要给出确定结果，合成身份（夹具令牌，不代表真实登录，DEC-005 未决）；Robolectric 不能解码图片、不能渲染 PDF，原件页在排练里只断言页码与来源、不断言渲染结果；设备验收（AC-405、真机或模拟器）在 TASK-012 单列，本记录不是设备证据（DEC-011、DEC-022）。AC 状态保持 specified。"
+}
