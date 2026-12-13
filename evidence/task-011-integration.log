@@ -1,7 +1,7 @@
 repo: /home/fhdev/fh-android-work
 gradle: /home/fhdev/fh-android-work/apps/android/gradlew
-node: v24.22.3  时间: 2026-12-13T19:31:45.500Z
-git: fc3376c153959de0cc9ce39c6d2aeb1a4984f3ed（工作区干净）
+node: v24.22.3  时间: 2026-12-13T20:48:29.897Z
+git: 77cbf5faef31bab33fe5773d14f1758e60efa65d（工作区干净）
 [pg] The files belonging to this database system will be owned by user "fhdev".
 This user must also own the server process.
 
@@ -18,9 +18,9 @@ The default text search configuration will be set to "english".
 
 Data page checksums are enabled.
 
-fixing permissions on existing directory /tmp/fh-pg-Ccbn6D ... ok
+fixing permissions on existing directory /tmp/fh-pg-Kwd25e ... ok
 creating subdirectories ... [pg] ok
-[pg] selecting dynamic shared memory implementation ... posix
+[pg] selecting dynamic shared memory implementation ... [pg] posix
 selecting default "max_connections" ... [pg] 100
 selecting default "shared_buffers" ... [pg] 128MB
 selecting default time zone ... [pg] PRC
@@ -31,16 +31,16 @@ syncing data to disk ... [pg] ok
 
 Success. You can now start the database server using:
 
-    '/home/fhdev/fh-android-work/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl' -D /tmp/fh-pg-Ccbn6D -l logfile start
+    '/home/fhdev/fh-android-work/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl' -D /tmp/fh-pg-Kwd25e -l logfile start
 
-[pg] 2026-12-14 03:31:46.516 CST [4039369] LOG:  starting PostgreSQL 19.0 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
-[pg] 2026-12-14 03:31:46.517 CST [4039369] LOG:  listening on IPv6 address "::1", port 57766
-2026-12-14 03:31:46.517 CST [4039369] LOG:  listening on IPv4 address "127.0.0.1", port 57766
-[pg] 2026-12-14 03:31:46.519 CST [4039369] LOG:  listening on Unix socket "/tmp/fh-pg-Ccbn6D/.s.PGSQL.57766"
-[pg] 2026-12-14 03:31:46.523 CST [4039374] LOG:  database system was shut down at 2026-12-14 03:31:46 CST
-[pg] 2026-12-14 03:31:46.525 CST [4039369] LOG:  database system is ready to accept connections
+[pg] 2026-12-14 04:48:31.079 CST [4074206] LOG:  starting PostgreSQL 19.0 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
+[pg] 2026-12-14 04:48:31.079 CST [4074206] LOG:  listening on IPv6 address "::1", port 55579
+2026-12-14 04:48:31.079 CST [4074206] LOG:  listening on IPv4 address "127.0.0.1", port 55579
+[pg] 2026-12-14 04:48:31.081 CST [4074206] LOG:  listening on Unix socket "/tmp/fh-pg-Kwd25e/.s.PGSQL.55579"
+[pg] 2026-12-14 04:48:31.085 CST [4074211] LOG:  database system was shut down at 2026-12-14 04:48:30 CST
+[pg] 2026-12-14 04:48:31.087 CST [4074206] LOG:  database system is ready to accept connections
 db: server_encoding=UTF8
-[api] 服务已监听 http://127.0.0.1:40667；夹具：A/P/B/C/E 五个家庭，P 含 25 名患者；基线 {"families":5,"patients":27,"memberships":9,"idem":0}
+[api] 服务已监听 http://127.0.0.1:45763；夹具：A/P/B/C/E 五个家庭，P 含 25 名患者；基线 {"families":5,"patients":27,"memberships":9,"idem":0}
 To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
 Daemon will be stopped at the end of the build 
 Warning: SDK processing. This version only understands SDK XML versions up to 3 but an SDK XML file of version 4 was encountered. This can happen if you use versions of Android Studio and the command-line tools that were released at different times.
@@ -198,7 +198,7 @@ SearchApiTest > getOriginalContent_checksMediaTypeETagAndByteDigest PASSED
 SearchApiTest > pageTextHit_carriesSourceFileAndPage PASSED
 
 SearchApiTest > getOriginalContent_digestMismatchOrMissingTypeOrETag_badResponse PASSED
-(node:4039315) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(node:4074166) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
 (Use `node --trace-deprecation ...` to show where the warning was created)
 
 > Task :test-api:integrationTest
@@ -265,36 +265,36 @@ Slice001IntegrationTest > ac005_member_of_two_families_cannot_cross_read_a_patie
 > Task :app:preDebugBuild UP-TO-DATE
 > Task :app:generateDebugBuildConfig UP-TO-DATE
 > Task :app:checkDebugAarMetadata UP-TO-DATE
-> Task :app:processDebugNavigationResources UP-TO-DATE
+> Task :app:processDebugNavigationResources FROM-CACHE
 > Task :app:compileDebugNavigationResources UP-TO-DATE
 > Task :app:generateDebugResValues UP-TO-DATE
-> Task :app:mapDebugSourceSetPaths UP-TO-DATE
-> Task :app:generateDebugResources UP-TO-DATE
-> Task :app:mergeDebugResources UP-TO-DATE
-> Task :app:packageDebugResources UP-TO-DATE
-> Task :app:parseDebugLocalResources UP-TO-DATE
+> Task :app:mapDebugSourceSetPaths
+> Task :app:generateDebugResources FROM-CACHE
+> Task :app:mergeDebugResources FROM-CACHE
+> Task :app:packageDebugResources FROM-CACHE
+> Task :app:parseDebugLocalResources FROM-CACHE
 > Task :app:createDebugCompatibleScreenManifests UP-TO-DATE
 > Task :app:extractDeepLinksDebug UP-TO-DATE
 > Task :app:processDebugMainManifest UP-TO-DATE
 > Task :app:processDebugManifest UP-TO-DATE
 > Task :app:processDebugManifestForPackage UP-TO-DATE
-> Task :app:processDebugResources UP-TO-DATE
-> Task :app:compileDebugKotlin UP-TO-DATE
+> Task :app:processDebugResources FROM-CACHE
+> Task :app:compileDebugKotlin FROM-CACHE
 > Task :app:javaPreCompileDebug UP-TO-DATE
-> Task :app:compileDebugJavaWithJavac UP-TO-DATE
-> Task :app:bundleDebugClassesToRuntimeJar UP-TO-DATE
-> Task :app:bundleDebugClassesToCompileJar UP-TO-DATE
-> Task :app:compileDebugUnitTestKotlin UP-TO-DATE
+> Task :app:compileDebugJavaWithJavac FROM-CACHE
+> Task :app:bundleDebugClassesToRuntimeJar
 > Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:bundleDebugClassesToCompileJar
 > Task :app:javaPreCompileDebugUnitTest UP-TO-DATE
+> Task :app:compileDebugUnitTestKotlin FROM-CACHE
 > Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
 > Task :app:mergeDebugShaders UP-TO-DATE
 > Task :app:compileDebugShaders NO-SOURCE
 > Task :app:generateDebugAssets UP-TO-DATE
 > Task :app:mergeDebugAssets UP-TO-DATE
-> Task :app:packageDebugUnitTestForUnitTest UP-TO-DATE
+> Task :app:packageDebugUnitTestForUnitTest
 > Task :app:processDebugUnitTestManifest UP-TO-DATE
-> Task :app:generateDebugUnitTestConfig UP-TO-DATE
+> Task :app:generateDebugUnitTestConfig
 > Task :app:processDebugJavaRes UP-TO-DATE
 > Task :app:processDebugUnitTestJavaRes UP-TO-DATE
 
@@ -348,6 +348,18 @@ ReviewQueueViewModelTest > a_document_present_in_both_pages_appears_once PASSED
 
 ReviewQueueViewModelTest > a_failed_page_keeps_the_list_and_can_be_retried PASSED
 
+SearchResultsTest > a_failed_request_is_not_shown_as_no_result PASSED
+
+SearchResultsTest > not_found_offers_going_back_without_any_document PASSED
+
+SearchResultsTest > a_list_without_error_shows_no_status_row PASSED
+
+SearchResultsTest > the_initial_load_shows_the_loading_prompt PASSED
+
+SearchResultsTest > no_result_shows_only_the_empty_prompt PASSED
+
+SearchResultsTest > a_failed_silent_refresh_keeps_the_list_and_explains_on_top PASSED
+
 SearchViewModelTest > keyword_waits_for_a_pause_while_type_queries_immediately PASSED
 
 SearchViewModelTest > not_found_clears_items_and_snippets PASSED
@@ -362,19 +374,19 @@ SearchViewModelTest > a_stale_response_is_discarded PASSED
 
 SearchViewModelTest > refresh_in_place_keeps_the_list_when_it_fails PASSED
 
-BUILD SUCCESSFUL in 31s
-38 actionable tasks: 3 executed, 35 up-to-date
+BUILD SUCCESSFUL in 34s
+38 actionable tasks: 8 executed, 9 from cache, 21 up-to-date
 [gradle] exit 0
 [junit] 单元（MockWebServer / 状态机 / 输入校验）: 68 个用例，失败 0，跳过 0（7 个结果文件）
 [junit] 集成（真实 services/api）: 19 个用例，失败 0，跳过 0（4 个结果文件）
-[junit] 应用单元（界面层状态，不含设备用例）: 29 个用例，失败 0，跳过 0（5 个结果文件）
+[junit] 应用单元（界面层状态，不含设备用例）: 35 个用例，失败 0，跳过 0（6 个结果文件）
 [db] 写入增量 {"patients":7,"families":1,"memberships":1}，期望 {"patients":7,"families":1,"memberships":1}
 RESULT PASS
-[pg] 2026-12-14 03:32:18.972 CST [4039369] LOG:  received fast shutdown request
-[pg] 2026-12-14 03:32:18.974 CST [4039369] LOG:  aborting any active transactions
-[pg] 2026-12-14 03:32:18.975 CST [4039369] LOG:  background worker "logical replication launcher" (PID 4039377) exited with exit code 1
-[pg] 2026-12-14 03:32:18.977 CST [4039372] LOG:  shutting down
-[pg] 2026-12-14 03:32:18.977 CST [4039372] LOG:  checkpoint starting: shutdown fast
-[pg] 2026-12-14 03:32:19.036 CST [4039372] LOG:  checkpoint complete: shutdown fast: wrote 1097 buffers (6.7%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.028 s, sync=0.028 s, total=0.060 s; sync files=386, longest=0.003 s, average=0.001 s; distance=5390 kB, estimate=5390 kB; lsn=0/01CA7998, redo lsn=0/01CA7998
-[pg] 2026-12-14 03:32:19.055 CST [4039369] LOG:  database system is shut down
+[pg] 2026-12-14 04:49:06.444 CST [4074206] LOG:  received fast shutdown request
+[pg] 2026-12-14 04:49:06.446 CST [4074206] LOG:  aborting any active transactions
+[pg] 2026-12-14 04:49:06.448 CST [4074206] LOG:  background worker "logical replication launcher" (PID 4074214) exited with exit code 1
+[pg] 2026-12-14 04:49:06.448 CST [4074209] LOG:  shutting down
+[pg] 2026-12-14 04:49:06.449 CST [4074209] LOG:  checkpoint starting: shutdown fast
+[pg] 2026-12-14 04:49:06.481 CST [4074209] LOG:  checkpoint complete: shutdown fast: wrote 1097 buffers (6.7%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.020 s, sync=0.009 s, total=0.033 s; sync files=386, longest=0.003 s, average=0.001 s; distance=5389 kB, estimate=5389 kB; lsn=0/01CA7620, redo lsn=0/01CA7620
+[pg] 2026-12-14 04:49:06.496 CST [4074206] LOG:  database system is shut down
 SYNCHRONOUS TERMINATION NOTICE: When explicitly exiting the process via process.exit or via a parent process, asynchronous tasks in your exitHooks will not run. Either remove these tasks, use gracefulExit() instead of process.exit(), or ensure your parent process sends a SIGINT to the process running this code.

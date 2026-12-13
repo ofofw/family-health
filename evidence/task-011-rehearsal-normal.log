@@ -1,7 +1,7 @@
 repo: /home/fhdev/fh-android-work
 run: JVM 排练（Robolectric，不是设备证据）  mode: normal（font_scale=1，TalkBack=关闭）  port: 3000  gradle: /home/fhdev/fh-android-work/apps/android/gradlew
-node: v24.22.3  时间: 2026-12-13T19:32:19.325Z
-git: fc3376c153959de0cc9ce39c6d2aeb1a4984f3ed（工作区干净）
+node: v24.22.3  时间: 2026-12-13T20:49:06.761Z
+git: 77cbf5faef31bab33fe5773d14f1758e60efa65d（工作区干净）
 [pg] The files belonging to this database system will be owned by user "fhdev".
 This user must also own the server process.
 
@@ -18,10 +18,10 @@ The default text search configuration will be set to "english".
 
 Data page checksums are enabled.
 
-fixing permissions on existing directory /tmp/fh-pg-jpfTu1 ... ok
+fixing permissions on existing directory /tmp/fh-pg-4WcGoF ... ok
 creating subdirectories ... [pg] ok
-[pg] selecting dynamic shared memory implementation ... posix
-[pg] selecting default "max_connections" ... [pg] 100
+[pg] selecting dynamic shared memory implementation ... [pg] posix
+selecting default "max_connections" ... [pg] 100
 selecting default "shared_buffers" ... [pg] 128MB
 selecting default time zone ... [pg] PRC
 creating configuration files ... [pg] ok
@@ -31,15 +31,15 @@ syncing data to disk ... [pg] ok
 
 Success. You can now start the database server using:
 
-    '/home/fhdev/fh-android-work/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl' -D /tmp/fh-pg-jpfTu1 -l logfile start
+    '/home/fhdev/fh-android-work/tests/integration/node_modules/@embedded-postgres/linux-x64/native/bin/pg_ctl' -D /tmp/fh-pg-4WcGoF -l logfile start
 
-[pg] 2026-12-14 03:32:20.298 CST [4040209] LOG:  starting PostgreSQL 19.0 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
-[pg] 2026-12-14 03:32:20.299 CST [4040209] LOG:  listening on IPv6 address "::1", port 55584
-2026-12-14 03:32:20.299 CST [4040209] LOG:  listening on IPv4 address "127.0.0.1", port 55584
-[pg] 2026-12-14 03:32:20.300 CST [4040209] LOG:  listening on Unix socket "/tmp/fh-pg-jpfTu1/.s.PGSQL.55584"
-[pg] 2026-12-14 03:32:20.305 CST [4040214] LOG:  database system was shut down at 2026-12-14 03:32:20 CST
-[pg] 2026-12-14 03:32:20.307 CST [4040209] LOG:  database system is ready to accept connections
-[api] 服务监听 http://127.0.0.1:44589；夹具 P=25 名患者（createdAt 稳定排序）、A、B；基线 {"families":3,"patients":27,"memberships":3,"idem":0}
+[pg] 2026-12-14 04:49:07.715 CST [4075044] LOG:  starting PostgreSQL 19.0 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
+[pg] 2026-12-14 04:49:07.715 CST [4075044] LOG:  listening on IPv6 address "::1", port 58482
+2026-12-14 04:49:07.715 CST [4075044] LOG:  listening on IPv4 address "127.0.0.1", port 58482
+[pg] 2026-12-14 04:49:07.717 CST [4075044] LOG:  listening on Unix socket "/tmp/fh-pg-4WcGoF/.s.PGSQL.58482"
+[pg] 2026-12-14 04:49:07.720 CST [4075049] LOG:  database system was shut down at 2026-12-14 04:49:07 CST
+[pg] 2026-12-14 04:49:07.723 CST [4075044] LOG:  database system is ready to accept connections
+[api] 服务监听 http://127.0.0.1:37837；夹具 P=25 名患者（createdAt 稳定排序）、A、B；基线 {"families":3,"patients":27,"memberships":3,"idem":0}
 [gradle] :app:testDebugUnitTest --tests app.familyhealth.device.Slice001DeviceTest --tests app.familyhealth.device.Slice002DeviceTest --tests app.familyhealth.device.Slice006DeviceTest --console=plain --no-daemon
 To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
 Daemon will be stopped at the end of the build 
@@ -99,7 +99,7 @@ Slice001DeviceTest > ac005_random_family_id_is_not_found_exactly_like_a_foreign_
 Slice001DeviceTest > ac005_foreign_family_is_not_found_without_leaking_details PASSED
 
 Slice001DeviceTest > ac003_ac004_list_paging_detail_and_create STANDARD_OUT
-    [rows] 列表首屏出现，用时 90ms
+    [rows] 列表首屏出现，用时 105ms
     [rows] 列表首屏出现，用时 30ms
 
 Slice001DeviceTest > ac003_ac004_list_paging_detail_and_create PASSED
@@ -108,26 +108,26 @@ Slice001DeviceTest > ac401_invalid_credential_is_explained_and_can_be_corrected 
 
 Slice001DeviceTest > ac119_batch_retry_then_delete_and_restore STANDARD_OUT
     [rows] 列表首屏出现，用时 45ms
+(node:4075013) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
 
 Slice001DeviceTest > ac119_batch_retry_then_delete_and_restore PASSED
-(node:4040177) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
-(Use `node --trace-deprecation ...` to show where the warning was created)
 
 Slice002DeviceTest > ac102_ac110_ac120_reviewPage_confirmsCandidatesOneByOne PASSED
 
 Slice006DeviceTest > ac616_ac617_ac619_ac620_searchOriginalsIndicatorsAndFollows PASSED
 
-BUILD SUCCESSFUL in 34s
+BUILD SUCCESSFUL in 33s
 33 actionable tasks: 1 executed, 32 up-to-date
 [gradle] exit 0
 [junit] JVM 排练（Robolectric，不是设备证据）（normal）: 7 个用例，失败 0，跳过 0（3 个结果文件）
 [db] 写入增量 {"patients":1,"families":0,"memberships":0}，期望 {"patients":1,"families":0,"memberships":0}
 RESULT PASS
-[pg] 2026-12-14 03:32:55.247 CST [4040209] LOG:  received fast shutdown request
-[pg] 2026-12-14 03:32:55.248 CST [4040209] LOG:  aborting any active transactions
-[pg] 2026-12-14 03:32:55.250 CST [4040209] LOG:  background worker "logical replication launcher" (PID 4040217) exited with exit code 1
-[pg] 2026-12-14 03:32:55.251 CST [4040212] LOG:  shutting down
-[pg] 2026-12-14 03:32:55.251 CST [4040212] LOG:  checkpoint starting: shutdown fast
-[pg] 2026-12-14 03:32:55.286 CST [4040212] LOG:  checkpoint complete: shutdown fast: wrote 1092 buffers (6.7%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.025 s, sync=0.007 s, total=0.036 s; sync files=385, longest=0.002 s, average=0.001 s; distance=5325 kB, estimate=5325 kB; lsn=0/01C97738, redo lsn=0/01C97738
-[pg] 2026-12-14 03:32:55.302 CST [4040209] LOG:  database system is shut down
+[pg] 2026-12-14 04:49:41.483 CST [4075044] LOG:  received fast shutdown request
+[pg] 2026-12-14 04:49:41.486 CST [4075044] LOG:  aborting any active transactions
+[pg] 2026-12-14 04:49:41.488 CST [4075044] LOG:  background worker "logical replication launcher" (PID 4075052) exited with exit code 1
+[pg] 2026-12-14 04:49:41.488 CST [4075047] LOG:  shutting down
+[pg] 2026-12-14 04:49:41.489 CST [4075047] LOG:  checkpoint starting: shutdown fast
+[pg] 2026-12-14 04:49:41.522 CST [4075047] LOG:  checkpoint complete: shutdown fast: wrote 1092 buffers (6.7%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.021 s, sync=0.010 s, total=0.034 s; sync files=385, longest=0.003 s, average=0.001 s; distance=5325 kB, estimate=5325 kB; lsn=0/01C97740, redo lsn=0/01C97740
+[pg] 2026-12-14 04:49:41.538 CST [4075044] LOG:  database system is shut down
 SYNCHRONOUS TERMINATION NOTICE: When explicitly exiting the process via process.exit or via a parent process, asynchronous tasks in your exitHooks will not run. Either remove these tasks, use gracefulExit() instead of process.exit(), or ensure your parent process sends a SIGINT to the process running this code.
