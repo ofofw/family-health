@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -166,47 +167,18 @@ fun SearchScreen(
                 state.violations.forEach { StatusLine(violationLine(it, state.query), color = MaterialTheme.colorScheme.error) }
             }
 
-            // ---- 结果区 ----
-            val error = state.error
-            when {
-                state.loading && state.items.isEmpty() -> StatusLine(stringResource(R.string.search_loading), modifier = Modifier.fillMaxWidth().padding(20.dp))
-
-                error != null && state.items.isEmpty() -> ErrorPanel(error = error, onRetry = { vm.retry() }, modifier = Modifier.padding(20.dp)) {
-                    if (error is ApiError.Unauthenticated) TextButton(onClick = { container.disconnect() }) { Text(stringResource(R.string.reconnect_action)) }
-                    else if (error is ApiError.NotFound) TextButton(onClick = onBack) { Text(stringResource(R.string.nav_back_action)) }
-                }
-
-                state.items.isEmpty() -> StatusLine(stringResource(R.string.search_empty), modifier = Modifier.fillMaxWidth().padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-                else -> LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item { if (state.loading) StatusLine(stringResource(R.string.search_updating), modifier = Modifier.padding(horizontal = 20.dp)) }
-                    items(state.items, key = { it.id }) { doc ->
-                        SearchResultRow(
-                            doc = doc,
-                            keyword = state.query.keyword,
-                            patientName = if (patientId == null) state.names[doc.patientId] else null,
-                            familyScope = patientId == null,
-                            onOpen = { onOpenDocument(doc.id) },
-                            onOpenOriginal = onOpenOriginal,
-                        )
-                    }
-                    item {
-                        Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-                            when {
-                                state.nextCursor == null -> if (!state.loading) StatusLine(stringResource(R.string.search_end_of_list, state.items.size), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                state.loadingMore -> StatusLine(stringResource(R.string.search_loading_more))
-                                else -> TextButton(onClick = { vm.loadMore() }, modifier = Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.search_load_more_action)) }
-                            }
-                            state.moreError?.let { more ->
-                                ErrorPanel(error = more, onRetry = { vm.loadMore() }) {
-                                    if (more is ApiError.Unauthenticated) TextButton(onClick = { container.disconnect() }) { Text(stringResource(R.string.reconnect_action)) }
-                                }
-                            }
-                        }
-                    }
-                    item { Spacer(Modifier.height(16.dp)) }
-                }
-            }
+            // ---- 结果区（状态分派见 SearchResults） ----
+            SearchResults(
+                state = state,
+                familyScope = patientId == null,
+                listState = listState,
+                onRetry = { vm.retry() },
+                onBack = onBack,
+                onDisconnect = { container.disconnect() },
+                onOpenDocument = onOpenDocument,
+                onOpenOriginal = onOpenOriginal,
+                onLoadMore = { vm.loadMore() },
+            )
         }
     }
 
@@ -218,6 +190,74 @@ fun SearchScreen(
             onSelect = { id -> typePicker = false; vm.update(state.query.copy(documentType = id.takeIf { it != "all" })) },
             onDismiss = { typePicker = false },
         )
+    }
+}
+
+/**
+ * 结果区的几种状态只在这里分派：整页加载 / 失败说明（列表为空时）/ 无结果 / 列表。无结果与请求失败是两种不同的提示，
+ * 失败绝不显示成「没有结果」（AC-617）；从资料页返回时的静默刷新失败保留列表，只在列表顶部给错误行（AC-616）。
+ * 不依赖 ViewModel，可直接以给定状态渲染验证。
+ */
+@Composable
+internal fun SearchResults(
+    state: SearchState,
+    familyScope: Boolean,
+    listState: LazyListState,
+    onRetry: () -> Unit,
+    onBack: () -> Unit,
+    onDisconnect: () -> Unit,
+    onOpenDocument: (String) -> Unit,
+    onOpenOriginal: (documentId: String, sourceFileId: String, page: Int) -> Unit,
+    onLoadMore: () -> Unit,
+) {
+    val error = state.error
+    when {
+        state.loading && state.items.isEmpty() -> StatusLine(stringResource(R.string.search_loading), modifier = Modifier.fillMaxWidth().padding(20.dp))
+
+        error != null && state.items.isEmpty() -> ErrorPanel(error = error, onRetry = onRetry, modifier = Modifier.padding(20.dp)) {
+            if (error is ApiError.Unauthenticated) TextButton(onClick = onDisconnect) { Text(stringResource(R.string.reconnect_action)) }
+            else if (error is ApiError.NotFound) TextButton(onClick = onBack) { Text(stringResource(R.string.nav_back_action)) }
+        }
+
+        state.items.isEmpty() -> StatusLine(stringResource(R.string.search_empty), modifier = Modifier.fillMaxWidth().padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+        else -> LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item {
+                when {
+                    state.loading -> StatusLine(stringResource(R.string.search_updating), modifier = Modifier.padding(horizontal = 20.dp))
+                    // 静默刷新失败：列表保留的是之前的结果，说明一句并给重试
+                    error != null -> Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                        StatusLine(stringResource(R.string.search_refresh_failed), color = MaterialTheme.colorScheme.error)
+                        ErrorPanel(error = error, onRetry = onRetry)
+                    }
+                }
+            }
+            items(state.items, key = { it.id }) { doc ->
+                SearchResultRow(
+                    doc = doc,
+                    keyword = state.query.keyword,
+                    patientName = if (familyScope) state.names[doc.patientId] else null,
+                    familyScope = familyScope,
+                    onOpen = { onOpenDocument(doc.id) },
+                    onOpenOriginal = onOpenOriginal,
+                )
+            }
+            item {
+                Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+                    when {
+                        state.nextCursor == null -> if (!state.loading) StatusLine(stringResource(R.string.search_end_of_list, state.items.size), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        state.loadingMore -> StatusLine(stringResource(R.string.search_loading_more))
+                        else -> TextButton(onClick = onLoadMore, modifier = Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.search_load_more_action)) }
+                    }
+                    state.moreError?.let { more ->
+                        ErrorPanel(error = more, onRetry = onLoadMore) {
+                            if (more is ApiError.Unauthenticated) TextButton(onClick = onDisconnect) { Text(stringResource(R.string.reconnect_action)) }
+                        }
+                    }
+                }
+            }
+            item { Spacer(Modifier.height(16.dp)) }
+        }
     }
 }
 

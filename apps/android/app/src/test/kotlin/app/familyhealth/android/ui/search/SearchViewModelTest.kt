@@ -24,7 +24,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** 把结果里的资料按夹具编号列出（夹具 id 的末 12 位）。 */
 private fun SearchState.ids(): List<Int> = items.map { it.id.takeLast(12).toInt() }
@@ -66,6 +68,18 @@ class SearchViewModelTest {
         val patientQueries = mutableListOf<String>()
         var cursorRequests = 0
 
+        /** 扣住下一次资料查询的响应不放，直到 [release]：用来安排“旧条件的响应晚于新结果到达”的确定次序。 */
+        private var hold: CountDownLatch? = null
+        private var heldLatch: CountDownLatch? = null
+        val held = AtomicBoolean(false)
+        val released = AtomicBoolean(false)
+
+        fun holdNextSearch() {
+            hold = CountDownLatch(1)
+        }
+
+        fun release() = heldLatch?.countDown()
+
         override fun dispatch(request: RecordedRequest): MockResponse {
             val url = request.requestUrl ?: return json("""{"items":[],"nextCursor":null}""")
             return when {
@@ -79,7 +93,10 @@ class SearchViewModelTest {
                 }
                 else -> {
                     queries += url.encodedQuery ?: ""
-                    searches.removeFirstOrNull() ?: error("没有预备的查询响应：${url.encodedQuery}")
+                    val response = searches.removeFirstOrNull() ?: error("没有预备的查询响应：${url.encodedQuery}")
+                    // 只扣这一次请求：扣住后立刻取走闩锁，随后到达的请求照常响应
+                    hold?.also { hold = null; heldLatch = it }?.let { held.set(true); it.await(); released.set(true) }
+                    response
                 }
             }
         }
@@ -111,10 +128,6 @@ class SearchViewModelTest {
 
     private fun enqueue(vararg docs: String, nextCursor: String? = null) {
         pages.searches.addLast(json(page(*docs, nextCursor = nextCursor)))
-    }
-
-    private fun enqueueDelayed(vararg docs: String) {
-        pages.searches.addLast(json(page(*docs)).setBodyDelay(400, TimeUnit.MILLISECONDS))
     }
 
     /** 推进主线程直到条件成立：网络在真实线程上完成，完成后的续体要等调度器推进才执行。 */
@@ -174,24 +187,28 @@ class SearchViewModelTest {
         assertTrue(pages.queries.last().contains("documentType=lab_report"))
     }
 
-    @Test // 旧条件的响应晚于新条件返回：丢弃，列表只含新条件的结果
+    @Test // 旧条件的响应晚于新条件返回：丢弃，不覆盖新结果（AC-618）。旧响应由假服务端扣住，等新结果就位后才放行，次序确定
     fun a_stale_response_is_discarded() {
         enqueue()
         val vm = vm()
         awaitLoaded(0)
-        enqueueDelayed(doc(1))
+        pages.holdNextSearch()
+        enqueue(doc(1, match = titleMatch(1))) // 旧条件下的合法响应：若不被丢弃，列表会被换成 [资料1]
         vm.update(SearchQuery(q = "旧"))
         pastDebounce()
-        awaitUntil("旧条件请求已发出", { pages.queries.size == 2 })
+        awaitUntil("旧条件的请求已发出且响应已被扣住", { pages.queries.size == 2 && pages.held.get() })
         enqueue(doc(2, match = titleMatch(2)), doc(3, match = titleMatch(3)))
         vm.update(SearchQuery(q = "新"))
         pastDebounce()
         awaitLoaded(2)
-        Thread.sleep(600) // 旧条件的响应此时已经到达
-        scheduler.advanceUntilIdle()
+        pages.release()
+        awaitUntil("旧条件的响应已放行", { pages.released.get() })
+        // 旧响应若被处理，其续体要等调度器推进才执行：留足到达时间并反复推进，确认没有任何写入
+        repeat(20) { Thread.sleep(25); scheduler.advanceUntilIdle() }
         assertEquals(listOf(2, 3), vm().state.value.ids())
         assertEquals("新", vm.state.value.query.q)
         assertFalse(vm.state.value.loading)
+        assertNull(vm.state.value.error)
     }
 
     @Test // 404：家庭不存在或无资格，列表与命中片段一并清空（AC-618）

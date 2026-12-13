@@ -483,12 +483,12 @@ private fun TextDialog(
     )
 }
 
-/**
- * 更正数值：数值必填；单位、检查日期只在改动时提交（留空=清空）。确认后以人工值为准，并记录确认人与时间。
- */
 /** 待确认的驳回：字段候选（驳回后不再提出）或数值（重新识别时会再次提出），确认文案随之不同。 */
 private class Dismissal(val observation: Boolean, val action: () -> Unit)
 
+/**
+ * 更正数值：数值必填；单位、检查日期只在改动时提交（留空=清空）。确认后以人工值为准，并记录确认人与时间。
+ */
 @Composable
 private fun CorrectDialog(obs: Observation, onOk: (ConfirmationItem) -> Unit, onDismiss: () -> Unit) {
     var value by remember { mutableStateOf(obs.value) }

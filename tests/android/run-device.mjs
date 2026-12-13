@@ -273,7 +273,7 @@ async function main() {
       talkback: String(TALKBACK_ON),
       'token.and-member': h.token('and-member'),
       'family.P': P.familyId, 'family.A': A.familyId, 'family.B': B.familyId,
-      'patient.inB': B.patientIds[0], 'patient.a': A.patientIds[0], 'patient.p2': P.patientIds[1],
+      'patient.inB': B.patientIds[0], 'patient.a': A.patientIds[0], 'patient.p2': P.patientIds[1], 'patient.p1': P.patientIds[0],
     };
     const before = await counts(h);
     log(`[api] 服务监听 ${apiUrl}；夹具 P=25 名患者（createdAt 稳定排序）、A、B；基线 ${JSON.stringify(before)}`);

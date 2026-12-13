@@ -380,6 +380,23 @@ class Slice006DeviceTest : DeviceTestSupport() {
         await { count(webpName) == 1 && count(jpegName) == 0 && count(pdfName) == 0 }
         compose.onNodeWithText("已显示全部 ${baseImaging.size + 1} 份资料").performScrollTo().assertIsDisplayed()
         contains("待归档").assertCountEquals(baseUnassignedImaging)
+        // ---- 没有已确认结果的成员（AC-619/620）：指标页显示“暂无已确认结果”，既不列分组也不提供关注 ----
+        val emptyPatientId = patient("p1")
+        assertTrue(memberApi.listIndicators(emptyPatientId).items.isEmpty())
+        click(compose.onNodeWithText("返回"))
+        await { familySearchEntry.fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+        val emptyPatientRow = clickables("种子患者01")
+        await { emptyPatientRow.fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+        click(emptyPatientRow[0])
+        await { allWithText("查报告").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+        click(compose.onNodeWithText("指标"))
+        await { allWithText("暂无已确认结果").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+        compose.waitForIdle()
+        compose.onNodeWithText("暂无已确认结果").assertIsDisplayed()
+        clickables("关注").assertCountEquals(0)
+        allWithText("我的关注").assertCountEquals(0)
+        allWithText("全部指标").assertCountEquals(0)
+
         // 服务端最终状态：两份已核对、一份待归档；关注项已清空
         assertEquals(2, memberApi.get(webp.id).version)
         assertEquals(2, memberApi.get(pdf.id).version)
