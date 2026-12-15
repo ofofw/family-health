@@ -287,7 +287,7 @@
         "evidence/task-007-device.json",
         "evidence/task-007-review-t11.json"
       ],
-      "note": "2026-12-09 用户 VPS 的 fh-api29 normal 设备运行通过，6 个用例全部通过且无跳过。独立审查 ready。IR2-19/20 的异常路径未触发。 2026-12-11 CHG-010 收口：device 记录只换规约摘要到 SPEC 650cdfa1…（CODE 6fa53977… 不变，归档与日志不变；AC-403 口径未动）。review 记录绑旧摘要，仅作追溯，新一轮（增量）独立审查待出。 2026-12-11 CHG-010 增量独立审查 verdict=ready、无阻断项（reviews/010-android-rebind.md，evidence/task-007-review-chg010.json，所审 ddb3e59，SPEC 650cdfa1… / CODE 6fa53977…）：device 记录只换规约摘要；allowed_paths 自审查基准 e7b5668 起严格零改动；AC-403 与设备验收环境/模式口径（DEC-023~025）未动；未重跑设备测试。新增 IR10A-02（device 记录新增 note 句首多一个前导空格；info；登记时已去掉，未经审查员复核）；IR2-19/20 逐字沿袭自 task-007-review.json，本轮未逐项重验。跨任务的 IR10A-01 记在 evidence/task-002-review-11.json。 2026-12-14 TASK-011 收口重绑：device 记录只换代码摘要（→ 77cbf5f 的 6e844673…，规约摘要 650cdfa1… 不变），设备运行记录未变、未重跑；新增重绑审查记录 evidence/task-007-review-t11.json（reviews/013-android-rebind-t11.md 第一轮、reviews/012-android-implementation-2.md 第二轮增量，ready、0 阻断）。新增 IR11B-01（low，延后到 TASK-012）。台账其余条目逐字沿袭，本轮未逐项重验。",
+      "note": "2026-12-09 用户 VPS 的 fh-api29 normal 设备运行通过，6 个用例全部通过且无跳过。独立审查 ready。IR2-19/20 的异常路径未触发。 2026-12-11 CHG-010 收口：device 记录只换规约摘要到 SPEC 650cdfa1…（CODE 6fa53977… 不变，归档与日志不变；AC-403 口径未动）。review 记录绑旧摘要，仅作追溯，新一轮（增量）独立审查待出。 2026-12-11 CHG-010 增量独立审查 verdict=ready、无阻断项（reviews/010-android-rebind.md，evidence/task-007-review-chg010.json，所审 ddb3e59，SPEC 650cdfa1… / CODE 6fa53977…）：device 记录只换规约摘要；allowed_paths 自审查基准 e7b5668 起严格零改动；AC-403 与设备验收环境/模式口径（DEC-023~025）未动；未重跑设备测试。新增 IR10A-02（device 记录新增 note 句首多一个前导空格；info；登记时已去掉，未经审查员复核）；IR2-19/20 逐字沿袭自 task-007-review.json，本轮未逐项重验。跨任务的 IR10A-01 记在 evidence/task-002-review-11.json。 2026-12-14 TASK-011 收口重绑：device 记录只换代码摘要（→ 77cbf5f 的 6e844673…，规约摘要 650cdfa1… 不变），设备运行记录未变、未重跑；新增重绑审查记录 evidence/task-007-review-t11.json（reviews/013-android-rebind-t11.md 第一轮、reviews/012-android-implementation-2.md 第二轮增量，ready、0 阻断）。新增 IR11B-01（low，延后到 TASK-012）。台账其余条目逐字沿袭，本轮未逐项重验。 2026-12-14 IR11B-01 已关闭：TASK-012 的设备运行（faff35f，摘要 6e844673…）里本任务的设备用例在模拟器上复验通过（evidence/task-012-device.json）。",
       "depends_on": [
         "TASK-002"
       ]
@@ -323,7 +323,7 @@
         "evidence/task-008-device.json",
         "evidence/task-008-review-t11.json"
       ],
-      "note": "2026-12-09 用户 VPS 的 fh-api29 normal 设备运行通过，6 个用例全部通过且无跳过。独立审查 ready。更正数值和旧版本日期的设备对话框均走通；IR6T-01 在固定夹具下通过。 2026-12-11 CHG-010 收口：device 记录只换规约摘要到 SPEC 650cdfa1…（CODE 6fa53977… 不变，归档与日志不变；AC-404 口径未动）。review 记录绑旧摘要，仅作追溯，新一轮（增量）独立审查待出。 2026-12-11 CHG-010 增量独立审查 verdict=ready、无阻断项（reviews/010-android-rebind.md，evidence/task-008-review-chg010.json，所审 ddb3e59，SPEC 650cdfa1… / CODE 6fa53977…）：device 记录只换规约摘要；allowed_paths 自审查基准 e7b5668 起严格零改动；AC-404 原文未动，更正数值 / 旧版本日期对话框的验收语义未被 CHG-010 触碰；未重跑设备测试。新增 IR10A-02（device 记录新增 note 句首多一个前导空格；info；登记时已去掉，未经审查员复核）；IR6T-01 逐字沿袭自 task-008-review.json，本轮未逐项重验。跨任务的 IR10A-01 记在 evidence/task-002-review-11.json。 2026-12-14 TASK-011 收口重绑：device 记录只换代码摘要（→ 77cbf5f 的 6e844673…，规约摘要 650cdfa1… 不变），设备运行记录未变、未重跑；新增重绑审查记录 evidence/task-008-review-t11.json（reviews/013-android-rebind-t11.md 第一轮、reviews/012-android-implementation-2.md 第二轮增量，ready、0 阻断）。新增 IR11B-01（low，延后到 TASK-012）。台账其余条目逐字沿袭，本轮未逐项重验。",
+      "note": "2026-12-09 用户 VPS 的 fh-api29 normal 设备运行通过，6 个用例全部通过且无跳过。独立审查 ready。更正数值和旧版本日期的设备对话框均走通；IR6T-01 在固定夹具下通过。 2026-12-11 CHG-010 收口：device 记录只换规约摘要到 SPEC 650cdfa1…（CODE 6fa53977… 不变，归档与日志不变；AC-404 口径未动）。review 记录绑旧摘要，仅作追溯，新一轮（增量）独立审查待出。 2026-12-11 CHG-010 增量独立审查 verdict=ready、无阻断项（reviews/010-android-rebind.md，evidence/task-008-review-chg010.json，所审 ddb3e59，SPEC 650cdfa1… / CODE 6fa53977…）：device 记录只换规约摘要；allowed_paths 自审查基准 e7b5668 起严格零改动；AC-404 原文未动，更正数值 / 旧版本日期对话框的验收语义未被 CHG-010 触碰；未重跑设备测试。新增 IR10A-02（device 记录新增 note 句首多一个前导空格；info；登记时已去掉，未经审查员复核）；IR6T-01 逐字沿袭自 task-008-review.json，本轮未逐项重验。跨任务的 IR10A-01 记在 evidence/task-002-review-11.json。 2026-12-14 TASK-011 收口重绑：device 记录只换代码摘要（→ 77cbf5f 的 6e844673…，规约摘要 650cdfa1… 不变），设备运行记录未变、未重跑；新增重绑审查记录 evidence/task-008-review-t11.json（reviews/013-android-rebind-t11.md 第一轮、reviews/012-android-implementation-2.md 第二轮增量，ready、0 阻断）。新增 IR11B-01（low，延后到 TASK-012）。台账其余条目逐字沿袭，本轮未逐项重验。 2026-12-14 IR11B-01 已关闭：TASK-012 的设备运行（faff35f，摘要 6e844673…）里本任务的设备用例在模拟器上复验通过（evidence/task-012-device.json）。",
       "depends_on": [
         "TASK-005",
         "TASK-006"
@@ -459,7 +459,7 @@
       "id": "TASK-012",
       "title": "Android 模拟器验收（查档与指标）",
       "slice": "SLC-006",
-      "status": "planned",
+      "status": "in_progress",
       "blocking_decisions": [
         "DEC-006",
         "DEC-008",
@@ -482,9 +482,12 @@
         "device",
         "independent_review"
       ],
-      "note": "设备运行由用户在其 VPS 触发并带回结果（DEC-023/025）。",
+      "note": "设备运行由用户在其 VPS 触发并带回结果（DEC-023/025）。 2026-12-14 设备运行通过：用户在其 VPS 触发 normal 模式（DEC-023/025），7 个用例全部通过、无跳过，EXIT 0；EV-TASK-012-DEVICE 绑定 faff35f（代码摘要 6e844673…，规约 650cdfa1…），来源四项齐备（evidence/device-20261214-normal/）。同一次运行复验了 AC-403/404（IR11B-01 关闭）。待独立审查后转 done。未覆盖：真机 AC-401（SLC-005）。",
       "depends_on": [
         "TASK-011"
+      ],
+      "evidence": [
+        "evidence/task-012-device.json"
       ]
     }
   ]

@@ -1,0 +1,6 @@
+Pkg.Revision=37.3.10
+Pkg.BuildId=16970787
+Pkg.Revision=8
+AndroidVersion.ApiLevel=29
+SystemImage.Abi=x86_64
+SystemImage.TagId=default
