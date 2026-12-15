@@ -32,7 +32,7 @@
 | 用例 | 设备测试 7 个用例（`Slice006DeviceTest` 1 个：`ac616_ac617_ac619_ac620_searchOriginalsIndicatorsAndFollows`——查档列表、全家搜索、原件查看、指标空态与关注；`Slice001DeviceTest` 5 个：`ac003_ac004_list_paging_detail_and_create`、`ac119_batch_retry_then_delete_and_restore`、`ac005_foreign_family_is_not_found_without_leaking_details`、`ac005_random_family_id_is_not_found_exactly_like_a_foreign_one`、`ac401_invalid_credential_is_explained_and_can_be_corrected`；`Slice002DeviceTest` 1 个：`ac102_ac110_ac120_reviewPage_confirmsCandidatesOneByOne`）。normal 模式全量跑；Slice006 用例会新增关注记录，运行器的写入增量核对只数 patients/families/memberships（仍期望 patients +1） |
 | 退出码 | 0 通过 / 1 用法或运行器异常 / 2 结果缺失（含构建失败）/ 3 有跳过 / 4 有失败 / 5 写入量不符 / 6 环境缺失（无设备、无障碍未生效等） |
 | 报告 | `tests/android/device/build/reports/device-normal.json`（`kind: "device"`，含 `provenance`）；junit XML 在 `tests/android/device/build/outputs/androidTest-results/connected/` |
-| 任务状态 | TASK-007 / TASK-008：done（2026-12-09 normal 模式通过，独立审查 ready）；TASK-012：planned（等本轮设备证据）（以 `specs/tasks.json` 为准） |
+| 任务状态 | TASK-007 / TASK-008：done（2026-12-09 normal 模式通过，独立审查 ready）；TASK-012：done（2026-12-14 normal 模式 7/7 通过，独立审查 ready）（以 `specs/tasks.json` 为准） |
 | 资源 | 12-14 核对：磁盘余 5.1G（88%）、内存 3.6G + 8G swap、`/dev/kvm` 不存在（软件模拟，与 AC-405 给定一致）、模拟器未在运行。主代理承诺：设备运行期间不在构建服务器上跑任何 Gradle / 克隆 |
 
 ## 2. 开跑前检查（以 `t3dev` 用户在 VPS 上）

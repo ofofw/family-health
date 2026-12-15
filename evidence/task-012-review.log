@@ -1,0 +1,142 @@
+# TASK-012 设备证据独立审查 · 操作日志
+# 审查员：独立审查子代理（claude-sonnet-5-5 via T3 delegate），独立于实现代理（主代理）
+# 日期：2026-12-15（+08:00）；主仓 HEAD=741d5bd，开始时工作区干净
+# 性质：只读静态复核 + 一次性克隆实算 + 服务器只读核对；不修改任何已跟踪文件
+
+$ git -C /workspace/t3dev/family-health rev-parse HEAD
+741d5bdee87adf0ca34c4a1c9ff198171e7a7428
+$ git status --short
+（空）
+
+## 1. 一次性克隆实算摘要（/tmp/fh-review-t12 @ faff35f，审查结束已删）
+
+$ rm -rf /tmp/fh-review-t12
+$ git clone --quiet /workspace/t3dev/family-health /tmp/fh-review-t12
+$ cd /tmp/fh-review-t12 && git checkout --quiet faff35f
+$ git rev-parse HEAD
+faff35ff299ab199a5832ade58c96c1491c74af7
+$ git status --short | wc -l
+0
+$ python3 tools/check_specs.py --code-digest TASK-012
+6e84467312b9e3c44b8fa2fb4309943dd9fa0dddaa5b82a1605d5c57e340c17c
+  → 与 evidence/task-012-device.json code_digest 一致 ✔（= 77cbf5f 的摘要）
+$ git diff --stat 77cbf5f..faff35f -- apps/android tests/android services/api tests/integration
+（空输出 = 零改动；设备用例源与第二轮审查（reviews/012-android-implementation-2.md）所审 77cbf5f 逐字节一致 ✔）
+$ python3 tools/check_specs.py --digest
+650cdfa116b236fa88104dfa1f1655bde58718f44e452ca4bc8086fbbbea8aed
+  → 与 evidence JSON spec_digest 一致 ✔
+
+## 2. 门禁（主仓 HEAD=741d5bd，无参数）
+
+$ python3 tools/check_specs.py
+PASS: 规约结构、ID映射、本地契约引用、示例及完成证据规则一致。
+SPEC_SHA256=650cdfa116b236fa88104dfa1f1655bde58718f44e452ca4bc8086fbbbea8aed
+TASK_DEFINITIONS_SHA256=21d9cda9bd14228c21f215298ca446ca32b2adbe3c9e7143144c6205a59db0e8
+产品实现/集成/真机：未验证。本检查不能替代独立语义审查。
+EXIT=0（无 FAIL ✔）
+
+## 3. 设备用例源零改动核对（复验声明的事实基础）
+
+$ git diff --stat 7e6fc4c..HEAD -- tests/android/device/
+ .../app/familyhealth/device/Slice006DeviceTest.kt  | 415 +++++++++++++++++++++
+ 1 file changed, 415 insertions(+)
+  → 自 7e6fc4c 起唯一改动是新增 Slice006DeviceTest.kt；Slice001/Slice002/DeviceTestSupport 零改动 ✔
+$ git log --oneline -1 7e6fc4c
+7e6fc4c SLC-006 服务端收口：EV-SPEC-014 基线检查回填（是 HEAD 祖先 ✔）
+
+## 4. 服务器只读核对（root@1.15.62.20，BatchMode；只读命令，未跑任何测试/构建）
+
+$ ssh -o BatchMode=yes root@1.15.62.20 'sha256sum /home/t3dev/fh-device-run/device-run-20261214-191339-normal.tar.gz'
+90b19733c27ab583afc16c7075eb116dd6b6a9873ff5dc70516ea5682135e178  /home/t3dev/fh-device-run/device-run-20261214-191339-normal.tar.gz
+  → 与 evidence/task-012-device.json archive_sha256 一致 ✔（root 身份复算；t3dev 身份的首次计算由主代理登记，本轮 root 复算同值）
+$ tar -tzf <tar>（列目录）
+20261214-191339-normal/device-normal.log
+20261214-191339-normal/device-normal.json
+20261214-191339-normal/junit/debug/TEST-fh-api29(AVD) - 10-_test-device-.xml
+20261214-191339-normal/junit/debug/test-result.pb
+20261214-191339-normal/junit/debug/fh-api29(AVD) - 10/{profiling,testlog,meminfo cpuinfo device-info.pb test-result.* aapt.*.txt}
+20261214-191339-normal/junit/debug/fh-api29(AVD) - 10/logcat-<7 个用例各一个>.txt（7 份 logcat 齐全）
+20261214-191339-normal/avd-fh-api29-config.ini
+20261214-191339-normal/emulator-version.txt
+20261214-191339-normal/emulator-start-command.sh
+20261214-191339-normal/host.txt
+20261214-191339-normal/emulator-fh-api29-boot.log
+$ runuser -u t3dev -- git -C /home/t3dev/fh-work/family-health rev-parse HEAD
+faff35ff299ab199a5832ade58c96c1491c74af7
+$ runuser -u t3dev -- git -C /home/t3dev/fh-work/family-health status --porcelain | wc -l
+0
+$ runuser -u t3dev -- git -C /home/t3dev/fh-work/family-health log --oneline origin/main..HEAD | wc -l
+0
+  → 测试侧克隆停在 faff35f、工作区干净、零本地提交（DEC-025：只反馈不提交 ✔）
+
+### 4.1 包内 junit XML 与归档逐字节一致
+
+$ tar -xzOf <tar> "20261214-191339-normal/junit/debug/TEST-fh-api29(AVD) - 10-_test-device-.xml"
+testsuite name="app.familyhealth.device.Slice001DeviceTest" tests="7" failures="0" errors="0" skipped="0" time="523.233" timestamp="2026-12-14T11:13:16"
+  7 个 testcase 与 evidence/device-20261214-normal/junit.xml 完全一致（含各自 time）
+  sha256(包内 XML) = ac798f80c85c8626ca3f2d36f4ad228135be4af341a83c013ffc662433e50140
+  sha256(evidence/device-20261214-normal/junit.xml) = 同值 ✔
+  注：AGP 对整模块只写一个 XML（文件名按设备+模块），testsuite 名取首个类名——与日志「1 个结果文件」相符；
+  testsuite time=523.233 为整段挂钟（7 用例 time 合计 479.931，差 ~43s 为用例间安装/准备开销）
+
+### 4.2 七个用例各跑一次、无重试、无被吞异常（逐份 logcat 的 TestRunner 行）
+
+[Slice001 ac005_random…]  started 11:04:32.585 → finished 11:05:41.572（69.0s ≈ XML 68.974）
+[Slice001 ac005_foreign…] started 11:05:44.383 → finished 11:06:26.324（41.9s ≈ 41.908）
+[Slice001 ac003_ac004…]   started 11:06:28.778 → finished 11:08:12.713（103.9s ≈ 103.952）
+[Slice001 ac401_invalid…] started 11:08:14.877 → finished 11:08:51.338（36.5s ≈ 36.386）
+[Slice001 ac119…]         started 11:08:53.486 → finished 11:09:29.615（36.1s ≈ 36.107）
+[Slice002 ac102…]         started 11:09:31.644 → finished 11:10:45.215（73.6s ≈ 73.555）
+[Slice006 ac616…]         started 11:10:47.260 → finished 11:12:46.375（119.1s ≈ 119.049）
+  → 每用例 started/finished 各一次（无重跑）、同一 instrumentation 进程 pid 3567、
+     7 份 logcat 合计 grep " E (AndroidRuntime|TestRunner|CRASH)" 计数 = 0、
+     Slice006 logcat 无 [fail]/[await]/[touch]（这三类只在失败时打印）✔
+
+### 4.3 归档成员与本地证据逐字节比对（8/8 一致）
+
+  device-normal.log          eaeb1c13… = evidence/task-012-device.log ✔
+  device-normal.json         e2773356… = evidence/device-20261214-normal/device-normal.json ✔
+  host.txt                   73a4cf91… = …/host.txt ✔
+  avd-fh-api29-config.ini    2db3991b… = …/avd-config.ini ✔
+  emulator-version.txt       0488eadc… = …/emulator-version.txt ✔
+  emulator-start-command.sh  1bb7ab78… = …/emulator-start-command.sh.txt ✔
+  emulator-fh-api29-boot.log fc08819e… = …/emulator-boot.log.txt ✔
+  junit XML                  ac798f80… = …/junit.xml ✔
+
+### 4.4 服务器写入披露（诚实记录）
+
+第一遍逐文件读取时因路径含空格分词失败；第二遍为避免逐次传参，在同一条 ssh 命令内于
+服务器 /tmp 建了临时清单文件（/tmp/fh-rev-logcat-list.txt）并在同一命令末尾 rm -f 删除。
+未触碰任何仓库、证据、fh-android-work、fh-dev-* 目录；未执行任何测试或构建。
+除此临时文件（已删）外，服务器上零写入。
+
+## 5. 临时克隆清理证明
+
+$ rm -rf /tmp/fh-review-t12
+$ ls /tmp/fh-review-t12
+ls: cannot access '/tmp/fh-review-t12': No such file or directory
+$ git status --short（主仓）
+（审查交付前为空；审查结束后将只出现本审查新建的 3 个文件）
+
+## 6. 关键静态核对结论（明细见 reviews/014-android-device-t12.md）
+
+- 来源四项互证：avd-config.ini（fh-api29/pixel_5/1080x2340@440/2核/1536MB/android-29 default x86_64）、
+  emulator-version.txt（37.3.10 build 16970787；镜像 r8/API29/x86_64/default）、host.txt（无 /dev/kvm、4 vCPU、
+  qemu pid 191904 实际命令行 = 启动脚本参数）、启动命令脚本（ANDROID_I_WANT_MY_TCG=yes + -accel off）；
+  日志 [device] 来源行与 device-normal.json provenance 与三者一致；boot log 有
+  「x86_64 emulation may not work without hardware acceleration!」与 4 行 TCG 特性告警 ✔
+- normal 模式：日志 mode normal（font_scale=1，TalkBack=关闭）、现场原值 font_scale=1.0 /
+  accessibility_enabled=0（与施加值相同，恢复为幂等）、device-normal.json fontScale=1/talkback=false、
+  用例前置断言（DeviceTestSupport.preconditions）强校验 fontScale≈1 与触摸浏览=关闭 ✔；无 large-font/talkback 冒领 ✔
+- 三方一致：日志 [junit] 7/0/0、[db] patients+1、RESULT PASS、EXIT(normal)=0、git faff35f 干净
+  ⇔ 运行器 JSON（results/delta/git/timestamp 11:13:37.576Z）⇔ junit XML（7 testcase、0/0/0）✔
+- [db] 终态检查（run-device.mjs:315-325，会话 6、资料版本 1,1,2,2,3,5、已确认 8+已驳回 1）经
+  git show fc3376c 核实是随 Slice006 一并更新（3/3/4+1 → 6/6/'1,1,2,2,3,5'/8+1，注释明写「合计」含
+  Slice006 的三份）——本轮通过即三个设备类的写入全部落在预期终态 ✔
+- 用例强度：Slice006 在设备上实际走通 查档列表/关键词（正文+项目名两种命中）/原件第 2 页直达与翻页/
+  类型筛选（含空态）/日期筛选（含本地校验两分支）/打开资料再返回、指标 4 分组/散点/不可比列表/来源页直达、
+  关注与取消关注（含服务端 listFollows 前后断言）、指标空态（暂无已确认结果）；等待全部为
+  await/waitUntil 超时即抛（无「等待凑通过」面），缺参数 assumeTrue 跳过（本轮 0 跳过 = 参数已注入）✔
+- TASK-007/008 复验声明：设备用例源自 7e6fc4c 零改动 + 本次 6/6 通过于摘要 6e844673…（=77cbf5f 代码）
+  + 同一环境口径（DEC-023）⇒ IR11B-01 关闭成立；12-09 的 device JSON（git/timestamp/archive_sha256/
+  results 6/0/0）原样未动，note 只追加带日期的复验句 ✔

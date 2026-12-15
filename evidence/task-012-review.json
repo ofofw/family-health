@@ -1,0 +1,64 @@
+{
+  "id": "EV-TASK-012-REVIEW",
+  "layer": "independent_review",
+  "task": "TASK-012",
+  "spec_digest": "650cdfa116b236fa88104dfa1f1655bde58718f44e452ca4bc8086fbbbea8aed",
+  "code_digest": "6e84467312b9e3c44b8fa2fb4309943dd9fa0dddaa5b82a1605d5c57e340c17c",
+  "cases": [
+    "AC-405"
+  ],
+  "command": "TASK-012 设备证据独立复核：/tmp 一次性克隆（@faff35f，已删）实算 --code-digest TASK-012 与 --digest，并核对 git diff --stat 77cbf5f..faff35f -- apps/android tests/android services/api tests/integration 为空；主仓（HEAD=741d5bd）跑 tools/check_specs.py（无参数）；逐文件读 evidence/task-012-device.log、device-20261214-normal/ 七份原件、tasks.json TASK-007/008/012 记录、Slice006DeviceTest.kt 与 DeviceTestSupport.kt、run-device.mjs（含 git show fc3376c 核对 [db] 终态检查数字的来历）；服务器 root@1.15.62.20 只读核对（sha256sum 归档包、tar -tzf 列目录、tar -xzO 读包内 junit XML 与 7 份逐用例 logcat 的 TestRunner 行与错误行计数、逐字节比对归档成员与本地证据 8/8、runuser -u t3dev 核对测试侧克隆 HEAD/status/origin 差）。命令与关键输出见审查日志。",
+  "exit_code": 0,
+  "output_path": "evidence/task-012-review.log",
+  "timestamp": "2026-12-15T10:20:00+08:00",
+  "environment": "本机 Linux 只读静态复核 + /tmp 一次性克隆（/tmp/fh-review-t12 @ faff35f，审查结束已删并留证）；服务器 root@1.15.62.20 只读核对（归档 sha256、tar 列目录与包内文件读取、git 只读查询；未执行任何测试或构建，未触碰仓库/证据/fh-android-work/fh-dev-* 目录；其中一条命令曾在服务器 /tmp 建临时清单文件并已于同命令内删除，日志 §4.4 披露）。未做真机/模拟器运行（设备运行由用户 2026-12-14 在其 VPS 触发，DEC-023/025）。",
+  "reviewer": "claude-sonnet-5-5 via T3 delegate",
+  "verdict": "ready",
+  "findings": [
+    {
+      "id": "IR12D-01",
+      "severity": "low",
+      "blocking": false,
+      "status": "open",
+      "title": "AC-405「全家搜索并打开命中」的「打开命中」在设备上只经成员查报告段走通",
+      "detail": "Slice006DeviceTest 的全家搜索段（:348-382）对命中行只断言可点语义（onClickLabel「打开这份资料」、Role.Button、「待归档」文案、类型筛选排除待归档），未实际点开进资料页；实际点开动作在成员查报告段（:263-272，webp 行 → 资料页 → 返回后条件与结果仍在）。资料页本身与打开后返回保持已被设备覆盖，全家搜索行的可点语义已按字面钉住，AC-405 的「则」（用例全过、来源齐备、不冒充真机）完整满足，故不阻断；但严格按「当」的措辞，「全家搜索入口 → 资料页」这一跳未被设备执行。",
+      "recommendation": "下批触碰 Slice006DeviceTest 时补一次「点开全家搜索命中行 → 资料页 → 返回」并断言返回后搜索条件与结果仍在。",
+      "evidence": "tests/android/device/src/main/kotlin/app/familyhealth/device/Slice006DeviceTest.kt:348-382（全家搜索段无行点击）、:263-272（成员查报告段实际点开）；specs/acceptance.json AC-405 when",
+      "disposition": "open 备查；不阻断 TASK-012 转 done。"
+    },
+    {
+      "id": "IR12D-02",
+      "severity": "info",
+      "blocking": false,
+      "status": "open",
+      "title": "evidence JSON「7 个用例共 523 秒」沿用的是 junit XML 的整段挂钟时间",
+      "detail": "junit XML testsuite time=523.233 从首个用例开始到结果文件生成（含用例间安装/准备开销约 43 秒）；7 个用例各自 time 合计 479.931（logcat 的 TestRunner started/finished 逐用例验证相符）。引用 XML 原值没有错，但「7 个用例共 523 秒」读作「用例执行时间合计」会高估约 9%。",
+      "recommendation": "登记或后续引用时按「整段设备测试 523 秒（用例合计约 480 秒）」表述，或保持引用 XML 原值并知悉其语义。",
+      "evidence": "evidence/device-20261214-normal/junit.xml（testsuite time=523.233、各 testcase time）；审查日志 §4.2（logcat started/finished 时序）",
+      "disposition": "open 备查；不阻断。"
+    },
+    {
+      "id": "IR12D-03",
+      "severity": "info",
+      "blocking": false,
+      "status": "open",
+      "title": "host.txt 里 qemu 进程环境 ANDROID_I_WANT_MY_TCG=unset，该变量在 qemu 进程环境不可见",
+      "detail": "host.txt 除无 /dev/kvm、qemu 实际命令行（含 -accel off）外，还记了一行进程环境检查「ANDROID_I_WANT_MY_TCG=unset」。软件模拟的判定不依赖该变量：boot log 的「x86_64 emulation may not work without hardware acceleration!」与 4 行 TCG 特性告警、-accel off 实际命令行、无 /dev/kvm 三者互相独立成立，AC-405 给定的「宿主机无 KVM」不受影响；启动脚本（emulator-start-command.sh.txt）导出该变量的行为与证据口径一致。",
+      "recommendation": "后续复用 host.txt 口径时注明该行是「qemu 进程环境检查结果」而非 TCG 判据，避免误读为「未确认软件模拟」。",
+      "evidence": "evidence/device-20261214-normal/host.txt:15；evidence/device-20261214-normal/emulator-boot.log.txt:17,152-155；emulator-start-command.sh.txt:8",
+      "disposition": "open 备查；不阻断。"
+    },
+    {
+      "id": "IR11B-01",
+      "severity": "low",
+      "blocking": false,
+      "status": "resolved",
+      "title": "（TASK-007/008 沿袭）设备用例未在新代码上复验——本轮设备运行已兑现",
+      "detail": "三件事实 + 一件口径经独立核实：(1) git diff --stat 7e6fc4c..HEAD -- tests/android/device/ 仅新增 Slice006DeviceTest.kt，Slice001/Slice002/DeviceTestSupport 逐字节零改动；(2) 本次运行在被测 faff35f（代码摘要 6e844673… = 77cbf5f，77cbf5f..faff35f 代码路径空 diff + 实算同值）上 6 个 Slice001/002 用例全部通过、无跳过（junit XML 逐条点名）；(3) 环境与 12-09 同口径（AVD fh-api29、android-29 default x86_64 r8、emulator 37.3.10、无 KVM）；(4) 12-09 的两份 device JSON（git e7b5668、timestamp 2026-12-09T08:06:30Z、archive_sha256 4dac1b57…、results 6/0/0）原样未动，note 只追加带日期的复验句并明写「本记录绑定的 12-09 运行日志不改」，未改写历史运行记录，与 runbook §6.2 口径一致。",
+      "recommendation": "无需进一步动作；TASK-007/008 无须重开任务。",
+      "evidence": "审查日志 §3、§4.1；git diff 7e6fc4c..HEAD -- tests/android/device/；evidence/task-007-device.json 与 task-008-device.json（note 末段）；specs/tasks.json TASK-007/008 note 的 2026-12-14 复验句",
+      "disposition": "resolved（本评审确认）。"
+    }
+  ],
+  "note": "TASK-012 设备证据独立审查（AC-405 查档与指标）：verdict ready，阻断 0，非阻断 3（IR12D-01 low、IR12D-02/03 info，均 open 备查）。核对结论：AC-405 给定/当/则逐项有据；模拟器来源四项（AVD 配置、系统版本与指纹、有无 KVM、启动命令）齐备且互相一致（含 boot log 的无硬件加速警告与 TCG 告警、host.txt 的 qemu pid 191904 实际命令行与日志首行同 pid）；normal 模式真实生效（font_scale=1 与触摸浏览关闭由每个用例的前置断言强制，现场原值即 normal、恢复为幂等），无 large-font/talkback 冒领；日志、运行器 JSON、junit XML 三方逐项一致（7 用例 = Slice001 5 + Slice002 1 + Slice006 1，失败/错误/跳过全 0，RESULT PASS、EXIT 0，delta patients+1）；运行器 [db] 终态检查数字经 git show fc3376c 核实为随 Slice006 同步更新（6 会话/版本 1,1,2,2,3,5/已确认 8+已驳回 1），非冒领；服务器归档 sha256 与登记一致、包内 8 个文件与本地证据逐字节一致、7 份逐用例 logcat 显示各用例恰跑一次且零崩溃级错误行；测试侧克隆停在 faff35f、干净、零本地提交（DEC-025）。摘要实算：CODE=6e844673…（/tmp 克隆 @faff35f 实算）、SPEC=650cdfa1…，77cbf5f..faff35f 代码路径零改动（设备用例源未被削弱）；门禁无 FAIL。IR11B-01 复验声明成立（见 findings，resolved）；IR11C-01/02 与 IR11A-06 维持 open 且不阻断设备验收（JVM 层/契约文档完备性问题，设备路径不涉及）；IR2-19/20、IR6T-01 挂起理由未失效（运行器路径零改动）。建议：TASK-012 挂 evidence/task-012-review.json 后转 done；AC-401 真机仍 open。局限：只读复核未重跑设备测试；logcat 未逐行通读（以 started/finished、错误行计数与 XML 一致性为界）；雾紫视觉沿用前几轮结论。临时克隆已删（留证），服务器仅 /tmp 临时清单文件一处已在同命令内删除（日志 §4.4 披露）；主仓未改任何受跟踪文件。"
+}

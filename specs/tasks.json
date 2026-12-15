@@ -459,7 +459,7 @@
       "id": "TASK-012",
       "title": "Android 模拟器验收（查档与指标）",
       "slice": "SLC-006",
-      "status": "in_progress",
+      "status": "done",
       "blocking_decisions": [
         "DEC-006",
         "DEC-008",
@@ -482,12 +482,13 @@
         "device",
         "independent_review"
       ],
-      "note": "设备运行由用户在其 VPS 触发并带回结果（DEC-023/025）。 2026-12-14 设备运行通过：用户在其 VPS 触发 normal 模式（DEC-023/025），7 个用例全部通过、无跳过，EXIT 0；EV-TASK-012-DEVICE 绑定 faff35f（代码摘要 6e844673…，规约 650cdfa1…），来源四项齐备（evidence/device-20261214-normal/）。同一次运行复验了 AC-403/404（IR11B-01 关闭）。待独立审查后转 done。未覆盖：真机 AC-401（SLC-005）。",
+      "note": "设备运行由用户在其 VPS 触发并带回结果（DEC-023/025）。 2026-12-14 设备运行通过：用户在其 VPS 触发 normal 模式（DEC-023/025），7 个用例全部通过、无跳过，EXIT 0；EV-TASK-012-DEVICE 绑定 faff35f（代码摘要 6e844673…，规约 650cdfa1…），来源四项齐备（evidence/device-20261214-normal/）。同一次运行复验了 AC-403/404（IR11B-01 关闭）。待独立审查后转 done。未覆盖：真机 AC-401（SLC-005）。 2026-12-15 登记 done：独立审查 ready（reviews/014-android-device-t12.md，EV-TASK-012-REVIEW，阻断 0，非阻断 open：IR12D-01（low）、IR12D-02（info，已勘误：device 记录 environment 改为「套件挂钟 523 秒、用例合计约 480 秒」）、IR12D-03（info））。AC-405 由模拟器证据满足（AC 状态按 workflow 口径保持 specified）；未覆盖：真机 AC-401（SLC-005 发布门槛）、系统放大字体与 TalkBack（DEC-024 不在验收范围）。IR11B-01 已随同一次运行关闭（见 TASK-007/008 note）；IR11C-01/02（apps/android，info）与 IR11A-06（services/api 契约缺口，TASK-010）仍 open，留待下批触碰相应范围。",
       "depends_on": [
         "TASK-011"
       ],
       "evidence": [
-        "evidence/task-012-device.json"
+        "evidence/task-012-device.json",
+        "evidence/task-012-review.json"
       ]
     }
   ]
