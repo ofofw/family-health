@@ -538,7 +538,7 @@
         "DEC-035"
       ],
       "status": "planned",
-      "note": "CHG-011：OpenAPI 0.4.0 的 9 个新操作（注册、登录、登出、当前账号、改密、成员列表、添加/移除成员、重置密码）、createFamily 单家庭前提、AUTH_ADAPTER_MODULE 夹具适配器退役、迁移只增表与可空列、运维重置密码脚本（services/api/scripts/）、harness 的 seedFamily/token 改为真实注册与登录。规约批次提交后本任务才能开工（SLC-007 就绪审查为 ready 且无未解决的阻断项）。",
+      "note": "CHG-011：OpenAPI 0.4.0 的 9 个新操作（注册、登录、登出、当前账号、改密、成员列表、添加/移除成员、重置密码）、createFamily 单家庭前提、AUTH_ADAPTER_MODULE 夹具适配器退役、迁移只增表与可空列、运维重置密码脚本（services/api/scripts/）、harness 的夹具会话改为直接写入真实会话表（夹具账号仍由夹具直写数据库），走真实登录的用例从全新数据库开始。规约批次提交后本任务才能开工（SLC-007 就绪审查为 ready 且无未解决的阻断项）。",
       "evidence": []
     },
     {
