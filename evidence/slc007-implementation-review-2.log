@@ -1,0 +1,123 @@
+# TASK-013（SLC-007 服务端）第二轮独立审查命令留档（reviews/019）
+
+- 审查员：独立审查子代理（claude-sonnet-5-5），独立于实现代理；与第一轮（reviews/018，同模型）独立成文。
+- 日期：2026-12-21（+08:00）。所审：修订 9e336f1、证据 fcd33ee（主仓 HEAD，工作区干净）。
+- 环境约束：受跟踪文件只读；运行与变异只在一次性克隆内做；1 CPU 全程串行。
+- export PATH=/opt/node-v24.22.3-linux-x64/bin:$PATH LC_ALL=C.utf8 LANG=C.utf8
+
+## 0. 主仓只读核对
+
+$ git log --oneline -12
+→ fcd33ee（证据重新登记）、9e336f1（审查后修订）、ced0f34（第一轮审查入库）、55ea9e6（首轮证据）、4321cab（实现）、51e9143（CHG-011 收口）…（与提示一致）
+$ git status --short（主仓）
+→ 空（树干净）
+$ git diff --stat ced0f34..9e336f1
+→ 5 files changed, 55 insertions(+), 5 deletions(-)：
+  changes/011-account-login-and-direct-entry.md | 2 +-
+  services/api/src/db/migrations.ts             | 2 +-
+  services/api/src/http/members.ts              | 4 +++
+  specs/tasks.json                              | 2 +-
+  tests/integration/slc007-accounts.test.mjs    | 50 +++++++++++++++++++++++++--
+$ git diff 9e336f1..fcd33ee -- services/api tests/integration | wc -c
+→ 0（证据提交不触及代码与测试路径）
+
+## 1. 一次性克隆与构建
+
+$ git clone /workspace/t3dev/family-health /tmp/fh-review-t13b && git checkout fcd33ee
+→ HEAD fcd33ee，git status 0 改动
+$ cd tests/integration && npm ci   → added 66 packages in 3s
+$ cd ../services/api && npm ci     → added 66 packages in 3s
+$ npm run build
+→ contract.generated.json: 35 operations, source 940879b257ad…；exit 0；git status 仍干净（生成物逐字节未变）
+
+## 2. 摘要实算（克隆自身的 tools/check_specs.py）
+
+$ python3 tools/check_specs.py --digest
+→ 629fbf17fd822a09c71c4eabf45a7ebbbdc3b27bc3c105c286dd14da5c0cdb52  ＝两份证据 JSON 的 spec_digest ＝申报值 ✔
+$ python3 tools/check_specs.py --task-digest
+→ 5052f5038eb6c49f26ac285115d320664971e3987a0db96b5100c50662009f44  ＝收口申报值 ✔（9e336f1 只改 note，任务定义摘要不变，与 55ea9e6/ced0f34 同值）
+$ python3 tools/check_specs.py --code-digest TASK-013
+→ dee8247284e3f5127b9bf9f92add5bad6c22862a06e96ab4c83ee4afb7313492  ＝两份证据 JSON 的 code_digest ✔
+对照（一次性临时 worktree @ced0f34，用后即删）：--digest 同 629fbf17…、--task-digest 同 5052f503…、--code-digest TASK-013 = a45b52f2…（修订前的旧代码摘要）——规约快照与任务定义在修订前后逐字节不变，只有代码摘要变化 → 证据换绑 dee82472… 是正确行为。
+$ python3 tools/check_specs.py（克隆，exit=1 仅因下列项）
+→ 恰 88 条 FAIL：58 条「证据规约快照过期」+ 30 条「缺当前代码证据」；无其他任何错误行。
+  逐条归属（awk 分类统计）：过期 6×{TASK-001,003,004,009,010} + 4×{TASK-002,005,006,007,008,011,012} = 58；
+  缺当前代码证据 6×{TASK-001,003,004,009,010} = 30（恰五个服务端任务；Android 七任务无此行）。
+  6 = 每任务证据记录数 ×2（check_specs.py 对 done 任务在两个分支各调一次 evidence()，IR10A-01/reviews/018 已记录的翻倍行为），与第一轮门禁口径完全一致。
+
+## 3. 回归（变异前）
+
+$ node --test --test-concurrency=1 tests/integration/slc007-accounts.test.mjs
+→ 相对路径写错（应 ../../tests/...），runner 报 Could not find——命令拼写失误，非测试失败，如实记录并重跑：
+$ node --test --test-concurrency=1 ../../tests/integration/slc007-accounts.test.mjs
+→ exit 0；19/19 全绿（AC-701~713、AC-720~725 逐条 ✔），duration_ms 24655
+$ npm run test:integration（全量，一次）
+→ exit 0；tests 88 / pass 88 / fail 0，duration_ms 184597.50
+
+## 4. trustProxy / req.ip 归因走读（克隆内 node_modules）
+
+@fastify/forwarded/index.js forwarded(req)：返回 [socketAddr, ...XFF 逐项自右向左解析]；无该头时恰 [socketAddr]（本测试即 127.0.0.1）。
+@fastify/proxy-addr/index.js alladdrs：trust=true（信任全部）时不截断数组。
+fastify/lib/request.js buildRequestWithTrustProxy：req.ip = addrs[addrs.length-1] ＝ X-Forwarded-For 最左项（首项）。
+tests/integration/harness.mjs startHarness：默认 trustProxy=true 传入 buildApp → AC-704 的 XFF 归因在生产同一条代码路径上行使。
+
+## 5. 变异 m-A：members.ts 删除 addMember 的咨询锁
+
+补丁：第 84 行 `await lockFor(client, LOCK_FAMILY);` 替换为注释；git diff --stat = 1 file, +1/−1。
+$ npm run build → exit 0（tsconfig 无 noUnusedLocals，未用导入不阻塞构建）
+连跑 3 次 slc007（node --test --test-concurrency=1 ../../tests/integration/slc007-accounts.test.mjs）：
+  run1 exit=1，18/19，红在 AC-722 @ slc007-accounts.test.mjs:592 deepEqual：实际 [201,201,201] ≠ 期望 [201,201,409]
+  run2 exit=1，18/19，红在 AC-722：实际 [201,201,201] ≠ 期望 [201,201,409]
+  run3 exit=1，18/19，红在 AC-722：实际 [201,201,201] ≠ 期望 [201,201,409]
+（IR13I-01 的越界在无锁下 3/3 复现；与主代理工作树实测 5/5 次 [201,201,201] 一致；其余 18 项不受影响）
+$ git checkout -- services/api/src/http/members.ts && npm run build → exit 0，git status 干净
+
+## 6. 变异 m-B：ratelimit.ts limited() 去掉 IP 分支
+
+补丁（python 精确替换，git diff --stat = ratelimit.ts 1 file +2/−3）：limited() 去掉 byIp 分支与 Math.max，只按 phone 判定。
+$ npm run build → exit 0
+$ node --test … slc007 → exit=1，18/19，红在 AC-704 @ slc007-accounts.test.mjs:197 ok(byIp, 429)：实际 401（{"code":"UNAUTHENTICATED"}）≠ 429——第 31 次来自 203.0.113.7 的失败未被 IP 维度拦下（与主代理实测一致）
+$ git checkout -- services/api/src/ratelimit.ts
+
+## 7. 变异 m-C：app.ts PASSWORD_CHANGE_ROUTES 去掉 'DELETE /accounts/session'
+
+补丁（python 精确替换）：放行集合只剩 GET /accounts/current 与 PUT /accounts/password。
+$ npm run build → exit 0
+$ node --test … slc007 → exit=1，18/19，红在 AC-709 @ slc007-accounts.test.mjs:378：DELETE /accounts/session 实得 403 PASSWORD_CHANGE_REQUIRED（harness 契约校验先报「契约外状态码」：403 未在 logout 响应声明——放行清单与契约由 contract.test 与运行时用例双向钉住，只跑 slc007 即可证伪；与主代理实测一致）
+$ git checkout -- services/api/src/http/app.ts
+
+## 8. 还原确认（绿→红→绿闭环）
+
+$ npm run build → exit 0；git status 干净（0 改动）
+$ node --test --test-concurrency=1 ../../tests/integration/slc007-accounts.test.mjs
+→ exit 0，19/19 全绿
+
+## 9. 证据文件核对（主仓只读）
+
+$ md5sum evidence/task-013-contract.log evidence/task-013-integration.log
+→ 1a63a7590d9886ab793ce883e9e82b45（＝contract JSON note 申报）、36a5ba0c8abf4de944b5b84eab19752f（＝integration JSON note 申报）
+$ grep -c '^✔' evidence/task-013-integration.log → 88；^ℹ pass 88 / fail 0 / duration_ms 154394.381108
+$ grep -E '^ℹ (tests|pass|fail)' evidence/task-013-contract.log → 5 / 5 / 0（duration 4572.14）
+时间戳核对：contract JSON 2026-12-21T23:29:23+08:00；integration JSON 23:31:58+08:00；integration 日志内嵌 PG「ready to accept connections」首行 23:29:26.154、末次 shut down 23:31:53.400——JSON 时间戳为登记时刻，与日志内部时间自洽（登记与下一命令启动交错约 3 秒）；第一轮证据（21:59:03 / 首行 ready 21:59:06.054）呈同一形态，属既有登记惯例，非新问题。
+两份 JSON 字段（id/layer/task/spec_digest/code_digest/cases/command/exit_code/output_path/timestamp/environment/note）齐全，exit_code=0，cases 恰 19 条与 slc007 测试同名对应。
+contract note 的 sourceSha256=940879b2… 与克隆构建输出一致。
+
+## 10. 重绑核证（主仓只读）
+
+$ git log --oneline d20a811..fcd33ee -- services/api tests/integration
+→ 恰两个提交：4321cab（实现）+ 9e336f1（修订）；9e336f1..fcd33ee 对这些路径为空
+$ git diff --stat d20a811..fcd33ee -- services/api tests/integration
+→ 23 files changed, 14571 insertions(+), 442 deletions(-)（与第一轮 51e9143..4321cab 的 diffstat 一致，修订只加 53/−3）
+$ git diff --stat 4321cab..9e336f1 -- services/api tests/integration
+→ migrations.ts 2 ±（注释）、members.ts +4（导入 2 行 + 注释 + lockFor 调用）、slc007-accounts.test.mjs +50/−2
+$ git diff --name-only 4321cab..9e336f1 | grep -E 'slc001|slc002|slc006|contract.test|harness' | wc -l → 0
+（五个任务的回归用例文件在修订中零改动）
+$ python3 -（列出 specs/tasks.json 的 allowed_paths）
+→ services/api + tests/integration 恰为 TASK-001/003/004/009/010/013；Android 七任务在 apps/android + tests/android（本批零改动）
+门禁「缺当前代码证据」30 条 = 恰这五个任务 ×6（见 §2）。
+
+## 11. 清理
+
+$ rm -rf /tmp/fh-review-t13b && ls /tmp | grep fh-review-t13b → 空
+清理：/tmp/fh-review-t13b 已删除
+（核对用的临时 worktree /tmp/fh-t13b-wt @ced0f34 已在 §2 后立即删除；/tmp/fh-draft 与 /tmp/fh-clean-t013 未触碰）
