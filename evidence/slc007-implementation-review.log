@@ -1,0 +1,336 @@
+# TASK-013（SLC-007 服务端实现）独立审查命令留档
+
+- 报告：reviews/018-slc007-implementation.md
+- 审查日期：2026-12-21（+08:00）；审查员：独立审查子代理（claude-sonnet-5-5），独立于实现代理
+- 环境：Linux x86_64，1 CPU（全程串行）；Node v24.22.3（/opt/node-v24.22.3-linux-x64）；PostgreSQL 19.0（embedded-postgres 19.0.0-beta.20，仅测试）；LC_ALL=C.utf8
+- 一次性克隆：git clone /workspace/t3dev/family-health /tmp/fh-review-t13 && git checkout 55ea9e6（HEAD 一致、git status 干净）；受跟踪文件只读，一切运行与变异只在克隆内，用后删除（见文末清理段）
+- 主仓只做只读命令：git log/diff/show、cat/grep、md5sum、python3 tools/check_specs.py --digest|--task-digest|--code-digest TASK-013、python3 tools/check_specs.py
+- 变异补丁以 /tmp/fh-mutations/apply.py 应用（脚本在克隆外），每次变异后 git checkout -- services/api/src 还原并重建，核对 git status 干净（restored-clean=0）
+- 本日志不含任何密码/令牌明文；测试夹具的固定口令（如 mi-ma-0001）按任务口径允许出现；变异 m6 首次运行输出中的运行期测试令牌已抹去
+
+## 1. 三项摘要实算（克隆内，tools/check_specs.py 取克隆自身）
+
+$ python3 tools/check_specs.py --digest
+## A. 摘要实算（/tmp/fh-review-t13 @ 55ea9e6）
+$ python3 tools/check_specs.py --digest
+629fbf17fd822a09c71c4eabf45a7ebbbdc3b27bc3c105c286dd14da5c0cdb52
+exit=0
+$ python3 tools/check_specs.py --task-digest
+5052f5038eb6c49f26ac285115d320664971e3987a0db96b5100c50662009f44
+exit=0
+$ python3 tools/check_specs.py --code-digest TASK-013
+a45b52f2bbdc3da3e882322b53622aa9952d161b3b2c12ff255e2681be4dddfc
+exit=0
+
+预期比对：--digest 与 evidence/task-013-*.json 的 spec_digest、--task-digest 与变更记录收口值、--code-digest TASK-013 与 evidence JSON 的 code_digest 逐字节一致（629fbf17… / 5052f503… / a45b52f2…）。
+
+## 2. 门禁实算与逐条归属
+
+$ python3 tools/check_specs.py   # exit=1，恰 88 条 FAIL，无其他任何错误输出
+
+分类计数（逐条数清）：
+- 「证据规约快照过期」58 条：TASK-001×6、TASK-002×4、TASK-003×6、TASK-004×6、TASK-005×4、TASK-006×4、TASK-007×4、TASK-008×4、TASK-009×6、TASK-010×6、TASK-011×4、TASK-012×4
+  - 每条属于谁：全部 12 个 done 任务的既有证据（绑 SPEC 650cdfa1…，CHG-011 规约批次使其过期）
+  - 为何是 6/4：check_specs.py 对 done 任务在「in_progress|done」与「done」两个分支各调用一次 evidence()（:419 与 :422），每条证据记录各产出 1 行 → 3 份证据的服务端任务 = 6 行，2 份证据的 Android 任务 = 4 行（IR10A-01 记录过的重复行翻倍，reviews/012 §1 同款说明）
+  - 为何在预期内：CHG-011 改了规约（契约 0.4.0、新切片/AC/DEC），全部旧证据按登记口径预期过期；检查器无结构/引用/示例错误
+- 「缺当前代码证据」30 条：恰 TASK-001×6、TASK-003×6、TASK-004×6、TASK-009×6、TASK-010×6
+  - 每条属于谁：五个服务端任务（allowed_paths 均为 services/api/ + tests/integration/，与本任务相同）的既有证据绑 CODE 1e105241…，TASK-013 实现使该范围代码摘要变为 a45b52f2…
+  - 为何在预期内：Android 七任务（apps/android、tests/android）范围零改动，无此类行
+
+## 3. d20a811 基线核对（重绑增量）
+$ cd /tmp/fh-review-t13
+$ git log --oneline d20a811..HEAD -- services/api tests/integration
+4321cab TASK-013: SLC-007 服务端实现——账号、会话与成员管理（注册、登录、登出、当前账号、改密、成员列表、添加/移除成员、重置密码）、createFamily 单家庭前提与 409、须改密账号 403、迁移 v6、限流、运维重置密码脚本；集成测试 slc007-accounts（AC-701~713、AC-720~725），夹具会话改为直写会话表
+（恰一个提交触及服务路径）
+
+$ git diff --stat d20a811..HEAD -- services/api tests/integration   # 23 个文件 +14521/−442，与 51e9143..4321cab 的 diffstat 完全一致（即全部变化都属本任务实现提交）
+
+$ git worktree add /tmp/fh-review-t13-wt-d20 d20a811 --detach   # 用后已删
+$ cd /tmp/fh-review-t13-wt-d20 && python3 tools/check_specs.py --code-digest TASK-001 && python3 tools/check_specs.py --code-digest TASK-009 && python3 tools/check_specs.py --digest
+1e105241ab5ee1e5ba5a3e968c8fdc2e1a794c47f31f61025d65cce305ce0895
+1e105241ab5ee1e5ba5a3e968c8fdc2e1a794c47f31f61025d65cce305ce0895
+650cdfa116b236fa88104dfa1f1655bde58718f44e452ca4bc8086fbbbea8aed
+（d20a811 处 CODE=1e105241…、SPEC=650cdfa1…，与五个任务既有证据的绑定值一致 → 它们的重绑增量恰为本实现提交）
+
+$ git worktree add /tmp/fh-review-t13-wt-impl 4321cab --detach   # 用后已删；三摘要与 55ea9e6 逐字节一致（629fbf17… / 5052f503… / a45b52f2…）→ 证据在 4321cab 干净检出上生成、在所审 HEAD 上依然有效
+
+## 4. 构建、契约测试与集成测试（克隆内）
+## B. 构建（克隆内）
+$ cd services/api && npm ci
+
+added 66 packages in 5s
+npm ci exit=0
+$ npm run build
+> family-health-api@0.1.0 build
+> node scripts/gen-contract.mjs && tsc -p tsconfig.json
+
+contract.generated.json: 35 operations, source 940879b257ad…
+build exit=0
+$ cd tests/integration && npm ci
+npm warn install-scripts   @embedded-postgres/linux-x64@19.0.0-beta.20 (postinstall: node scripts/hydrate-symlinks.js)
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+npm ci exit=0
+
+$ npm run test:contract (services/api)
+
+> family-health-api@0.1.0 test:contract
+> node --test ../../tests/integration/contract.test.mjs
+
+✔ 生成物新鲜：重新生成与入库文件逐字节一致，sourceSha256 与 openapi.json 一致 (431.818917ms)
+✔ 生成物覆盖 openapi 全部操作：路径、方法、参数、状态码与响应头 (13.026562ms)
+✔ 须改密放行清单与契约一致：未声明 403 的已认证操作恰是服务端放行的三个入口 (4.058974ms)
+✔ 运行时 Ajv 接受契约全部示例，并拒绝被破坏的示例 (3005.314891ms)
+✔ 参数校验器：Idempotency-Key 与 pageSize 的格式与边界 (375.613858ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4762.185445
+contract exit=0
+
+$ node --test slc007-accounts.test.mjs
+✔ AC-701 首个账号注册 → 建家 → 读取当前账号：membership/canCreateFamily 按步骤变化 (4220.37742ms)
+✔ AC-702 注册被拒不透露手机号是否已注册：三种情形同为 403 REGISTRATION_CLOSED (1192.494888ms)
+✔ AC-703 数据库与服务端日志里只有哈希与摘要：密码与令牌明文不出现在响应之外 (264.057829ms)
+✔ AC-704 登录限流：同一手机号 10 分钟内 5 次失败后 429，即使密码正确；其他手机号与窗口过后不受影响 (1386.711567ms)
+✔ AC-705 登出只撤销当前会话；改密撤销全部会话并换发；当前密码错误 422 且不改密 (1397.279192ms)
+✔ AC-706 邀请 → 注册 → 成员列表：待注册项随注册变为 member/active，令牌直接可用 (587.869058ms)
+✔ AC-707 成员管理只有管理员可用：普通成员 403 FORBIDDEN，非成员 404，且不产生任何变化 (987.987749ms)
+✔ AC-708 移除成员：旧令牌 404、当前账号 membership=null；管理员不能移除自己；重新添加恢复资格 (576.623009ms)
+✔ AC-709 管理员重置成员密码：旧会话立即 401；新密码登录后必须先改密才能访问业务操作 (965.24488ms)
+✔ AC-710 已有家庭后：管理员、成员、被移除者创建家庭都是 409 STATE_CONFLICT (339.755994ms)
+✔ AC-711 注册输入：归一化后同一账号 403；非法手机号/密码/称呼 422 并带 violations；不回显密码 (270.350015ms)
+✔ AC-712 同一手机号重复注册：第一次 201，其后串行与并发都是 403；账号数始终为 1 (936.398036ms)
+✔ AC-713 运维重置密码脚本：只输出「已重置」与手机号；旧会话全部失效；新密码登录后须改密 (1249.884055ms)
+✔ AC-720 并发注册与并发建家：恰好一个账号、一个家庭、一个管理员资格 (261.764712ms)
+✔ AC-721 登录不区分账号是否存在：响应体（除 requestId）相同、耗时同级且都 ≥10ms、都不发令牌 (781.735191ms)
+✔ AC-722 添加成员：已是成员、已在待注册名单、合计满 200 都是 409 STATE_CONFLICT；移除一项后恢复可添加 (3342.288905ms)
+✔ AC-723 成员管理的字段校验：管理员对自己重置密码 422 且一切不变；无效手机号添加成员 422、不产生待注册项 (606.282387ms)
+✔ AC-724 登录的字段校验：无效手机号或密码 422 并带 violations、不回显密码、不计入限流；错误密码仍是 401 (394.552067ms)
+✔ AC-725 重复登出：第一次 200、第二次 401；另一台设备的会话不受影响 (324.161305ms)
+ℹ tests 19
+ℹ pass 19
+ℹ fail 0
+ℹ duration_ms 25821.285114
+exit=0
+
+
+slc007-accounts 19/19 独立复现（对应 AC-701~713、AC-720~725）。变异后还原再跑一次仍 19/19（绿→红→绿闭环）。
+
+全量集成（只跑一次）：
+$ npm run test:integration（全量一次）
+✔ AC-001 家庭与管理员同事务：201 且家庭与当前账号 active/admin 资格同时可见 (2843.590591ms)
+✔ AC-002 缺失或失效身份：任何操作 401、不写数据、不回显其他家庭信息 (440.789266ms)
+✔ AC-003 患者不依赖账号：普通成员仅提供称呼即可创建并读取；同名不合并不 (350.042665ms)
+✔ AC-004 隔离列表与空列表：全部 items 属路径家庭；空家庭为空数组与 null 游标 (286.077822ms)
+✔ AC-005 跨家庭路径和混搭 ID：统一 404，与不存在对象不可区分，无写入 (326.432241ms)
+✔ AC-006 资格撤销优先于重放：同键重放与再次读写均 404，不回放缓存 (201.909127ms)
+✔ AC-007 同键同载荷重放：201 原对象与原响应，数量不增加，授权重新验证 (143.924799ms)
+✔ AC-008 同键不同载荷：409 IDEMPOTENCY_CONFLICT，原对象不变 (266.827983ms)
+✔ AC-009 游标不能跨上下文：他人/篡改/页大小不一致 → 422；无家庭权限先 404 (437.041671ms)
+✔ AC-010 请求字段不能提升权限：未知只读字段/非法日期/空白称呼 → 422；格式错误 JSON → 400 (711.771148ms)
+✔ 请求体解析口径：非 JSON 类型的 Content-Type 只要请求体是合法 JSON 就按 JSON 解析；语法错误 400、非对象 422、空体按无请求体 400 (263.097931ms)
+✔ AC-011 幂等并发：同键同载荷同时请求最终只有一个对象 (3711.212902ms)
+✔ AC-012 创建事务失败：503 不暴露底层信息，无残留；恢复后仅创建一份 (206.856382ms)
+✔ AC-013 不同账号键不串用：同一家庭两个成员同键同载荷各得独立对象，不能回放对方结果 (359.029412ms)
+✔ AC-014 稳定分页：首屏快照上界内按 (createdAt, id) 升序不重不漏；新增项只在新首屏出现 (212.821727ms)
+✔ AC-102 部分确认：只确认成员后原件可在该成员下找到；未确认数值保持 pending，不属于已确认范围 (4027.811658ms)
+✔ AC-109 人工值优先：set/accept 字段、批量确认（含人工更正）、补录；记确认人与时间；资料 version 只因人工写入前进 (939.012169ms)
+✔ AC-110 后台不覆盖人工值：重跑识别后 confirmed/dismissed 一字不变、pending 候选被替换、dismissed 不出现在任何结果集、资料 version 不变 (482.492009ms)
+✔ requestRecognition：同版本进行中 → 409 STATE_CONFLICT；版本前进后可再发起且同资料串行；同键重放原 201；空体与带 Content-Type 的空体都受理；输出校验与失败映射 (3121.044671ms)
+✔ AC-103 版本冲突：旧版本保存 → 409 VERSION_CONFLICT 带 conflict 且不写入；旧识别任务随后完成只补仍 pending 的字段，不覆盖人工值 (2672.030305ms)
+✔ AC-121 删除后旧任务不复活：资料删除后完成的任务丢弃结果（failed/document_deleted）；恢复后不出现晚到候选，识别状态如实为失败 (2701.772552ms)
+✔ 识别失败映射：端口抛 source_unreadable / 任意异常 / 输出不合规 → 任务 failed、资料状态同步、不写一行候选；partial → 任务与资料记 partial (2726.727393ms)
+✔ 进程重启恢复：中断在 processing 的任务在启动时重新入队并完成；多实例互斥由 partial 唯一索引兜底 (172.127266ms)
+✔ AC-111 乐观并发：后者刷新后携带新版本（修改、批量确认、重复确认、撤销）两次都成功、version 依次前进、各记操作人 (679.130303ms)
+✔ AC-112 版本冲突不写入：旧版本的修改/批量确认（任一项不符）/驳回/重复确认/撤销 → 409 VERSION_CONFLICT 带 conflict，无任何写入；批量确认整批不写 (519.950054ms)
+✔ AC-115 重复折叠：字节相同的两份 → identical_sha256；确认后重复资料在列表与核对队列折叠到主资料；撤销后恢复独立且字段状态不变 (664.295604ms)
+✔ INV-007 删除解除重复关联：删除重复资料或主资料后关联行消失、对方恢复独立且 version+1；恢复后不复活关联（IR4T-01） (361.515871ms)
+✔ AC-116 未确认不合并：仅有候选时各自独立、不折叠、不合并任何值；已删除或已关联的资料不出现在候选中 (378.824565ms)
+✔ AC-105 重复报告：同报告照片与截图（similar_content）与同日同值独立报告并存：确认后同报告计一次、独立报告保留；撤销可恢复来源 (2940.040085ms)
+✔ 操作 11–17 处理顺序：401 先于一切；他家庭/无资格/回收站 → 404；字段与查询校验 422；JSON 语法 400；同键异 payload 409；状态冲突 409 (1985.926166ms)
+✔ 幂等重放不因资料进入回收站而改判：带幂等键的写入在资料已删除时同键回放原响应且无新写入；清除后同键 404（IR4-02） (598.010229ms)
+✔ AC-107 原件可靠保存：声明→上传 200；大小/摘要/页数/尺寸与真实字节一致；原件可逐字节取回；同字节重放不重复落库 (3540.350239ms)
+✔ AC-107 PDF 原件：页数按页对象计数写入；多页 PDF 一次上传整份引用 (85.508919ms)
+✔ AC-108 字节不符不落库：长度/摘要/类型/不可解码/超限/超页 各自 413/422，会话 failed 带原因，无残留字节与资料；修正后同会话可重试成功 (1234.842356ms)
+✔ AC-108 Content-Type 与声明不符：422 + failed(media_type_mismatch)，字节不落盘；会话 saved 后同字节重放、异字节 409，不再改变会话 (503.127032ms)
+✔ AC-101 可靠保存：上传响应丢失后重试只得到一份可读原件；识别未接入不影响保存；校验不通过绝不报已保存 (179.136555ms)
+✔ AC-113 改归属：clear→待归档、set→成员丙，列表按归属随之变化；改到他家庭患者 404 且不变更；版本不符 409 VERSION_CONFLICT (841.232334ms)
+✔ AC-114 删除后不可见：读详情/下载/列表统一 404 或不列出；30 天内恢复原样回到在档 version+1；已清除不可恢复 404 (963.962168ms)
+✔ 请求体解析口径：无请求体的操作（deleteDocument）带 Content-Type: application/json 的空体照常受理，不因类型报 400 (96.281415ms)
+✔ AC-117 家庭共同可见：甲上传的资料，乙可读、改、删、恢复并各记录操作人；同家庭没有只对上传者可见的资料 (294.940569ms)
+✔ AC-118 跨家庭隔离：家庭乙用甲的会话/资料/原件 ID 访问统一 404 且不可区分；撤销资格后旧会话不能再提交；异账号同键重放不泄密 (722.980666ms)
+✔ 上传会话状态机：cancel 后提交 409、saved 后 cancel 409、到期 expired；过期会话清除后同键为新会话；存储不可用 503 且可用同会话重试 (676.631801ms)
+✔ listDocuments 游标：翻页无重复无遗漏；篡改/跨账号/跨家庭/换过滤条件/换页大小的游标一律 422 cursor invalid (720.808839ms)
+✔ AC-609 关注互不影响：爸爸看不到也取消不了妈妈的关注；两人查到的报告与指标结果相同；重复关注 409，同键重放返回首次结果，取消后重放 404 不重建 (4642.673683ms)
+✔ AC-610 关注与取消的全过程：关注后出现在列表里并带最近结果；来源资料删除后入口保留且不残留旧值；恢复后跟随当前状态；取消后列表不再包含，资料与指标不受影响 (650.763702ms)
+✔ AC-611 他家庭的患者与撤销资格：对别的家庭的患者查指标、关注、列关注、取消都是同一个 404；撤销资格后对自己的家庭同样 404（含撤销前那次关注的同键重放，资格先于重放）；他人签发的游标 422 (1152.681751ms)
+✔ AC-612 关注参数校验：不存在的分组、超长项目名、空单位都是 422 且不写入；每患者每账号上限 50 项；无单位分组只用 unit=null 表示；查询参数同口径 (2066.21466ms)
+✔ AC-607 指标分组与回溯：按项目名与单位分组，概览给出结果数与最近一次日精度结果；每条结果保留原文并返回所属资料 (6223.043508ms)
+✔ AC-608 未确认与不可比结果：只有在档、未折叠资料上的已确认结果出现；确认或驳回后下一次查询反映当前状态 (811.592663ms)
+✔ AC-608 不可比结果：日精度且为完整十进制数值的结果可画点；无单位、定性值、「<5」、月精度与未知日期的已确认结果按原文列出且不可画点 (236.090992ms)
+✔ AC-106 可比性与日期：同项目不同单位各自成分组；未知日期不造时间点、不可画点、排在最后；人工补录的已确认结果同样计入 (400.781654ms)
+✔ AC-615 同日多次与单个点：同日多次检查逐条保留、不求平均，顺序固定（观察值 id 升序，不按上传时间推测先后）；单个点照常给出 (398.176442ms)
+✔ AC-615 截断：超过 1000 条时只给起始日最新的 1000 条（同日 id 较大者优先、未知日期最先截去）并标明被截断 (2306.09575ms)
+✔ 未提供正文的识别只按元数据命中；重新识别写回后扩展可搜范围，同一次结果整体替换此前正文 (4888.425576ms)
+✔ 共享原件：片段只从该资料自己关联的原件及其引用的页段中截取，共享文件的其他页绝不出现 (431.304101ms)
+✔ 页码越界、低于引用页段起点、同页重复、超过 20000 码点或来源不属于本资料：整个识别结果判为适配器故障，不写任何一行，此前的正文不动 (1871.9098ms)
+✔ 正文只以搜索片段出现：资料详情与列表都不原样返回识别正文；片段从命中词前最多 60 个码点起、总长不超过 200 个码点 (495.406505ms)
+✔ 删除、恢复与清除：回收站期间正文保留但不参与搜索，恢复后继续可用；清除后正文随之清除 (760.935966ms)
+✔ 写回门槛与候选相同：任务发起后资料版本前进（人工改了标题）仍照写正文；资料在档是唯一条件 (143.397324ms)
+✔ AC-613 删除传播到趋势与关注：删除后搜索、指标概览与结果、关注列表都不再包含该资料；清除后同样不出现，此前排队的识别任务写回的正文不会让它重新可搜；删除期间恢复的一份按当前状态重新出现 (6622.541819ms)
+✔ AC-614 改归属后按新归属：改归乙后甲的搜索、指标概览与结果不再包含它而乙包含，按乙的称呼可搜到；甲翻到后续页不含它；改回甲后恢复；旧游标不返回已不属于自己的资料 (1062.785939ms)
+✔ AC-601 按关键词和条件找到报告：五类来源各命中一次，match 标明字段，只有正文命中给出来源文件与页码 (6389.576568ms)
+✔ AC-601 关键词匹配不区分字母大小写：五类来源的字面形式保持原样，片段与 start 仍按原文给出；除此之外不做归一化 (669.47533ms)
+✔ AC-602 日期区间与日期精度：资料日期按精度展开后完整落在筛选范围内才命中，结果保留原精度 (748.613362ms)
+✔ AC-603 跨家庭不泄露：同关键词、同名患者、他家庭的患者 ID 与游标 (664.59819ms)
+✔ AC-604 撤销资格后的翻页与打开：一律 404，同一结构，不返回资料、片段或趋势点 (824.747251ms)
+✔ AC-605 重复资料的命中：每份最多一次且只取最高优先级，默认不返回折叠副本，includeDuplicates 时副本独立命中 (1082.453757ms)
+✔ AC-606 搜索参数校验：四类 422、游标绑定条件、% 与 _ 按普通字符 (1424.531693ms)
+✔ AC-104 搜索删除传播：删除后退出搜索且旧后台任务写回不复活；改归属后按新归属可查 (1016.098098ms)
+✔ AC-701 首个账号注册 → 建家 → 读取当前账号：membership/canCreateFamily 按步骤变化 (3735.609398ms)
+✔ AC-702 注册被拒不透露手机号是否已注册：三种情形同为 403 REGISTRATION_CLOSED (1160.734653ms)
+✔ AC-703 数据库与服务端日志里只有哈希与摘要：密码与令牌明文不出现在响应之外 (277.567654ms)
+✔ AC-704 登录限流：同一手机号 10 分钟内 5 次失败后 429，即使密码正确；其他手机号与窗口过后不受影响 (1290.568495ms)
+✔ AC-705 登出只撤销当前会话；改密撤销全部会话并换发；当前密码错误 422 且不改密 (1050.984787ms)
+✔ AC-706 邀请 → 注册 → 成员列表：待注册项随注册变为 member/active，令牌直接可用 (459.542236ms)
+✔ AC-707 成员管理只有管理员可用：普通成员 403 FORBIDDEN，非成员 404，且不产生任何变化 (844.844086ms)
+✔ AC-708 移除成员：旧令牌 404、当前账号 membership=null；管理员不能移除自己；重新添加恢复资格 (587.180572ms)
+✔ AC-709 管理员重置成员密码：旧会话立即 401；新密码登录后必须先改密才能访问业务操作 (891.219509ms)
+✔ AC-710 已有家庭后：管理员、成员、被移除者创建家庭都是 409 STATE_CONFLICT (351.191569ms)
+✔ AC-711 注册输入：归一化后同一账号 403；非法手机号/密码/称呼 422 并带 violations；不回显密码 (291.632876ms)
+✔ AC-712 同一手机号重复注册：第一次 201，其后串行与并发都是 403；账号数始终为 1 (702.761399ms)
+✔ AC-713 运维重置密码脚本：只输出「已重置」与手机号；旧会话全部失效；新密码登录后须改密 (1479.72061ms)
+✔ AC-720 并发注册与并发建家：恰好一个账号、一个家庭、一个管理员资格 (297.727551ms)
+✔ AC-721 登录不区分账号是否存在：响应体（除 requestId）相同、耗时同级且都 ≥10ms、都不发令牌 (776.580421ms)
+✔ AC-722 添加成员：已是成员、已在待注册名单、合计满 200 都是 409 STATE_CONFLICT；移除一项后恢复可添加 (2726.033226ms)
+✔ AC-723 成员管理的字段校验：管理员对自己重置密码 422 且一切不变；无效手机号添加成员 422、不产生待注册项 (510.223087ms)
+✔ AC-724 登录的字段校验：无效手机号或密码 422 并带 violations、不回显密码、不计入限流；错误密码仍是 401 (558.543439ms)
+✔ AC-725 重复登出：第一次 200、第二次 401；另一台设备的会话不受影响 (382.940062ms)
+ℹ tests 88
+ℹ pass 88
+ℹ fail 0
+ℹ duration_ms 163615.427978
+exit=0
+
+88/88、exit=0，与 evidence/task-013-integration.log（88/88、duration 157477ms）一致：slc001 15 + slc002 12 + slc002-review 16 + slc007-accounts 19 + slc006-* 8/6/6/4/2。TASK-001/003/004/009/010 的回归用例全部通过。
+
+## 5. 变异验证（补丁 → 重建 → 只跑 slc007 → 还原；任何一组不红即阻断）
+
+补丁内容（apply.py 中的精确替换；「前 → 后」）：
+- m1 routes.ts createFamily：`if (await familyExists(client)) throw ApiError.stateConflict();` → 注释占位（删除单家庭判定）
+- m2 app.ts authenticate：删除 `if (identity.mustChangePassword && !(key !== undefined && PASSWORD_CHANGE_ROUTES.has(key))) throw ApiError.forbidden('PASSWORD_CHANGE_REQUIRED');`
+- m3 accounts.ts login：`if (!account || !ok) { deps.limiter.record(phone, ip); throw … }` → 删除 record 调用
+- m4 accounts.ts logout：`await revokeSession(deps.pool, req.identity.tokenDigest);` → `await revokeAllSessions(deps.pool, req.identity.accountId);`
+- m5 accounts.ts login：`… : await verifyPassword(DUMMY_HASH, password);` → `… : true;`（手机号不存在时跳过等量 scrypt）
+- m6 auth.ts：`export const tokenDigest = (token) => createHash('sha256')…` → `=> token`（明文）；migrations.ts v6：删去 `check (token_digest ~ '^[0-9a-f]{64}$')`（SQL 注释用 `--`）
+- m7 members.ts addMember：删除 `if (current.members.length + current.invites.length >= MEMBER_LIMIT) throw ApiError.stateConflict();`
+
+各次变异的 diff --stat 均为恰 1 个文件 1 行替换（m6 为 2 个文件各 1 行）；每次后 restored-clean=0。
+
+## MUT-m1
+ services/api/src/http/routes.ts | 2 +-
+✖ AC-710 已有家庭后：管理员、成员、被移除者创建家庭都是 409 STATE_CONFLICT (300.14158ms)
+✖ AC-720 并发注册与并发建家：恰好一个账号、一个家庭、一个管理员资格 (292.841862ms)
+ℹ tests 19
+ℹ pass 17
+ℹ fail 2
+✖ failing tests:
+✖ AC-710 已有家庭后：管理员、成员、被移除者创建家庭都是 409 STATE_CONFLICT (300.14158ms)
+✖ AC-720 并发注册与并发建家：恰好一个账号、一个家庭、一个管理员资格 (292.841862ms)
+exit=0
+0
+
+## MUT-m2  node-exit=1
+ services/api/src/http/app.ts | 2 +-
+✖ AC-709 管理员重置成员密码：旧会话立即 401；新密码登录后必须先改密才能访问业务操作 (585.218166ms)
+✖ AC-709 管理员重置成员密码：旧会话立即 401；新密码登录后必须先改密才能访问业务操作 (585.218166ms)
+ℹ tests 19
+ℹ pass 18
+ℹ fail 1
+restored-clean=0
+## MUT-m3  node-exit=1
+ services/api/src/http/accounts.ts | 2 +-
+✖ AC-704 登录限流：同一手机号 10 分钟内 5 次失败后 429，即使密码正确；其他手机号与窗口过后不受影响 (930.012459ms)
+✖ AC-704 登录限流：同一手机号 10 分钟内 5 次失败后 429，即使密码正确；其他手机号与窗口过后不受影响 (930.012459ms)
+ℹ tests 19
+ℹ pass 18
+ℹ fail 1
+restored-clean=0
+
+## MUT-m4  node-exit=1
+ services/api/src/http/accounts.ts | 2 +-
+✖ AC-705 登出只撤销当前会话；改密撤销全部会话并换发；当前密码错误 422 且不改密 (325.386489ms)
+✖ AC-725 重复登出：第一次 200、第二次 401；另一台设备的会话不受影响 (255.482816ms)
+✖ AC-705 登出只撤销当前会话；改密撤销全部会话并换发；当前密码错误 422 且不改密 (325.386489ms)
+✖ AC-725 重复登出：第一次 200、第二次 401；另一台设备的会话不受影响 (255.482816ms)
+ℹ tests 19
+ℹ pass 17
+ℹ fail 2
+restored-clean=0
+## MUT-m5  node-exit=1
+ services/api/src/http/accounts.ts | 2 +-
+✖ AC-721 登录不区分账号是否存在：响应体（除 requestId）相同、耗时同级且都 ≥10ms、都不发令牌 (416.054697ms)
+✖ AC-721 登录不区分账号是否存在：响应体（除 requestId）相同、耗时同级且都 ≥10ms、都不发令牌 (416.054697ms)
+ℹ tests 19
+ℹ pass 18
+ℹ fail 1
+restored-clean=0
+
+m6 第一次运行的补丁把 SQL 注释写成了 `//`（迁移语法错误 → 迁移失败 → 19 项全红）——该次不是有效的测试强度证据，已废弃；修正为 `--` 注释后重做：
+## MUT-m6  node-exit=1
+ services/api/src/db/migrations.ts | 2 +-
+✖ AC-703 数据库与服务端日志里只有哈希与摘要：密码与令牌明文不出现在响应之外 (461.818907ms)
+✖ AC-707 成员管理只有管理员可用：普通成员 403 FORBIDDEN，非成员 404，且不产生任何变化 (262.087718ms)
+✖ AC-710 已有家庭后：管理员、成员、被移除者创建家庭都是 409 STATE_CONFLICT (360.934112ms)
+✖ AC-720 并发注册与并发建家：恰好一个账号、一个家庭、一个管理员资格 (405.68727ms)
+ℹ tests 19
+ℹ pass 15
+ℹ fail 4
+test at slc007-accounts.test.mjs:122:1
+✖ AC-703 数据库与服务端日志里只有哈希与摘要：密码与令牌明文不出现在响应之外 (461.818907ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /^[0-9a-f]{64}$/. Input:
+  
+  '<43字符base64url-已抹去（变异运行期签发的测试令牌）'>
+  
+      at TestContext.<anonymous> (file:///tmp/fh-review-t13/tests/integration/slc007-accounts.test.mjs:136:36)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+restored-clean=0
+
+m6 红点断言（slc007-accounts.test.mjs:136）：sessions.token_digest 匹配 /^[0-9a-f]{64}$/ 失败，Input 为明文令牌（输出中已抹去）。AC-707/710/720 同红的次生原因：夹具会话行由 harness 以 sha256(夹具令牌) 直写，明文实现下 verify 按明文查不到 → 夹具鉴权失效，属同一变异的预期波及。
+## MUT-m7  node-exit=1
+ services/api/src/http/members.ts | 2 +-
+✖ AC-722 添加成员：已是成员、已在待注册名单、合计满 200 都是 409 STATE_CONFLICT；移除一项后恢复可添加 (2725.099139ms)
+ℹ tests 19
+ℹ pass 18
+ℹ fail 1
+  AssertionError [ERR_ASSERTION]: POST /families/d10a45b4-d047-4bdb-beec-9772af2709ab/members → 201 {"id":"28e1683a-d14d-4982-b2e9-9ef954c08f0c","familyId":"d10a45b4-d047-4bdb-beec-9772af2709ab","phone":"13900000004","status":"pending","createdBy":"5635e42a-431d-42b1-bda2-32b5f00558fd","createdAt":"2026-12-21T15:08:44.982Z"}
+      at ok (file:///tmp/fh-review-t13/tests/integration/slc007-accounts.test.mjs:32:36)
+      at TestContext.<anonymous> (file:///tmp/fh-review-t13/tests/integration/slc007-accounts.test.mjs:539:3)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+restored-clean=0
+
+m7 红点断言（slc007-accounts.test.mjs:539 ok(capped, 409)）：合计 200 条时添加 D 得 201（响应体为新建待注册项）而非 409 STATE_CONFLICT。
+
+## 6. 证据登记核对（主仓只读）
+
+$ md5sum evidence/task-013-contract.log evidence/task-013-integration.log
+97c221924f44734fd2f9ac3500eb6ab9  evidence/task-013-contract.log
+885e6ba965eb53c513b5be7d045408af  evidence/task-013-integration.log
+（与两份 evidence JSON note 申报的 md5 一致）
+
+$ git diff 4321cab..55ea9e6 -- services/api tests/integration   # 空 → 证据运行对象与所审代码一致
+$ git show --stat 55ea9e6   # 只新增 evidence 5 份、改 evidence/README.md 与 specs/tasks.json（TASK-013 in_progress 登记）
+$ grep -c "✔" evidence/task-013-integration.log   # 88；ℹ tests 88 / pass 88 / fail 0；contract 日志 5/5
+两份 evidence JSON：required 字段（id/layer/task/spec_digest/code_digest/cases/command/exit_code/output_path/timestamp/environment/note）齐全、exit_code=0、时间带时区、cases 19 条与测试名逐条对应、output_path 文件在库且非空。
+
+## 清理
+克隆与临时 worktree 均已删除，命令见下（输出为空即成功）：
+$ cd / && rm -rf /tmp/fh-review-t13 /tmp/fh-review-t13-wt-d20 /tmp/fh-review-t13-wt-impl /tmp/fh-review-t13-wt-d20 && ls /tmp/fh-review-t13* 2>&1 | head -1
+清理：/tmp/fh-review-t13 已删除
