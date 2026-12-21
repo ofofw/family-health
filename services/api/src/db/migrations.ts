@@ -303,7 +303,7 @@ export const MIGRATIONS: Migration[] = [
     version: 6,
     name: 'slc007-accounts-sessions-members',
     sql: `
-      -- 账号（SLC-007，DEC-029/034/035）：只增可空列，既有 accounts 行都是测试夹具账号，没有手机号与密码，不能登录。
+      -- 账号（SLC-007，DEC-029/034/035）：只增列（手机号/称呼/密码哈希可空，须改密标记为非空带默认值 false），既有 accounts 行都是测试夹具账号，没有手机号与密码，不能登录。
       alter table accounts
         add column phone text,
         add column display_name text,

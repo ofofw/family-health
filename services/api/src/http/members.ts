@@ -10,9 +10,11 @@ import { hashPassword } from '../passwords.js';
 import { withTransaction } from '../db/tx.js';
 import { claimIdempotency, completeIdempotency, type IdemScope } from '../db/repository.js';
 import {
+  LOCK_FAMILY,
   activeRole,
   insertInvite,
   listMembersAndInvites,
+  lockFor,
   memberByAccountId,
   memberByPhone,
   pendingInviteById,
@@ -78,6 +80,8 @@ export function registerMemberRoutes(app: FastifyInstance, deps: Deps): void {
       const scope: IdemScope = { accountId, operation: 'addMember', familyId, key };
       const claim = await claimIdempotency(client, scope, fingerprint(body));
       if (claim.type === 'replay') return { replayed: true, status: claim.status, body: claim.body };
+      // 与 createFamily 同一把咨询锁：下面的「合计是否达到上限」是先数再加，并发添加时必须串行化，否则计数 199 时两笔并发都能插入（IR13I-01）
+      await lockFor(client, LOCK_FAMILY);
       // 已是有效成员、已在待注册名单、或合计达到上限：409 STATE_CONFLICT
       if (await memberByPhone(client, familyId, phone)) throw ApiError.stateConflict();
       if (await pendingInviteByPhone(client, familyId, phone)) throw ApiError.stateConflict();

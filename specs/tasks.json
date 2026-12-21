@@ -543,7 +543,7 @@
         "DEC-038"
       ],
       "status": "in_progress",
-      "note": "CHG-011：OpenAPI 0.4.0 的 9 个新操作（注册、登录、登出、当前账号、改密、成员列表、添加/移除成员、重置密码）、createFamily 单家庭前提、AUTH_ADAPTER_MODULE 夹具适配器退役、迁移只增表与可空列、运维重置密码脚本（services/api/scripts/）、harness 的夹具会话改为直接写入真实会话表（夹具账号仍由夹具直写数据库），走真实登录的用例从全新数据库开始。规约批次提交后本任务才能开工（SLC-007 就绪审查为 ready 且无未解决的阻断项）。 in_progress：实现提交 4321cab（9 个操作、createFamily 单家庭前提与两种 409、须改密账号 403、迁移 v6、限流、运维重置密码脚本；夹具会话改为直写会话表的真实会话）。两层证据绑定 SPEC 629fbf17… / CODE a45b52f2…：contract（干净检出 4321cab，契约 5/5）、integration（同一次运行 88/88：slc007-accounts 19 项逐条对应 cases）。待独立审查。",
+      "note": "CHG-011：OpenAPI 0.4.0 的 9 个新操作（注册、登录、登出、当前账号、改密、成员列表、添加/移除成员、重置密码）、createFamily 单家庭前提、AUTH_ADAPTER_MODULE 夹具适配器退役、迁移只增表与列（含带默认值的非空列）、运维重置密码脚本（services/api/scripts/）、harness 的夹具会话改为直接写入真实会话表（夹具账号仍由夹具直写数据库），走真实登录的用例从全新数据库开始。规约批次提交后本任务才能开工（SLC-007 就绪审查为 ready 且无未解决的阻断项）。 in_progress：实现提交 4321cab（9 个操作、createFamily 单家庭前提与两种 409、须改密账号 403、迁移 v6、限流、运维重置密码脚本；夹具会话改为直写会话表的真实会话）。两层证据绑定 SPEC 629fbf17… / CODE a45b52f2…：contract（干净检出 4321cab，契约 5/5）、integration（同一次运行 88/88：slc007-accounts 19 项逐条对应 cases）。待独立审查。",
       "evidence": [
         "evidence/task-013-contract.json",
         "evidence/task-013-integration.json"

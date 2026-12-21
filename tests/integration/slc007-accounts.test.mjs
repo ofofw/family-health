@@ -180,8 +180,29 @@ test('AC-704 登录限流：同一手机号 10 分钟内 5 次失败后 429，�
   h.advance(10 * 60_000 + 1);
   const recovered = await login('13800000001', pa);
   ok(recovered, 200);
+  // IP 维度（DEC-034；反向代理写入的 X-Forwarded-For 首项即来源 IP）：同一来源 IP 10 分钟内累计 30 次失败后，
+  // 哪怕这个手机号一次都没失败过也 429；换来源 IP 的同一手机号不受影响；窗口过后恢复
+  const via = ip => ({ 'x-forwarded-for': ip });
+  const wrongFrom = (phone, ip) => h.api('POST', LOGIN, { body: { phone, password: 'wrong-pass-ip-01' }, headers: via(ip) });
+  let failures = 0;
+  for (let i = 0; i < 6; i++) {
+    for (let j = 0; j < 5; j++) { // 每个手机号恰好 5 次：只触及手机号阈值，不越过
+      const r = await wrongFrom(`1370000000${i}`, '203.0.113.7');
+      ok(r, 401);
+      failures++;
+    }
+  }
+  assert.equal(failures, 30);
+  const byIp = await wrongFrom('13700000009', '203.0.113.7');
+  ok(byIp, 429);
+  assert.equal(byIp.body.code, 'RATE_LIMITED');
+  assert.ok(Number(byIp.headers['retry-after']) >= 1 && Number(byIp.headers['retry-after']) <= 600);
+  ok(await wrongFrom('13700000009', '203.0.113.8'), 401, '另一个来源 IP 不受影响');
+  assert.equal((await authCounts(h)).liveSessions, 4, '被限流的尝试不签发会话');
+  h.advance(10 * 60_000 + 1);
+  ok(await wrongFrom('13700000009', '203.0.113.7'), 401, '窗口过后恢复为普通的 401');
   const log = logs.slice(logs.findIndex(l => l.includes('/accounts/login'))).join('');
-  assert.ok(!log.includes(pa) && !log.includes(pc) && !log.includes('wrong-pass-0001'));
+  assert.ok(!log.includes(pa) && !log.includes(pc) && !log.includes('wrong-pass-0001') && !log.includes('wrong-pass-ip-01'));
 });
 
 test('AC-705 登出只撤销当前会话；改密撤销全部会话并换发；当前密码错误 422 且不改密', async () => {
@@ -348,6 +369,17 @@ test('AC-709 管理员重置成员密码：旧会话立即 401；新密码登录
   ok(changed, 200);
   assert.equal(changed.body.account.mustChangePassword, false);
   ok(await h.api('GET', patientsPath(admin.familyId), { headers: bearer(changed.body.sessionToken) }), 200);
+  // 须改密期间 logout 是第三个放行的入口：登出 200、该令牌随即 401；登出不改变密码状态，再登录仍须改密
+  ok(await h.api('PUT', memberPasswordPath(admin.familyId, m.account.id), { headers: bearer(admin.token), body: { newPassword: 'lin-shi-mi-ma-2' } }), 200);
+  const relogin2 = await login('13900000002', 'lin-shi-mi-ma-2');
+  ok(relogin2, 200);
+  assert.equal(relogin2.body.account.mustChangePassword, true);
+  const t2 = relogin2.body.sessionToken;
+  ok(await h.api('DELETE', SESSION, { headers: bearer(t2) }), 200);
+  ok(await h.api('DELETE', SESSION, { headers: bearer(t2) }), 401);
+  const relogin3 = await login('13900000002', 'lin-shi-mi-ma-2');
+  ok(relogin3, 200);
+  assert.equal(relogin3.body.account.mustChangePassword, true);
   // 管理员对自己调用重置：422（本人改密走 changePassword）
   const self = await h.api('PUT', memberPasswordPath(admin.familyId, admin.account.id), { headers: bearer(admin.token), body: { newPassword: 'zi-ji-gai-0001' } });
   ok(self, 422);
@@ -548,6 +580,20 @@ test('AC-722 添加成员：已是成员、已在待注册名单、合计满 200
   assert.equal(d.body.status, 'pending');
   assert.equal((await listMembers(admin.token)(admin.familyId)).body.items.length, 200);
   assert.ok(!('accountId' in d.body));
+  // 并发添加（IR13I-01）：合计上限的判定是先数再加，必须串行化——腾出两个名额（198）后三个不同手机号并发添加，
+  // 恰好两个 201、一个 409，合计仍是 200（去掉 addMember 事务内的咨询锁即三个都 201）
+  const before3 = (await listMembers(admin.token)(admin.familyId)).body.items;
+  for (const v of before3.filter(x => x.status === 'pending').slice(-2)) {
+    ok(await h.api('DELETE', memberPath(admin.familyId, v.id), { headers: bearer(admin.token) }), 200);
+  }
+  assert.equal((await listMembers(admin.token)(admin.familyId)).body.items.length, 198);
+  const race = await Promise.all(['13900000005', '13900000006', '13900000007'].map(phone =>
+    h.api('POST', membersPath(admin.familyId), { headers: { ...bearer(admin.token), 'idempotency-key': key() }, body: { phone } })));
+  assert.deepEqual(race.map(r => r.status).sort(), [201, 201, 409]);
+  assert.equal(race.find(r => r.status === 409).body.code, 'STATE_CONFLICT');
+  const after3 = (await listMembers(admin.token)(admin.familyId)).body.items;
+  assert.equal(after3.length, 200, '并发添加不突破 DEC-038 的合计上限');
+  assert.equal(new Set(after3.map(x => x.phone)).size, 200);
 });
 
 test('AC-723 成员管理的字段校验：管理员对自己重置密码 422 且一切不变；无效手机号添加成员 422、不产生待注册项', async () => {
@@ -592,7 +638,7 @@ test('AC-724 登录的字段校验：无效手机号或密码 422 并带 violati
       ok(r, 422);
       assert.equal(r.body.code, 'VALIDATION_FAILED');
       assert.ok(Array.isArray(r.body.violations) && r.body.violations.length >= 1);
-      assert.ok(!('sessionToken' in r.body) && !r.text.includes('mi-ma-0001') && !r.text.includes('mi-ma-0001'), '不回显密码');
+      assert.ok(!('sessionToken' in r.body) && !r.text.includes('mi-ma-0001'), '不回显密码');
     }
   }
   const wrong = await login('13800000001', 'wrong-pass-0001');
