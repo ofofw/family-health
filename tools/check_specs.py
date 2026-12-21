@@ -255,6 +255,20 @@ def validate(root):
     # Validate only the schema vocabulary used in this baseline. No claim of full OAS validation.
     def sample(schema, value, where):
         schema = deref(schema)
+        # oneOf：至少一个分支完整通过才算通过（否则示例落在两个形状之间也不会被发现）；各分支的错误先暂存、不外露，
+        # 全部失败时合并成一条。分支之外若还有别的关键字，继续按原有逻辑校验。
+        if 'oneOf' in schema:
+            branches = []
+            for branch in schema['oneOf']:
+                before = len(errors)
+                sample(branch, value, where)
+                branches.append(errors[before:])
+                del errors[before:]
+            if all(branches):
+                errors.append(f'{where} 示例不符合 oneOf 的任何分支：' + '；'.join(
+                    f'分支{i + 1} {msgs[0]}' for i, msgs in enumerate(branches)))
+            if set(schema) <= {'oneOf', 'description'}:
+                return
         types = schema.get('type', [])
         types = [types] if isinstance(types, str) else types
         matches = {'object': isinstance(value, dict), 'array': isinstance(value, list), 'string': isinstance(value, str),

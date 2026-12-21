@@ -163,6 +163,21 @@ class SpecificationChecks(unittest.TestCase):
         self.change('specs/contracts/openapi.json', lambda d: register(d)['responses'].pop('403'))
         self.reject('registerAccount 缺必要响应')
 
+    def test_oneof_example_must_match_one_branch(self):
+        # oneOf 示例逐分支校验：既不是成员（没有 accountId）也不是待注册项（status 不是 pending）的条目必须被拒；合法示例照常通过。
+        items = lambda d: d['components']['schemas']['MemberList']['examples'][0]['items']
+        invite = lambda d: items(d)[2]
+        self.change('specs/contracts/openapi.json', lambda d: invite(d).update({'status': 'active'}))
+        self.reject('MemberList.items[] 示例不符合 oneOf 的任何分支')
+        self.change('specs/contracts/openapi.json', lambda d: invite(d).update({'status': 'pending', 'phone': '139'}))
+        self.reject('MemberList.items[].phone 示例pattern不符')
+        self.change('specs/contracts/openapi.json', lambda d: invite(d).update({'phone': '13911112222'}))
+        self.assertFalse(any('MemberList' in e for e in checker.validate(self.root)))
+        self.change('specs/contracts/openapi.json', lambda d: items(d).__setitem__(2, {'accountId': '78c4b180-3d77-4287-b2c8-18c065736149', 'phone': '13911112222',
+                                                                                'displayName': '奶奶', 'role': 'member', 'status': 'active', 'joinedAt': '2026-12-21T04:20:00Z'}))
+        self.assertFalse(any('MemberList' in e for e in checker.validate(self.root)))
+        # 成员列表里不能同一个账号既是管理员又是成员（INV-013）：同 accountId 的两条成员条目由就绪审查核对，检查器不声称验证。
+
     def test_invalid_example(self):
         self.change('specs/contracts/openapi.json', lambda d: d['components']['schemas']['PatientCreate']['examples'].append({'displayName':'小禾','birthDate':'2026-02-30'}))
         self.reject('示例format不符')

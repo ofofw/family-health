@@ -1878,6 +1878,95 @@
       ],
       "status": "specified",
       "evidence": []
+    },
+    {
+      "id": "AC-722",
+      "title": "添加成员的状态冲突与数量上限",
+      "slice": "SLC-007",
+      "requirements": [
+        "RQ-002",
+        "RQ-017"
+      ],
+      "invariants": [
+        "INV-013"
+      ],
+      "kind": "negative",
+      "given": "家庭已建立，管理员 A 已登录；B 是本家庭的有效成员，C 在待注册名单里，D 既未注册也不在名单",
+      "when": "A 再次添加 B、再次添加 C；随后把成员与待注册项补到合计 200 条，再添加 D；移除一个待注册项后再添加 D",
+      "then": "前两次都 409 STATE_CONFLICT，B 的资格与 C 的待注册项都不变、不新增；合计 200 条时添加 D 同样 409 STATE_CONFLICT，列表仍是 200 条；移除一个待注册项后添加 D 得 201（待注册项）",
+      "operations": [
+        "addMember",
+        "listMembers",
+        "removeMember"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-723",
+      "title": "成员管理的字段校验",
+      "slice": "SLC-007",
+      "requirements": [
+        "RQ-002",
+        "RQ-017"
+      ],
+      "invariants": [
+        "INV-014",
+        "INV-015"
+      ],
+      "kind": "negative",
+      "given": "家庭已建立，管理员 A 已登录，成员 M 在册",
+      "when": "A 对自己重置密码（新密码合法）；A 用「12345」「abc」和 41 个字符的手机号添加成员",
+      "then": "对自己 422 VALIDATION_FAILED，A 的密码不变（旧密码仍可登录）、当前令牌仍可用、mustChangePassword 仍为 false；三种无效手机号各 422 VALIDATION_FAILED 并带指向 phone 的 violations，不产生待注册项；响应都不回显密码",
+      "operations": [
+        "resetMemberPassword",
+        "addMember",
+        "getCurrentAccount",
+        "login"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-724",
+      "title": "登录的字段校验",
+      "slice": "SLC-007",
+      "requirements": [
+        "RQ-017"
+      ],
+      "invariants": [
+        "INV-015"
+      ],
+      "kind": "negative",
+      "given": "手机号 13800000000 的账号已注册",
+      "when": "用「12345」「abc」作手机号登录；密码留空；以上各提交两次；再用错误密码登录一次",
+      "then": "前六次都 422 VALIDATION_FAILED 并带 violations，响应不回显密码；错误密码那次是 401 UNAUTHENTICATED 而不是 429（422 不计入限流）；账号的会话数不变",
+      "operations": [
+        "login"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-725",
+      "title": "重复登出",
+      "slice": "SLC-007",
+      "requirements": [
+        "RQ-017"
+      ],
+      "invariants": [
+        "INV-016"
+      ],
+      "kind": "negative",
+      "given": "账号 A 在两台设备登录，得到令牌 T1、T2",
+      "when": "用 T1 登出；再用 T1 登出一次；用 T1 与 T2 分别读取当前账号",
+      "then": "第一次登出 200；第二次 401 UNAUTHENTICATED；T1 读取当前账号 401，T2 读取当前账号 200——重复登出不撤销别的会话",
+      "operations": [
+        "logout",
+        "getCurrentAccount"
+      ],
+      "status": "specified",
+      "evidence": []
     }
   ]
 }

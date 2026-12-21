@@ -1,6 +1,6 @@
 # SLC 007 账号登录与直接进入
 
-状态 specified，等独立就绪审查（审查记录路径届时见 specs/slices.json）；本文不声称任何验收已通过。权威操作见 contracts/openapi.json（tag SLC-007 的 9 个新操作，另细化 SLC-001 的 createFamily），期望结果见 acceptance.json 的 AC-701~721 与 AC-406。用户决定见 DEC-028~033（2026-12-19、2026-12-21 原话），工程选择见 DEC-034~037；实现与证据见 tasks.json 的 TASK-013~015 与 evidence/。变更记录为 changes/011-account-login-and-direct-entry.md（CHG-011），讨论稿为 changes/proposals/011-account-login-and-direct-entry.md。
+状态 specified，等独立就绪审查（审查记录路径届时见 specs/slices.json）；本文不声称任何验收已通过。权威操作见 contracts/openapi.json（tag SLC-007 的 9 个新操作，另细化 SLC-001 的 createFamily），期望结果见 acceptance.json 的 AC-701~725 与 AC-406。用户决定见 DEC-028~033（2026-12-19、2026-12-21 原话），工程选择见 DEC-034~038；实现与证据见 tasks.json 的 TASK-013~015 与 evidence/。变更记录为 changes/011-account-login-and-direct-entry.md（CHG-011），讨论稿为 changes/proposals/011-account-login-and-direct-entry.md。
 
 用户结果：妈妈第一次打开 App 就看到登录页，没有「连接服务」、没有家庭 ID。她用手机号和密码注册，建了一次家庭，从此再打开 App 直接进家庭档案页。她在家庭页把爸爸、奶奶的手机号加进来；爸爸第一次打开时用被添加的手机号注册，注册完直接进同一个家。奶奶忘了密码，妈妈在成员管理里给她设一个新密码，奶奶登录后 App 要她先改成自己的密码。换一部手机登录同一手机号，看到的还是这个家。
 
@@ -24,7 +24,7 @@
 
 并发与一致性（判定与写入都在同一事务里，以服务器级锁串行化）：两个手机号并发争做首个账号，恰好一个 201、另一个 403；同一手机号并发注册恰好一个 201（AC-720）。createFamily 的单家庭判定与建家同事务，任何两个并发建家（不同账号或不同幂等键）恰好一个 201。待注册手机号的注册与待注册项的消耗同事务；addMember 与同一手机号的注册并发时，结果只能是「已是成员、没有待注册项」或「注册被拒、稍后重试成功」，不会既有有效资格又留着待注册项。changePassword、resetMemberPassword、logout 对会话的撤销与密码写入同事务，撤销提交之后开始的请求一律 401。
 
-addMember（仅管理员）：手机号未注册 → 返回待注册项（MemberInvite，status=pending）；手机号已注册但当前没有有效资格（例如曾被移除）→ 直接恢复 member/active 并返回 Member；已是本家庭有效成员或已在待注册名单 → 409 STATE_CONFLICT。请求只有 phone，带 Idempotency-Key，同键同载荷重放原 201。成员与待注册项合计不超过 200 条，超出时 409 STATE_CONFLICT。
+addMember（仅管理员）：手机号未注册 → 返回待注册项（MemberInvite，status=pending）；手机号已注册但当前没有有效资格（例如曾被移除）→ 直接恢复 member/active 并返回 Member；已是本家庭有效成员或已在待注册名单 → 409 STATE_CONFLICT。请求只有 phone，带 Idempotency-Key，同键同载荷重放原 201。成员与待注册项合计不超过 200 条（DEC-038），超出时 409 STATE_CONFLICT。
 
 removeMember（仅管理员）：目标是成员的 accountId 时资格变为 removed，撤销提交后开始的授权不得再使用旧资格（INV-008 线性化）；账号与个人关注项保留，手机号可被再次添加。目标是待注册项的 id 时撤销它，该手机号此后不能再以注册进入。家庭唯一的管理员不能移除自己（409 STATE_CONFLICT）。成功返回移除后的成员列表。
 

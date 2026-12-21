@@ -44,7 +44,7 @@ CHG-011。App 此前第一屏是「连接家庭病历服务」（填服务地址
 - INV：新增 013（单家庭归属）、014（注册与成员管理受控）、015（凭证不外泄）、016（会话可撤销）；SLC-007 另行使 001、008。
 - SLC：新增 SLC-007（specified，待就绪审查）；SLC-001 的 createFamily 细化（范围文字、AC-001/005/013）；SLC-005 增加 AC-406。
 - operationId：新增 registerAccount、login、logout、getCurrentAccount、changePassword、listMembers、addMember、removeMember、resetMemberPassword；createFamily 的 409 由仅幂等冲突扩为含 STATE_CONFLICT；`Error.code` 枚举增加 FORBIDDEN、REGISTRATION_CLOSED、PASSWORD_CHANGE_REQUIRED、RATE_LIMITED；`Unauthenticated`、`bearerAuth` 的描述改写。其余 25 个操作的结构不变。
-- AC：新增 AC-701~721、AC-406；改写 AC-001、AC-005、AC-013。
+- AC：新增 AC-701~725、AC-406；改写 AC-001、AC-005、AC-013。
 - TASK：新增 TASK-013、014、015（planned）。
 
 ## 5. 是否改变共享/删除/费用/首版范围及已有授权依据
@@ -109,7 +109,21 @@ SLC-001/002/006 的就绪记录同时过期，重绑方式见第 8 节。检查�
 | SA-12 | 服务端沙箱集成测试（TASK-013 草稿，尚未入库）暴露契约缺口：须改密账号的会话除 getCurrentAccount、changePassword、logout 外，调用任何已认证操作都会被 403 PASSWORD_CHANGE_REQUIRED 拦下（切片「失败语义与授权顺序」），但契约只给 4 个成员管理操作声明了 403，listPatients、createFamily 等 26 个操作返回的是契约外状态码；检查器的必要响应清单也不含 403 | openapi.json 给这 26 个已认证操作补上 403（引用同一个 Forbidden 响应，描述已含 PASSWORD_CHANGE_REQUIRED）；放行的三个入口与匿名入口不要求 403。检查器加入放行清单并要求其余已认证操作声明 403，清单引用不存在的操作报错。自测新增 test_authenticated_operations_declare_forbidden。切片文档在授权顺序后写明这条契约约定 |
 | SA-13 | AC-712 没写并发提交的次数：注册被拒与登录失败共用同一手机号的限流计数（DEC-034），若并发提交 4 次以上，这个手机号的失败数达到阈值，AC 期望的「随后登录 200」就不成立——用例与限流规则之间留了一个依赖次数的空档 | when 写明并发提交三次（连同前一次累计 4 次被拒，低于阈值），登录 200 的期望不再依赖未写明的次数；沙箱集成测试按此编写，并另行断言第 5 次被拒仍是 403、之后登录与注册 429（提交 87e6863） |
 
-待补：修订后状态的 SLC-007 就绪审查与 SLC-001/002/006 重绑复核。
+第三轮独立审查（委派 claude-sonnet-5-5，2026-12-21 20:42–21:00 CST，隔离方式 shared，报告 reviews/015-slc007-readiness.md，命令记录 evidence/slc-readiness-review-chg011.log）：verdict ready，阻断 0；SLC-001/002/006 rebind_ready。审查方在 HEAD 8dafa26 上按 SA-01~13 逐项对照文件与命令，在 /tmp 副本上复做了变异试验 (a)~(e)（含「删除 listPatients 的 403 → 缺必要响应」）与翻 ready 干跑（复现预告值 a5efbb19…、门禁 65 条），用 ajv 8 全量校验 154 个契约示例 0 失败，并逐用例核算了 SA-13 的限流次数（报告第十二节）。审查方声明：第 2 节的用户原话只与决策文本互证、未读会话线程；TASK-013 的沙箱实现不在仓库内、不在本轮范围（报告第十三节）。
+
+发现 7 项，均非阻断（1 中、3 低、3 信息）。按 SLC-006 的先例，先修订、再对修订量做一轮增量复审，复审 ready 后才翻 ready：
+
+| 编号 | 审查发现 | 处理 |
+| --- | --- | --- |
+| RR-01 | IR7R-01：MemberList 的 schema 级示例把同一账号（爸爸）写成 admin 与 member 两条有效成员，违反 INV-013 | 第一条改为管理员妈妈（accountId 78c4b180…、13800000000、joinedAt 04:00:00Z），与 listMembers 操作级示例一致 |
+| RR-02 | IR7R-02：README 状态句仍写「DEC-005（登录方式）…仍 open」 | 改为 DEC-005 已由 DEC-029 取代、DEC-007 仍 open；README 是人读文件，不进规约摘要 |
+| RR-03 | IR7R-03：成员与待注册项合计上限 200 只在切片与契约里出现，未按 DEC-026/027 的先例登记决策 | 新增 DEC-038（工程、adopted：合计不超过 200、超出 409 STATE_CONFLICT、listMembers 不翻页）；切片与契约描述引用 DEC-038；TASK-013 的 blocking_decisions 加入 DEC-038 |
+| RR-04 | IR7R-04：addMember 的三种 409、resetMemberPassword 对自己的 422、login/addMember 的字段 422、logout 重复登出 401 都是有定义无用例的失败语义 | 新增 AC-722（三种 409，移除一项后恢复可添加）、AC-723（对自己重置 422 且一切不变；无效手机号 422 不产生待注册项）、AC-724（login 字段 422 不回显密码、不计入限流）、AC-725（重复登出 401，另一台设备的会话不受影响），归 SLC-007 与 TASK-013。AC-724 按契约写「密码留空」：LoginCreate 只要求非空，7 个字符的密码是 401 而不是 422 |
+| RR-05 | IR7R-05：检查器 sample() 遇 oneOf 既不选分支也不报错，oneOf 下的示例实际未被校验 | sample() 对 oneOf 逐分支校验，至少一个分支完整通过才算通过，全部失败时合并成一条错误；自测新增 test_oneof_example_must_match_one_branch |
+| RR-06 | IR7R-06：Member 与 MemberInvite 的 oneOf 没有 discriminator | addMember 201 与 MemberList.items 的 oneOf 用 description 写明以 accountId 有无（及 status）区分，客户端不依赖分支顺序 |
+| RR-07 | IR7R-07：会话数没有上限（信息） | 首版不处理，记入就绪记录的 findings（status open）：一家人规模与单实例口径下可接受；如需收紧属可逆工程选择，届时改 DEC-034 与契约并重新取证 |
+
+待补：对本节修订量（RR-01~06）的增量复审；复审 ready 后翻 ready、登记 reviews/007-slice-readiness.json、重绑 SLC-001/002/006。
 
 ## 9. 当前文件快照及执行证据
 
@@ -154,3 +168,12 @@ SLC-001/002/006 的就绪记录同时过期，重绑方式见第 8 节。检查�
 - 翻 ready 干跑（/tmp 一次性副本）：翻后规约摘要预告值 `a5efbb19c1c3550e7cb8fc7ab65b183ac473cab393af6dbe002528a5e3cbcada`，门禁 65 条 = 64 条已知项加「SLC-007 ready审查不可读」
 - 检查器自测全量（`python3 -m unittest discover -s tools/tests -p "test*.py"`，656 秒）：41 个用例中只有 `test_baseline` 与 `test_task_status_evidence_note_change_keeps_digest_and_review` 失败——两者都依赖尚未重取的任务证据，证据重取前必然失败；其余 39 个通过
 
+第三轮审查后的修订（2026-12-21，基于 8dafa26；修订点见第 8 节 RR-01~06）：
+
+- 文件：specs/contracts/openapi.json（MemberList 示例与描述、MemberList.items 与 addMember 201 的 oneOf 判别说明、DEC-038 引用）、specs/decisions.json（DEC-038）、specs/acceptance.json（AC-722~725 新增）、specs/slices.json 与 specs/tasks.json（AC-722~725 归 SLC-007 与 TASK-013；TASK-013 依赖 DEC-038）、specs/slices/007-accounts-and-direct-entry.md（AC 范围、DEC-038）、tools/check_specs.py（oneOf 示例逐分支校验）、tools/tests/test_check_specs.py（test_oneof_example_must_match_one_branch）；人读文件 README.md 的状态句。
+- 规约摘要（`python3 tools/check_specs.py --digest`）：`d30fa24f78b6f729fc9a7d76d5147431cc58a1677bdc8aba8724aed8698692ce`
+- 任务定义摘要（`--task-digest`）：`5052f5038eb6c49f26ac285115d320664971e3987a0db96b5100c50662009f44`（TASK-013 的用例与依赖决策变化）
+- `python3 tools/check_specs.py`：仍是 64 条已知过期项（58 条「证据规约快照过期」加 SLC-001/002/006 各 2 条就绪记录过期），没有其他错误；新增的 4 条 AC 都有切片、任务与操作映射。
+- 翻 ready 干跑（/tmp 一次性副本）：翻后规约摘要预告值 `629fbf17fd822a09c71c4eabf45a7ebbbdc3b27bc3c105c286dd14da5c0cdb52`，门禁 65 条 = 64 条已知项加「SLC-007 ready审查不可读」。第三轮审查复现的 a5efbb19… 作废。
+- 检查器自测（与规则相关的 6 个用例：test_oneof_example_must_match_one_branch、test_invalid_example、test_authenticated_operations_declare_forbidden、test_broken_openapi_reference、test_missing_coverage、test_anonymous_post_must_be_listed）：全部通过（125 秒）。
+- TASK-013 沙箱（/tmp，未入库）：gen-contract 按新 openapi.json 生成 35 个操作；slc007-accounts 集成测试按 AC-722~725 补写 4 条，见 TASK-013 落地时的证据。
