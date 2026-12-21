@@ -1,6 +1,6 @@
 # SLC 007 账号登录与直接进入
 
-状态 specified，等独立就绪审查（审查记录路径届时见 specs/slices.json）；本文不声称任何验收已通过。权威操作见 contracts/openapi.json（tag SLC-007 的 9 个新操作，另细化 SLC-001 的 createFamily），期望结果见 acceptance.json 的 AC-701~719 与 AC-406。用户决定见 DEC-028~033（2026-12-19、2026-12-21 原话），工程选择见 DEC-034~037；实现与证据见 tasks.json 的 TASK-013~015 与 evidence/。变更记录为 changes/011-account-login-and-direct-entry.md（CHG-011），讨论稿为 changes/proposals/011-account-login-and-direct-entry.md。
+状态 specified，等独立就绪审查（审查记录路径届时见 specs/slices.json）；本文不声称任何验收已通过。权威操作见 contracts/openapi.json（tag SLC-007 的 9 个新操作，另细化 SLC-001 的 createFamily），期望结果见 acceptance.json 的 AC-701~721 与 AC-406。用户决定见 DEC-028~033（2026-12-19、2026-12-21 原话），工程选择见 DEC-034~037；实现与证据见 tasks.json 的 TASK-013~015 与 evidence/。变更记录为 changes/011-account-login-and-direct-entry.md（CHG-011），讨论稿为 changes/proposals/011-account-login-and-direct-entry.md。
 
 用户结果：妈妈第一次打开 App 就看到登录页，没有「连接服务」、没有家庭 ID。她用手机号和密码注册，建了一次家庭，从此再打开 App 直接进家庭档案页。她在家庭页把爸爸、奶奶的手机号加进来；爸爸第一次打开时用被添加的手机号注册，注册完直接进同一个家。奶奶忘了密码，妈妈在成员管理里给她设一个新密码，奶奶登录后 App 要她先改成自己的密码。换一部手机登录同一手机号，看到的还是这个家。
 
