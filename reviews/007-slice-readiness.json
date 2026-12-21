@@ -1,0 +1,137 @@
+{
+  "slice": "SLC-007",
+  "verdict": "ready",
+  "reviewer": "CHG-011 第四轮增量复审 claude-sonnet-5-5 via T3 delegate（独立于实现代理），verdict ready（reviews/016-slc007-readiness-delta.md；所审 1f4f170：相对第三轮的修订量 RR-01~06 逐项以文件与命令核对全部成立——MemberList 示例不再违反 INV-013 且与操作级示例一致、README 状态句与 DEC-005=superseded 一致、DEC-038 五键齐全且切片/契约/TASK-013 引用无漏、AC-722~725 可证伪且与契约逐条一致（含「密码留空=422、7 字符=401」的口径与 422 不计限流的次数核算、200 上限经 197 次 addMember 可达）、检查器 oneOf 逐分支校验三项变异全部按预期恰报一条且合法示例零误伤、自测通过；翻 ready 干跑复现预告摘要 629fbf17… 与 65 条门禁、模拟登记后回到 64 条；8dafa26↔1f4f170 逐键比较：SLC-001/002/006 的 26 个操作、55 条用例、3 条切片条目 deep-equal，rebind_ready 延续；无新发现；RR-07 留 open 的处置可接受；无需用户升级）；CHG-011 第三轮就绪审查 claude-sonnet-5-5 via T3 delegate（独立于实现代理），verdict ready（reviews/015-slc007-readiness.md；所审 8dafa26：范围、行为、失败语义、契约与验收已写全并互相一致，SA-01~13 逐项独立核对成立，变异 (a)~(e) 与翻 ready 干跑复现，ajv 对 154 个示例全量校验失败 0；9 个新操作与 createFamily 的单家庭前提、两种 409、403 逐操作核对；六个不变量各有正反用例；DEC-028~037 归类恰当；AC-702/704/711/712/721 的限流次数逐用例核算成立；SLC-001 增量过审、SLC-002/006 rebind_ready；7 项非阻断 IR7R-01~07，其中 medium 1）；第一、二轮委派（2026-12-21 14:29–14:43、17:16–17:37 CST）因 API 用量上限中断、未出报告，不构成结论；中断前的两处疑点（登出口径矛盾、检查器匿名/豁免逃逸）由 SA-01/SA-11 修复并经第三轮独立验证闭合",
+  "spec_digest": "629fbf17fd822a09c71c4eabf45a7ebbbdc3b27bc3c105c286dd14da5c0cdb52",
+  "task_definitions_digest": "5052f5038eb6c49f26ac285115d320664971e3987a0db96b5100c50662009f44",
+  "scope": {
+    "operations": [
+      "registerAccount",
+      "login",
+      "logout",
+      "getCurrentAccount",
+      "changePassword",
+      "listMembers",
+      "addMember",
+      "removeMember",
+      "resetMemberPassword",
+      "createFamily"
+    ],
+    "invariants": [
+      "INV-001",
+      "INV-008",
+      "INV-013",
+      "INV-014",
+      "INV-015",
+      "INV-016"
+    ],
+    "note": "createFamily 为 SLC-001 与 SLC-007 共有操作：建家语义仍由 SLC-001 定义，本切片只补单家庭前提（DEC-030/032）、两种 409 STATE_CONFLICT 与须改密账号的 403，其增量由第三轮审查员单独过审（reviews/015 第八节）。26 个既有已认证操作各新增一个 403 Forbidden 声明（SA-12），不改变任何状态码语义。会话数量没有上限（IR7R-07，open 非阻断，首版不处理）。"
+  },
+  "resolution_owner": "主代理",
+  "history": [
+    {
+      "spec_digest": "f3a847c04aa52d39ca487e4edd0b27d479e37baa6b98c472de98d79282aed7da",
+      "task_definitions_digest": "47e1b2d70e3aa8eabf6be5c3c3b6ab6a1b8669f6c870c1b4433737ce12ab7029",
+      "reviewer": "claude-sonnet-5-5 via T3 delegate（独立于实现代理）",
+      "change": "CHG-011 第三轮（首次完整审查）",
+      "verdict": "ready",
+      "report": "reviews/015-slc007-readiness.md",
+      "evidence": "evidence/slc-readiness-review-chg011.log",
+      "timestamp": "2026-12-21T20:54:53+08:00",
+      "summary": "SLC-007 首次完整就绪审查（所审 8dafa26 = 规约批次 9d4fbfc + 自审修订 SA-01~13）：0 阻断 / 7 非阻断（medium 1、low 3、info 3）。同批给出 SLC-001 增量过审与 SLC-001/SLC-002/SLC-006 的 rebind_ready。第一、二轮委派因 API 用量上限中断、无报告。"
+    },
+    {
+      "spec_digest": "d30fa24f78b6f729fc9a7d76d5147431cc58a1677bdc8aba8724aed8698692ce",
+      "task_definitions_digest": "5052f5038eb6c49f26ac285115d320664971e3987a0db96b5100c50662009f44",
+      "reviewer": "claude-sonnet-5-5 via T3 delegate（独立于实现代理）",
+      "change": "CHG-011 第四轮（修订量增量复审）",
+      "verdict": "ready",
+      "report": "reviews/016-slc007-readiness-delta.md",
+      "evidence": "evidence/slc-readiness-review-chg011-delta.log",
+      "timestamp": "2026-12-21T21:41:22+08:00",
+      "summary": "按第三轮 IR7R-01~07 修订规约后的增量复审（所审 1f4f170；相对第三轮增量 c752c7a + 1f4f170，触及 10 个文件，全部落在 SLC-007 自有文本、检查器与人读文件）：RR-01~06 六项全部正确闭合，RR-07（会话数无上限）留 open 的处置可接受；AC-722~725 可证伪、与契约一致、恰由 TASK-013 承接；DEC-038 字段/内容/引用齐全；检查器 oneOf 改动经代码走读、三项变异与自测核实；未触碰共享语义、删除语义、费用与首版范围，无需新的用户授权；无新发现。SLC-001/SLC-002/SLC-006 维持 rebind_ready。TASK-DEFS 摘要因 TASK-013 的 cases +4、blocking_decisions +DEC-038 而变为 5052f503…。"
+    },
+    {
+      "spec_digest": "629fbf17fd822a09c71c4eabf45a7ebbbdc3b27bc3c105c286dd14da5c0cdb52",
+      "task_definitions_digest": "5052f5038eb6c49f26ac285115d320664971e3987a0db96b5100c50662009f44",
+      "reviewer": "主代理（翻 ready 后绑定）",
+      "change": "CHG-011 收口",
+      "verdict": "ready",
+      "timestamp": "2026-12-21T21:49:26+08:00",
+      "summary": "按第四轮收口顺序翻 SLC-007 为 ready：slices.json 的 status 改 ready 并加 review 指针，切片文件第 3 行状态句同步为 SLC-002/006 同款句式；相对第四轮所审摘要 d30fa24f78b6f729fc9a7d76d5147431cc58a1677bdc8aba8724aed8698692ce 的差异只有这两处状态翻转。实算摘要与第三、四轮审查员干跑模拟预告值（629fbf17…）逐字节一致，故其 ready 结论直接适用于本绑定；审查员未见过本记录文件（reviews/ 不入规约摘要）。findings 携带 IR7R-01~07：六项已按 RR-01~06 解决并经第四轮核实，IR7R-07（会话数无上限）按 RR-07 登记 open、非阻断。"
+    }
+  ],
+  "findings": [
+    {
+      "id": "IR7R-01",
+      "blocking": false,
+      "status": "resolved",
+      "severity": "low",
+      "file": "specs/contracts/openapi.json（MemberList.examples）",
+      "issue": "MemberList 的 schema 级示例把同一账号（爸爸）写成 admin 与 member 两条有效成员，违反 INV-013/DEC-030，也与「唯一管理员」事实矛盾；检查器与 ajv 只逐项校验形状，跨项矛盾不被机械捕获。",
+      "resolution": "RR-01：第一条改为管理员妈妈（accountId 78c4b180…、phone 13800000000、role admin、joinedAt 2026-12-21T04:00:00Z），每个 accountId 恰出现一次，与 listMembers 操作级示例完全相同。第四轮逐字段核实已解决。",
+      "evidence": "reviews/015-slc007-readiness.md §十一；reviews/016-slc007-readiness-delta.md §二"
+    },
+    {
+      "id": "IR7R-02",
+      "blocking": false,
+      "status": "resolved",
+      "severity": "low",
+      "file": "README.md:34（人读文件，不进规约摘要）",
+      "issue": "README 状态句仍写「DEC-005（登录方式）、DEC-007（有效期）仍 open」，与 decisions.json 的 DEC-005=superseded 矛盾。",
+      "resolution": "RR-02：改为 DEC-005 已由 DEC-029 取代（待 CHG-011 实现）、DEC-007 仍 open。第四轮核实与 DEC-005/DEC-007/product.md 三处一致。",
+      "evidence": "reviews/015-slc007-readiness.md §十一；reviews/016-slc007-readiness-delta.md §二"
+    },
+    {
+      "id": "IR7R-03",
+      "blocking": false,
+      "status": "resolved",
+      "severity": "low",
+      "file": "specs/slices/007-accounts-and-direct-entry.md:27；specs/contracts/openapi.json（addMember、MemberList 描述）；specs/tasks.json TASK-013",
+      "issue": "成员与待注册项合计上限 200 是可逆工程选择，但只在切片、契约与变更记录出现，未按 DEC-026/027 的先例登记 decisions.json。",
+      "resolution": "RR-03：新增 DEC-038（engineering、adopted：合计不超过 200、达到上限 addMember 409 STATE_CONFLICT 直到有成员被移除或待注册项被撤销、listMembers 一次返回全部不翻页）；切片与契约描述引用，TASK-013 的 blocking_decisions 加入 DEC-038。第四轮核实五键齐全、与 maxItems=200/409/无分页参数一致、引用无漏。",
+      "evidence": "reviews/015-slc007-readiness.md §十一；reviews/016-slc007-readiness-delta.md §四"
+    },
+    {
+      "id": "IR7R-04",
+      "blocking": false,
+      "status": "resolved",
+      "severity": "medium",
+      "file": "specs/acceptance.json（AC-722~725）；specs/slices.json、specs/tasks.json（归 SLC-007 与 TASK-013）",
+      "issue": "有定义无用例的失败语义：addMember 的三种 409、resetMemberPassword 对自己的 422、login 与 addMember 的字段 422、logout 重复登出 401 都没有任何 AC 行使。",
+      "resolution": "RR-04：新增 AC-722（三种 409、满 200 后 409、移除一项后恢复 201）、AC-723（对自己重置 422 且一切不变；无效手机号 422 不产生待注册项）、AC-724（login 字段 422：密码留空、无效手机号，不回显密码、不计入限流，错误密码仍 401）、AC-725（重复登出 401，另一台设备的会话不受影响），全部 negative，归 SLC-007 与 TASK-013。第四轮逐条核实可证伪、与契约一致、限流与上限次数核算成立。",
+      "evidence": "reviews/015-slc007-readiness.md §十一；reviews/016-slc007-readiness-delta.md §三"
+    },
+    {
+      "id": "IR7R-05",
+      "blocking": false,
+      "status": "resolved",
+      "severity": "info",
+      "file": "tools/check_specs.py（sample() 的 oneOf 处理）；tools/tests/test_check_specs.py",
+      "issue": "sample() 只处理直连关键字，遇 oneOf 既不选分支也不报错——oneOf schema 下的示例实际未被校验（addMember 201、MemberList.items、SessionInfo/CurrentAccount 的 membership/family 等）。",
+      "resolution": "RR-05：sample() 对 oneOf 逐分支校验，至少一个分支完整通过才算通过，全部失败时合并成一条错误；自测新增 test_oneof_example_must_match_one_branch。第四轮代码走读 + 三项变异（两处应报错各恰报一条、恢复后门禁与真实仓库逐行 diff 为空）+ 自测通过。",
+      "evidence": "reviews/015-slc007-readiness.md §十一；reviews/016-slc007-readiness-delta.md §五"
+    },
+    {
+      "id": "IR7R-06",
+      "blocking": false,
+      "status": "resolved",
+      "severity": "info",
+      "file": "specs/contracts/openapi.json（addMember 201 与 MemberList.items 的 oneOf）",
+      "issue": "Member | MemberInvite 的 oneOf 没有 discriminator；代码生成器会产出无判别联合类型。本案两端客户端均为手写，无实际影响。",
+      "resolution": "RR-06：两处 description 写明以 accountId 有无（及 status=active/pending）区分、客户端按字段判断不依赖分支顺序。第四轮核实与建议的最小修法一致。",
+      "evidence": "reviews/015-slc007-readiness.md §十一；reviews/016-slc007-readiness-delta.md §二"
+    },
+    {
+      "id": "IR7R-07",
+      "blocking": false,
+      "status": "open",
+      "severity": "info",
+      "file": "specs/slices/007-accounts-and-direct-entry.md:15；specs/contracts/openapi.json（login 描述）；specs/decisions.json DEC-034",
+      "issue": "会话无固定有效期（明确的设计）且无数量上限：login 每次成功签发新令牌而旧会话不撤销，同一账号活跃会话数可无界增长（sessions 表无清理规则）。一家人规模与单实例口径下可接受；令牌只存摘要。",
+      "resolution": "RR-07：首版不处理。如需收紧属可逆工程选择（如每账号活跃会话上限/最旧挤兑），届时改 DEC-034 与契约描述并重新取证。第四轮核实该处置与审查建议一致、不触发 AGENTS.md 第 2 条的升级条件，并以模拟记录干跑实证 open 非阻断形态可通过检查器。",
+      "evidence": "reviews/015-slc007-readiness.md §十一；reviews/016-slc007-readiness-delta.md §二（RR-07）"
+    }
+  ],
+  "limitations": "四轮审查均只读：未修改受跟踪文件，未在主仓运行 npm/build/集成/设备/契约测试；变异试验与翻 ready 干跑全部在 /tmp 一次性副本上做、用后删除，干跑中的就绪记录为模拟内容。第一、二轮委派因 API 用量上限中断、无报告，不构成审查。审查员无会话记录访问权限，DEC-028~033 的用户引文只做 changes/011 第 2 节与 decisions.json 的文本互证，未对会话原文逐字复核。第四轮只审第三轮之后的修订量，第三轮的全量结论延续采信；检查器自测第四轮只跑了 -k oneof_example 子集，全量自测的 test_baseline 与 test_task_status_evidence_note_change_keeps_digest_and_review 在证据重取前必然失败。TASK-013 的沙箱实现与集成测试不在仓库内，规约审查未核对其对 AC 的实际覆盖（落地时以 TASK-013 证据为准）；服务端真实行为（限流、并发线性化、200 上限的并发竞态）属 TASK-013 实现与集成验证对象。IR7R-07（会话数无上限）open 非阻断。"
+}

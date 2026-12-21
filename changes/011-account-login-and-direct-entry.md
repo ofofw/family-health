@@ -123,7 +123,9 @@ SLC-001/002/006 的就绪记录同时过期，重绑方式见第 8 节。检查�
 | RR-06 | IR7R-06：Member 与 MemberInvite 的 oneOf 没有 discriminator | addMember 201 与 MemberList.items 的 oneOf 用 description 写明以 accountId 有无（及 status）区分，客户端不依赖分支顺序 |
 | RR-07 | IR7R-07：会话数没有上限（信息） | 首版不处理，记入就绪记录的 findings（status open）：一家人规模与单实例口径下可接受；如需收紧属可逆工程选择，届时改 DEC-034 与契约并重新取证 |
 
-待补：对本节修订量（RR-01~06）的增量复审；复审 ready 后翻 ready、登记 reviews/007-slice-readiness.json、重绑 SLC-001/002/006。
+第四轮增量复审（委派 claude-sonnet-5-5，2026-12-21 21:29–21:41 CST，隔离方式 shared，报告 reviews/016-slc007-readiness-delta.md，命令记录 evidence/slc-readiness-review-chg011-delta.log，所审 HEAD 1f4f170）：verdict ready，阻断 0，无新发现；SLC-001/002/006 rebind_ready 延续。审查方只审第三轮之后的修订量（8dafa26..1f4f170，10 个文件 +173/−14）：RR-01~06 逐项以当前文本与命令输出核对全部成立；AC-722~725 逐条核实可证伪、与契约一致（「密码留空=422、7 字符=401」与 LoginCreate.minLength=1 逐字吻合；200 上限经 197 次 addMember 可达；AC-724 的 6×422 计 0 次 + 1×401 低于阈值）、恰由 TASK-013 承接；DEC-038 五键齐全、与 maxItems=200/409/无分页一致、按 DEC-027 先例核对无漏引；检查器 oneOf 改动经代码走读与三项变异核实（两处应报错各恰一条、恢复后与真实仓库门禁逐行 diff 为空），`-k oneof_example` 自测通过；实测复现摘要 d30fa24f…、任务定义摘要 5052f503…、门禁恰 64 条，翻 ready 干跑复现预告值 629fbf17… 与 65 条，模拟登记后回到 64 条（实证 open 非阻断发现可通过检查器）。8dafa26↔1f4f170 逐键比较：三切片 26 个操作、55 条用例、3 条切片条目 deep-equal。升级判断：无需——DEC-038 是可逆工程选择，AC-724 是契约既有口径，RR-07 留 open 是可逆的暂缓处理，均不触发 AGENTS.md 第 2 条。
+
+收口（2026-12-21，基于 b3c4e12）：按两轮 ready 结论翻 SLC-007 为 ready（slices.json 的 status 与 review 指针、切片文件第 3 行状态句），登记 reviews/007-slice-readiness.json（第三、四轮审查条目 + 翻 ready 后绑定；findings 携带 IR7R-01~07：六项 resolved，IR7R-07 会话数无上限 open 非阻断，首版不处理），三份就绪记录（SLC-001/002/006）换绑到翻 ready 后的摘要并追加审查员 rebind_ready 条目与主代理登记条目，登记说明见 reviews/017-rebind-chg011.md（含 2d2f4b9 ↔ 1f4f170 的机械逐键核对：既有 26 个操作中 25 个只多一个 403 声明、只有 createFamily 另有三处已过审的变化；既有需求与不变量、TASK-001~012 定义、SLC-002/006 的用例零变化）。
 
 ## 9. 当前文件快照及执行证据
 
@@ -177,3 +179,12 @@ SLC-001/002/006 的就绪记录同时过期，重绑方式见第 8 节。检查�
 - 翻 ready 干跑（/tmp 一次性副本）：翻后规约摘要预告值 `629fbf17fd822a09c71c4eabf45a7ebbbdc3b27bc3c105c286dd14da5c0cdb52`，门禁 65 条 = 64 条已知项加「SLC-007 ready审查不可读」。第三轮审查复现的 a5efbb19… 作废。
 - 检查器自测（与规则相关的 6 个用例：test_oneof_example_must_match_one_branch、test_invalid_example、test_authenticated_operations_declare_forbidden、test_broken_openapi_reference、test_missing_coverage、test_anonymous_post_must_be_listed）：全部通过（125 秒）。
 - TASK-013 沙箱（/tmp，未入库）：gen-contract 按新 openapi.json 生成 35 个操作；slc007-accounts 集成测试按 AC-722~725 补写 4 条，见 TASK-013 落地时的证据。
+
+第四轮增量复审入库（2026-12-21，提交 b3c4e12）：reviews/016-slc007-readiness-delta.md 与 evidence/slc-readiness-review-chg011-delta.log；`reviews/` 与 `evidence/` 的审查留档不入规约快照，摘要不变（d30fa24f… / 5052f503…）。
+
+收口（2026-12-21，翻 ready、登记与重绑）：
+
+- 文件：specs/slices.json（SLC-007：status ready、review 指针）、specs/slices/007-accounts-and-direct-entry.md（第 3 行状态句）、reviews/007-slice-readiness.json（新建）、reviews/001/002/006-slice-readiness.json（换绑摘要、reviewer 前缀、两条 history）、reviews/017-rebind-chg011.md（新建）、本文件第 8/9 节、evidence/README.md。
+- 规约摘要（`python3 tools/check_specs.py --digest`）：`629fbf17fd822a09c71c4eabf45a7ebbbdc3b27bc3c105c286dd14da5c0cdb52`（与第三、四轮审查员的干跑预告值逐字节一致）
+- 任务定义摘要（`--task-digest`）：`5052f5038eb6c49f26ac285115d320664971e3987a0db96b5100c50662009f44`（不变）
+- `python3 tools/check_specs.py`（收口时实算，exit 1 仅因下列项）：恰 58 条「证据规约快照过期」（TASK-001~012 的证据绑在旧摘要上），无其他错误——SLC-001/002/006/007 四份就绪记录的摘要、任务定义摘要、范围覆盖与阻断项检查全部通过。

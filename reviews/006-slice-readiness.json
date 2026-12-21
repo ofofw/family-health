@@ -1,9 +1,9 @@
 {
   "slice": "SLC-006",
   "verdict": "ready",
-  "reviewer": "CHG-010 重绑复核 claude-sonnet-5-5 via T3 delegate（独立于实现代理），对翻 ready 后两次换绑（db69c03、2abb344）的独立核对 ok（reviews/010-rebind.md：db69c03 恰改三文件，检出实算摘要 = bae697a3… 与第二轮干跑预告逐字节一致；2abb344 剥离 examples 后新旧 openapi 深度相等、示例值未变、恰 5 处裸值→value 包裹且与申报一一对应、生成物仅 sourceSha256 一行变化；未重评五个新操作的语义质量）；CHG-010 第二轮复审 claude-sonnet-5-5 via T3 delegate（独立于实现代理），verdict ready（reviews/006-slice-readiness-round2.md；所审 5524091：第一轮 IR6R-01~07 全部已解决，修订增量恰四文件且全部落在 SLC-006 自有文本，未引入新的语义不一致，未触碰共享语义、删除语义、费用与首版范围；3 项 info 非阻断 IR6R2-01~03；翻 ready 后的规约摘要经其干跑模拟预告，与本记录绑定值逐字节一致）；第一轮就绪审查 claude-sonnet-5-5 via T3 delegate（独立于实现代理），verdict ready（reviews/006-slice-readiness.md；所审 df94149：范围、行为、失败语义、契约与验收已写全并互相一致，26 个操作与「21+5」相符，搜索五类来源与片段双重约束无泄露通道，四个已登记不变量各有正反用例，需求映射全部 user_confirmed，DEC-026/027 归类恰当；7 项非阻断 IR6R-01~07，其中 medium 1）",
-  "spec_digest": "650cdfa116b236fa88104dfa1f1655bde58718f44e452ca4bc8086fbbbea8aed",
-  "task_definitions_digest": "21d9cda9bd14228c21f215298ca446ca32b2adbe3c9e7143144c6205a59db0e8",
+  "reviewer": "CHG-011 重绑复核 claude-sonnet-5-5 via T3 delegate（独立于实现代理），verdict rebind_ready（reviews/015-slc007-readiness.md 第八/九节、reviews/016-slc007-readiness-delta.md 第六节，登记见 reviews/017-rebind-chg011.md：切片文件与 6 个操作（含细化的 listDocuments）各只多一个 403 Forbidden 声明（SA-12），其余逐键不变；AC-601~620、AC-104、AC-106 逐字段零变化）；CHG-010 重绑复核 claude-sonnet-5-5 via T3 delegate（独立于实现代理），对翻 ready 后两次换绑（db69c03、2abb344）的独立核对 ok（reviews/010-rebind.md：db69c03 恰改三文件，检出实算摘要 = bae697a3… 与第二轮干跑预告逐字节一致；2abb344 剥离 examples 后新旧 openapi 深度相等、示例值未变、恰 5 处裸值→value 包裹且与申报一一对应、生成物仅 sourceSha256 一行变化；未重评五个新操作的语义质量）；CHG-010 第二轮复审 claude-sonnet-5-5 via T3 delegate（独立于实现代理），verdict ready（reviews/006-slice-readiness-round2.md；所审 5524091：第一轮 IR6R-01~07 全部已解决，修订增量恰四文件且全部落在 SLC-006 自有文本，未引入新的语义不一致，未触碰共享语义、删除语义、费用与首版范围；3 项 info 非阻断 IR6R2-01~03；翻 ready 后的规约摘要经其干跑模拟预告，与本记录绑定值逐字节一致）；第一轮就绪审查 claude-sonnet-5-5 via T3 delegate（独立于实现代理），verdict ready（reviews/006-slice-readiness.md；所审 df94149：范围、行为、失败语义、契约与验收已写全并互相一致，26 个操作与「21+5」相符，搜索五类来源与片段双重约束无泄露通道，四个已登记不变量各有正反用例，需求映射全部 user_confirmed，DEC-026/027 归类恰当；7 项非阻断 IR6R-01~07，其中 medium 1）",
+  "spec_digest": "629fbf17fd822a09c71c4eabf45a7ebbbdc3b27bc3c105c286dd14da5c0cdb52",
+  "task_definitions_digest": "5052f5038eb6c49f26ac285115d320664971e3987a0db96b5100c50662009f44",
   "scope": {
     "operations": [
       "listDocuments",
@@ -188,6 +188,27 @@
       "evidence": "evidence/slc006-implementation-review.log",
       "timestamp": "2026-12-11T16:52:00+08:00",
       "summary": "状态登记（规约未变）：延后到实现批的 IR6R2-01、IR6R2-03 由 TASK-010 实现（AC-615、AC-611 用例）处置，独立实现审查员判 resolved（变异 M9、M12 各自变红）。IR6R2-02 维持 open（info）。"
+    },
+    {
+      "spec_digest": "629fbf17fd822a09c71c4eabf45a7ebbbdc3b27bc3c105c286dd14da5c0cdb52",
+      "task_definitions_digest": "5052f5038eb6c49f26ac285115d320664971e3987a0db96b5100c50662009f44",
+      "reviewer": "claude-sonnet-5-5 via T3 delegate（独立于实现代理）",
+      "change": "CHG-011",
+      "verdict": "rebind_ready",
+      "report": "reviews/017-rebind-chg011.md",
+      "evidence": "reviews/015-slc007-readiness.md 第八/九节；reviews/016-slc007-readiness-delta.md 第六节；reviews/017-rebind-chg011.md；evidence/slc-readiness-review-chg011.log；evidence/slc-readiness-review-chg011-delta.log",
+      "timestamp": "2026-12-21T21:41:22+08:00",
+      "summary": "CHG-011（账号登录与直接进入：新增 SLC-007 与 TASK-013~015、AC-701~725 与 AC-406、DEC-028~038，契约升 0.4.0 共 35 个操作）重绑的独立复核。第三轮审查员（所审 8dafa26；规约批次前的提案提交 a0d3aa4 未动规约，其快照即本记录原绑定值 650cdfa1…）：a0d3aa4 ↔ 8dafa26 逐键比较后判 SLC-001 增量过审、SLC-002/SLC-006 rebind_ready；第四轮审查员（所审 1f4f170）：8dafa26 ↔ 1f4f170 的修订量全部落在 SLC-007 自有文本、检查器与人读文件，三切片 26 个操作、55 条用例、3 条切片条目 deep-equal，rebind_ready 延续。切片文件与 6 个操作（含细化的 listDocuments）各只多一个 403 Forbidden 声明（SA-12），其余逐键不变；AC-601~620、AC-104、AC-106 逐字段零变化。无行为条款需要重审；未触碰共同可见范围、删除语义、费用与首版范围，无需新的用户授权。"
+    },
+    {
+      "spec_digest": "629fbf17fd822a09c71c4eabf45a7ebbbdc3b27bc3c105c286dd14da5c0cdb52",
+      "task_definitions_digest": "5052f5038eb6c49f26ac285115d320664971e3987a0db96b5100c50662009f44",
+      "reviewer": "主代理（CHG-011 收口重绑；独立复核结论见上一条）",
+      "change": "CHG-011",
+      "verdict": "rebind",
+      "timestamp": "2026-12-21T21:49:26+08:00",
+      "summary": "按第三、四轮审查员的 rebind_ready 判定登记，换绑到 SLC-007 翻 ready 后的摘要。机械核对（2d2f4b9 ↔ 1f4f170，openapi.json 按 operationId / schema 名逐对象 deep-compare，acceptance.json / slices.json / tasks.json / requirements.json 逐条比较）：26 个既有操作无一删除，其中 25 个的变化恰为新增 responses.403（同一 Forbidden 引用），只有 createFamily 另有 description、responses.409.$ref（IdempotencyConflict → WriteConflict）、x-invariants 三处变化；既有 53 个 Schema 中仅 Error.code 枚举 +4（FORBIDDEN、REGISTRATION_CLOSED、PASSWORD_CHANGE_REQUIRED、RATE_LIMITED），Unauthenticated/StateConflict 只改描述；既有 16 条需求与 INV-001~012 逐条 deep-equal（新增 RQ-017、INV-013~016）；既有 66 条 AC 中只有 AC-001/005/013 改写（均属 SLC-001）；三切片的 slices.json 条目 deep-equal；TASK-001~012 定义字段零变化，新增 TASK-013~015。任务定义摘要的变化即新增三个任务及 TASK-013 的 cases/依赖决策。 翻 ready 相对第四轮所审摘要 d30fa24f… 的差异只有 slices.json 的 SLC-007 条目两处状态字段与切片文件第 3 行状态句，实算摘要与两轮审查员的干跑预告值（629fbf17…）逐字节一致。本批零代码改动，运行证据未重跑；TASK-001~012 的证据因规约摘要变化全部过期，待 TASK-013/014 落地与 TASK-015 之后统一重取。详见 reviews/017-rebind-chg011.md。",
+      "evidence": "reviews/017-rebind-chg011.md；changes/011-account-login-and-direct-entry.md 第 8/9 节"
     }
   ],
   "limitations": "审查员两轮均只读：未修改受跟踪文件，未运行集成/设备/契约测试（本批零代码改动），未重建 contract.generated.json（TASK-009 范围），未跑 tools 自测；干跑模拟在 /tmp 一次性副本上做、已删除，模拟中的就绪记录为占位内容。审查员按任务书无会话记录访问权限，DEC-026 用户引文只做了 changes/010 §2 与 DEC-026 的文本互证，未对会话原文逐字复核（第一轮 Limitations 自述）。未验证识别正文在真实 OCR 供应商下的覆盖率（规约明文归 TASK-009 之后的验证）。IR6R2-01/03 两项 info 未闭合：截断取舍子分支与资格撤销后的同键重放 404 有定义无用例，延后到 TASK-010 集成用例补齐（changes/010 §8 登记）。SLC-006 的范围由 5 个新操作加细化的 listDocuments 组成；listDocuments 不带搜索条件时的行为仍由 SLC-002 的就绪记录认证。 契约示例格式修正（翻 ready 之后、同一收口批）由主代理执行，未经就绪审查员复核；独立复核见 CHG-010 重绑复核报告。 CHG-010 重绑复核结论（reviews/010-rebind.md，所审 ddb3e59）：两次换绑 ok；审查员未重评五个新操作的语义质量。"

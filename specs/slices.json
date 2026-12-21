@@ -230,7 +230,7 @@
     {
       "id": "SLC-007",
       "title": "账号登录与直接进入",
-      "status": "specified",
+      "status": "ready",
       "path": "specs/slices/007-accounts-and-direct-entry.md",
       "requirements": [
         "RQ-017",
@@ -283,7 +283,8 @@
         "AC-724",
         "AC-725"
       ],
-      "blocking_decisions": []
+      "blocking_decisions": [],
+      "review": "reviews/007-slice-readiness.json"
     }
   ]
 }
