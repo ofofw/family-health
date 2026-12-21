@@ -1,0 +1,104 @@
+# CHG-011 第四轮增量复审命令留档（reviews/016，独立审查委派 claude-sonnet-5-5，2026-12-21）
+# 只读审查：仓库内只新建本文件与 reviews/016-slc007-readiness-delta.md；变异与翻 ready 干跑在 /tmp 一次性副本上进行，用后删除。
+# 按时间顺序记录。
+
+## 1. 工作区状态
+$ cd /workspace/t3dev/family-health && git status --short && git log --oneline -3 && git branch --show-current
+（输出为空 = 工作区干净）
+1f4f170 CHG-011: 按第三轮审查修订规约（RR-01~06：MemberList 示例、DEC-038、AC-722~725、检查器 oneOf 逐分支校验、README 状态句）
+c752c7a CHG-011: 第三轮独立就绪审查报告与命令留档入库（verdict ready，0 阻断）
+8dafa26 CHG-011: 变更记录记下检查器自测全量结果
+main
+
+## 2. 所审修订量
+$ git diff --stat 8dafa26..1f4f170 -- specs tools README.md changes
+ README.md                                     |  2 +-
+ changes/011-account-login-and-direct-entry.md | 27 +++++++-
+ specs/acceptance.json                         | 89 +++++++++++++++++++++++++++
+ specs/contracts/openapi.json                  | 14 +++--
+ specs/decisions.json                          |  7 +++
+ specs/slices.json                             |  6 +-
+ specs/slices/007-accounts-and-direct-entry.md |  4 +-
+ specs/tasks.json                              |  9 ++-
+ tools/check_specs.py                          | 14 +++++
+ tools/tests/test_check_specs.py               | 15 +++++
+ 10 files changed, 173 insertions(+), 14 deletions(-)
+（提交清单：git log --oneline 8dafa26..1f4f170 → 1f4f170（修订）、c752c7a（第三轮报告与留档入库））
+
+## 3. 文本核对（读文件，无命令产出）
+读过的文件：/tmp/fh-chg011-review-prompt-delta.md、AGENTS.md、changes/011-account-login-and-direct-entry.md（全文）、
+reviews/015-slc007-readiness.md（全文）、git diff 8dafa26..1f4f170 全部 hunks（acceptance/decisions/slices/tasks/openapi/
+slice007/README/check_specs/test_check_specs）、tools/check_specs.py（全文）、specs/contracts/openapi.json 的
+addMember/listMembers/removeMember/resetMemberPassword/login/logout、Error/Violation/ValidationFailed、
+Account/SessionInfo/CurrentAccount/RegisterCreate/LoginCreate/PasswordChange/PasswordReset/Member/MemberInvite/MemberList/MemberAdd、
+specs/requirements.json（RQ-002/017、INV-013~016）、specs/slices.json（SLC-007 条目）、specs/slices/007-accounts-and-direct-entry.md（全文）、
+specs/decisions.json（DEC-005/007/026/027/031~038）、specs/acceptance.json（AC-701~725）、reviews/006-slice-readiness.json（findings 结构先例）、
+README.md、specs/domain.md / product.md / workflow.md（DEC-038 该不该引用的先例核对）。
+
+## 4. 实测摘要（E）
+$ python3 tools/check_specs.py --digest
+d30fa24f78b6f729fc9a7d76d5147431cc58a1677bdc8aba8724aed8698692ce   ← 与变更记录 §9 末批次一致
+$ python3 tools/check_specs.py --task-digest
+5052f5038eb6c49f26ac285115d320664971e3987a0db96b5100c50662009f44   ← 与变更记录 §9 末批次一致
+$ python3 tools/check_specs.py            （exit=1）
+共 64 行 FAIL：
+- 58 行「…证据规约快照过期」（TASK-001~012 的既有证据，预期内）
+- FAIL: SLC-001 ready审查缺失或过期
+- FAIL: SLC-001 任务定义已变化，就绪审查过期
+- FAIL: SLC-002 ready审查缺失或过期
+- FAIL: SLC-002 任务定义已变化，就绪审查过期
+- FAIL: SLC-006 ready审查缺失或过期
+- FAIL: SLC-006 任务定义已变化，就绪审查过期
+无其他任何错误（结构、引用、示例、新操作规则均无 FAIL）——与变更记录 §9 末批次「64 条已知过期项」一致。
+
+## 5. /tmp 副本：变异 (i)(ii)(iii)、自测、翻 ready 干跑
+$ git clone -q /workspace/t3dev/family-health /tmp/fh-chg011-delta-review && cd /tmp/fh-chg011-delta-review && git log --oneline -1 && git status --short
+1f4f170 CHG-011: 按第三轮审查修订规约（RR-01~06：…）        （工作区干净，CLONE-OK）
+
+### 5.1 变异 (i)：addMember 201 的 member 示例删 accountId（用副本自身的 tools/check_specs.py）
+Surgical 文本删除（anchor「已注册但被移除过的手机号：直接恢复成员资格」唯一）后：
+$ python3 tools/check_specs.py   （exit=1，共 65 行 = 64 已知 + 1 新增）
+FAIL: member 示例不符合 oneOf 的任何分支：分支1 member 示例缺必需字段；分支2 member 示例缺必需字段
+→ 恰一条合并错误、分支错误不外露 ✓（预期「member 示例不符合 oneOf 的任何分支」）
+
+### 5.2 变异 (ii)：MemberList 示例第 3 项 status pending → active（恢复 (i) 后做；14 空格缩进块全文唯一）
+$ python3 tools/check_specs.py   （exit=1，共 65 行 = 64 已知 + 1 新增）
+FAIL: MemberList.items[] 示例不符合 oneOf 的任何分支：分支1 MemberList.items[] 示例缺必需字段；分支2 MemberList.items[].status 示例枚举不符
+→ 恰一条、分支级细节（缺 accountId / 枚举不符）进合并消息 ✓
+
+### 5.3 变异 (iii)：恢复后门禁
+$ git checkout -- specs/contracts/openapi.json && python3 tools/check_specs.py
+64 行，与真实仓库门禁输出逐行 diff 为空（IDENTICAL）——新 oneOf 规则没有误伤任何合法示例 ✓
+
+### 5.4 检查器自测（oneof_example 子集）
+$ python3 -m unittest discover -s tools/tests -p "test*.py" -k oneof_example -v
+test_oneof_example_must_match_one_branch (test_check_specs.SpecificationChecks.test_oneof_example_must_match_one_branch) ... ok
+Ran 1 test in 21.377s  —— OK
+
+### 5.5 翻 ready 干跑（slices.json 的 SLC-007 status→ready、追加 "review": "reviews/007-slice-readiness.json" 为该条目最后一个键；切片 md 第 3 行按任务口径替换；git diff 核验恰这两处、json 往返字节稳定已预验证 roundtrip identical: True）
+$ python3 tools/check_specs.py --digest
+629fbf17fd822a09c71c4eabf45a7ebbbdc3b27bc3c105c286dd14da5c0cdb52   ← 与变更记录 §9 预告值一致
+$ python3 tools/check_specs.py --task-digest
+5052f5038eb6c49f26ac285115d320664971e3987a0db96b5100c50662009f44   ← 不变
+$ python3 tools/check_specs.py   （exit=1，共 65 行）
+新增恰一条：FAIL: SLC-007 ready审查不可读；其余 64 条与翻前完全相同（排序 diff 为空）✓
+
+### 5.6 附加干跑：模拟登记 reviews/007-slice-readiness.json（verdict ready、scope=SLC-007 全部 10 操作 + 6 不变量、findings 含一条 open 非阻断项以模拟 RR-07 的登记形态）
+$ python3 tools/check_specs.py   （exit=1，共 64 行）
+→ 门禁回到恰 64 条已知项：ready 结构检查（含 findings 清单、scope 覆盖、open 非阻断发现放行）全部可过，
+  RR-07「就绪记录留 open」的登记形态机械上成立 ✓
+
+### 5.7 重绑机械核对（F）：8dafa26 与 1f4f170 逐键比较（git show 两版 JSON）
+- SLC-001/002/006 的 26 个操作（按 x-slice 过滤、含全部键）：deep-equal = True
+- 三切片的 55 条验收用例：deep-equal = True
+- slices.json 三条切片条目：deep-equal = True
+- components.schemas 键集合：无增删；MemberList 的 $ref 只出现在 paths 的 2 处（listMembers/removeMember 的 200，均 x-slice SLC-007）
+→ 修订量未触碰 SLC-001/002/006 自己的内容 ✓
+
+## 6. 收尾
+$ rm -rf /tmp/fh-chg011-delta-review && ls /tmp | grep -c fh-chg011-delta-review
+0        （副本已删除）
+$ cd /workspace/t3dev/family-health && git status --short
+?? evidence/slc-readiness-review-chg011-delta.log
+?? reviews/016-slc007-readiness-delta.md
+（仓库内只有本次允许新建的两个文件；无任何既有文件被修改）
