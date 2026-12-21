@@ -107,6 +107,7 @@ SLC-001/002/006 的就绪记录同时过期，重绑方式见第 8 节。检查�
 | --- | --- | --- |
 | SA-11 | 检查器只用 `security == [{}]` 识别匿名入口，其余形状一律按「已认证」放行：`security: [{bearerAuth}, {}]`（OR 写法，语义上等于匿名）或 `[]`（继承全局声明）的匿名 POST 带上幂等键就能逃过「匿名入口必须登记幂等豁免」，而服务端只把恰为 `[{}]` 的入口当匿名，登记与运行时判定脱节 | 检查器改为 security 只接受两种形状：恰为全局认证要求，或恰为 `[{}]`；其余一律报错。自测新增 test_security_shape_is_pinned（OR 写法、空数组、重复项，对已登记与未登记的操作各试一遍） |
 | SA-12 | 服务端沙箱集成测试（TASK-013 草稿，尚未入库）暴露契约缺口：须改密账号的会话除 getCurrentAccount、changePassword、logout 外，调用任何已认证操作都会被 403 PASSWORD_CHANGE_REQUIRED 拦下（切片「失败语义与授权顺序」），但契约只给 4 个成员管理操作声明了 403，listPatients、createFamily 等 26 个操作返回的是契约外状态码；检查器的必要响应清单也不含 403 | openapi.json 给这 26 个已认证操作补上 403（引用同一个 Forbidden 响应，描述已含 PASSWORD_CHANGE_REQUIRED）；放行的三个入口与匿名入口不要求 403。检查器加入放行清单并要求其余已认证操作声明 403，清单引用不存在的操作报错。自测新增 test_authenticated_operations_declare_forbidden。切片文档在授权顺序后写明这条契约约定 |
+| SA-13 | AC-712 没写并发提交的次数：注册被拒与登录失败共用同一手机号的限流计数（DEC-034），若并发提交 4 次以上，这个手机号的失败数达到阈值，AC 期望的「随后登录 200」就不成立——用例与限流规则之间留了一个依赖次数的空档 | when 写明并发提交三次（连同前一次累计 4 次被拒，低于阈值），登录 200 的期望不再依赖未写明的次数；沙箱集成测试按此编写，并另行断言第 5 次被拒仍是 403、之后登录与注册 429（提交 87e6863） |
 
 待补：修订后状态的 SLC-007 就绪审查与 SLC-001/002/006 重绑复核。
 
@@ -144,4 +145,11 @@ SLC-001/002/006 的就绪记录同时过期，重绑方式见第 8 节。检查�
 - `python3 tools/check_specs.py`：仍是 58 条「证据规约快照过期」加 SLC-001/002/006 各 2 条就绪记录过期，没有其他错误
 - 检查器自测（与规则相关的用例）：test_authenticated_operations_declare_forbidden、test_security_shape_is_pinned、test_anonymous_operation、test_anonymous_entry_is_post_only、test_anonymous_post_must_be_listed、test_idempotency_exemption_is_narrow 全部通过（170 秒）
 - 契约增量核对：逐操作比较 d757a4b 与本批的 openapi.json，差异恰为上述 26 个操作各新增一个 `403` 响应（都引用 #/components/responses/Forbidden），其余键、schema、示例逐键不变
+
+验收口径补充（2026-12-21，基于 475b164，提交 87e6863；SA-13）：
+
+- 文件：specs/acceptance.json（AC-712 的 when 写明并发提交三次与累计被拒次数）
+- 规约摘要（`python3 tools/check_specs.py --digest`）：`f3a847c04aa52d39ca487e4edd0b27d479e37baa6b98c472de98d79282aed7da`；任务定义摘要不变（`47e1b2d7…`）
+- `python3 tools/check_specs.py`：仍是 58 条「证据规约快照过期」加 SLC-001/002/006 各 2 条就绪记录过期，没有其他错误
+- 翻 ready 干跑（/tmp 一次性副本）：翻后规约摘要预告值 `a5efbb19c1c3550e7cb8fc7ab65b183ac473cab393af6dbe002528a5e3cbcada`，门禁 65 条 = 64 条已知项加「SLC-007 ready审查不可读」
 
