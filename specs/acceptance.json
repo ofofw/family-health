@@ -1,5 +1,5 @@
 {
-  "version": "0.2.0",
+  "version": "0.3.0",
   "note": "给定/当/则是验收定义，不是已执行测试。首两个切片细化，其他为验收边界；verified 需相应层次的运行证据。",
   "cases": [
     {
@@ -13,7 +13,7 @@
         "INV-001"
       ],
       "kind": "positive",
-      "given": "账号已通过可信认证，无既有家庭",
+      "given": "账号已注册并登录（会话有效），服务器上还没有家庭",
       "when": "创建家庭",
       "then": "201 且唯一家庭与当前账号 active/admin 资格同时可见",
       "operations": [
@@ -101,7 +101,7 @@
         "INV-008"
       ],
       "kind": "negative",
-      "given": "A 成员知道 B 家庭及患者 ID，包括同时属于 A/B 的账号",
+      "given": "A 成员知道 B 家庭及患者 ID；另一个账号同时持有 A、B 两个家庭的有效资格（该状态违反 DEC-030，接口不可达，仅由测试夹具写入数据库，用来验证服务端按路径家庭逐项授权）",
       "when": "访问无资格 B 或用 A 路径搭配 B 患者",
       "then": "统一404，与格式正确但不存在的对象不可区分，无写入及数据泄漏",
       "operations": [
@@ -273,11 +273,11 @@
         "INV-008"
       ],
       "kind": "positive",
-      "given": "两个已认证账号偶然使用相同键与载荷",
-      "when": "分别创建家庭",
-      "then": "各自获得独立对象和管理员资格，不能回放另一个账号结果",
+      "given": "同一家庭的两个已登录成员碰巧用了相同的幂等键与请求体",
+      "when": "分别创建患者档案",
+      "then": "各自获得独立对象，不能回放另一个账号的结果",
       "operations": [
-        "createFamily"
+        "createPatient"
       ],
       "status": "specified",
       "evidence": []
@@ -977,6 +977,24 @@
       "evidence": []
     },
     {
+      "id": "AC-406",
+      "title": "Android 模拟器：登录与直接进入",
+      "slice": "SLC-005",
+      "requirements": [
+        "RQ-001",
+        "RQ-014",
+        "RQ-017"
+      ],
+      "invariants": [],
+      "kind": "boundary",
+      "given": "雾紫视觉，在 Android 模拟器（emulator 37.3.10 + android-29 default x86_64 r8，AVD fh-api29，宿主机无 KVM）上，服务器全新",
+      "when": "以 normal 模式完成首次注册与建家、关闭进程后重新打开直接进入、登录失效后回到登录页并重新登录，以及管理员添加成员",
+      "then": "normal 模式用例全部通过且无跳过；证据标明模拟器来源（AVD 配置、系统指纹、有无 KVM、启动命令）；模拟器证据只支撑本条，不冒充 AC-401 真机",
+      "operations": [],
+      "status": "specified",
+      "evidence": []
+    },
+    {
       "id": "AC-601",
       "title": "按关键词和条件找到报告",
       "slice": "SLC-006",
@@ -1401,6 +1419,419 @@
         "followIndicator",
         "unfollowIndicator"
       ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-701",
+      "title": "首个账号注册并建家",
+      "slice": "SLC-007",
+      "requirements": [
+        "RQ-017",
+        "RQ-002"
+      ],
+      "invariants": [
+        "INV-013",
+        "INV-014"
+      ],
+      "kind": "positive",
+      "given": "服务器上没有任何账号与家庭（全新数据库）",
+      "when": "用手机号 A 与密码注册，再用返回的令牌创建家庭，然后读取当前账号",
+      "then": "注册 201：返回账号、令牌、membership=null、canCreateFamily=true；创建家庭 201 且资格为 admin/active；读取当前账号返回同一资格且 canCreateFamily=false",
+      "operations": [
+        "registerAccount",
+        "createFamily",
+        "getCurrentAccount"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-702",
+      "title": "注册受控",
+      "slice": "SLC-007",
+      "requirements": [
+        "RQ-017"
+      ],
+      "invariants": [
+        "INV-014"
+      ],
+      "kind": "negative",
+      "given": "服务器已有家庭；手机号 B 没有被管理员添加，手机号 A 已注册",
+      "when": "用 B 注册；再用 A 带另一个密码注册",
+      "then": "B 为 403 REGISTRATION_CLOSED，A 为 409 STATE_CONFLICT；两次都不建账号、不发令牌，A 用原密码仍可登录",
+      "operations": [
+        "registerAccount"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-703",
+      "title": "登录成功且凭证不明文落库",
+      "slice": "SLC-007",
+      "requirements": [
+        "RQ-017"
+      ],
+      "invariants": [
+        "INV-015"
+      ],
+      "kind": "positive",
+      "given": "账号 A 已注册",
+      "when": "用 A 的手机号与密码登录，再用令牌读取当前账号；随后检查数据库与服务端日志",
+      "then": "登录 200，令牌可用于读取当前账号；accounts 表只有 scrypt 哈希没有密码明文，sessions 表只有令牌的 SHA-256 摘要没有令牌明文；除登录/注册/改密响应里的 sessionToken 字段外，响应、日志与数据库里都找不到密码或令牌明文",
+      "operations": [
+        "login",
+        "getCurrentAccount"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-704",
+      "title": "错误密码与限流",
+      "slice": "SLC-007",
+      "requirements": [
+        "RQ-017"
+      ],
+      "invariants": [
+        "INV-015"
+      ],
+      "kind": "negative",
+      "given": "账号 A、C 已注册",
+      "when": "用错误密码登录 A 五次，第六次用正确密码登录 A；期间用正确密码登录 C；把限流窗口拨过 10 分钟后再用正确密码登录 A",
+      "then": "前五次 401 UNAUTHENTICATED 且不发令牌；第六次 429 RATE_LIMITED 并带 Retry-After，即使密码正确；C 不受影响照常 200；窗口过后 A 恢复 200；401 与 429 的响应和日志不含密码或令牌",
+      "operations": [
+        "login"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-705",
+      "title": "登出与改密撤销会话",
+      "slice": "SLC-007",
+      "requirements": [
+        "RQ-017"
+      ],
+      "invariants": [
+        "INV-016"
+      ],
+      "kind": "negative",
+      "given": "账号 A 在两台设备登录，得到令牌 T1、T2",
+      "when": "用 T1 登出；用 T2 修改密码（先故意给错当前密码一次）",
+      "then": "登出 200 后 T1 立即 401，T2 仍可用；当前密码错误时 422 VALIDATION_FAILED 且密码不变；改密成功 200 并返回新令牌，此后 T2 也 401，旧密码登录 401、新密码登录 200",
+      "operations": [
+        "login",
+        "logout",
+        "changePassword",
+        "getCurrentAccount"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-706",
+      "title": "管理员添加成员与成员注册",
+      "slice": "SLC-007",
+      "requirements": [
+        "RQ-002",
+        "RQ-017"
+      ],
+      "invariants": [
+        "INV-001",
+        "INV-014"
+      ],
+      "kind": "positive",
+      "given": "家庭已建立，管理员已登录；手机号 B、C 尚未注册",
+      "when": "管理员添加 B、C；B 随后注册；管理员再列出成员",
+      "then": "两次添加都 201 并各返回一条待注册项，成员列表显示 B、C 待注册；B 注册 201 且 membership 为该家庭 member/active、canCreateFamily=false，令牌直接可用；列表中 B 变为成员，C 仍待注册",
+      "operations": [
+        "addMember",
+        "registerAccount",
+        "listMembers",
+        "getCurrentAccount"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-707",
+      "title": "成员管理仅管理员",
+      "slice": "SLC-007",
+      "requirements": [
+        "RQ-002"
+      ],
+      "invariants": [
+        "INV-001",
+        "INV-014"
+      ],
+      "kind": "negative",
+      "given": "家庭有管理员与普通成员 M；账号 X 不是该家庭成员",
+      "when": "M 调用四个成员管理操作；X 调用同一组操作",
+      "then": "M 均为 403 FORBIDDEN，X 均为 404 NOT_FOUND；家庭没有任何新的待注册项、资格或密码变化",
+      "operations": [
+        "listMembers",
+        "addMember",
+        "removeMember",
+        "resetMemberPassword"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-708",
+      "title": "移除成员与唯一管理员",
+      "slice": "SLC-007",
+      "requirements": [
+        "RQ-002"
+      ],
+      "invariants": [
+        "INV-001",
+        "INV-008",
+        "INV-013"
+      ],
+      "kind": "negative",
+      "given": "家庭只有管理员 A 一个管理员；成员 M 已登录",
+      "when": "A 移除 M；M 用旧令牌列出患者并读取当前账号；A 尝试移除自己；A 再次添加 M 的手机号",
+      "then": "移除 200，列表不再含 M；M 的旧令牌列患者 404，读取当前账号显示 membership=null；移除自己 409 STATE_CONFLICT 且资格不变；重新添加后 M 的资格恢复为 member/active，不需要重新注册",
+      "operations": [
+        "removeMember",
+        "listPatients",
+        "getCurrentAccount",
+        "addMember"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-709",
+      "title": "管理员重置密码",
+      "slice": "SLC-007",
+      "requirements": [
+        "RQ-017",
+        "RQ-002"
+      ],
+      "invariants": [
+        "INV-014",
+        "INV-016"
+      ],
+      "kind": "positive",
+      "given": "成员 M 已登录（令牌 T）",
+      "when": "管理员为 M 设置新密码；M 用旧令牌列患者；M 用新密码登录后列患者，再修改密码",
+      "then": "重置 200；T 立即 401；用新密码登录 200 且 mustChangePassword=true，此时列患者 403 PASSWORD_CHANGE_REQUIRED；修改密码后列患者 200，mustChangePassword=false",
+      "operations": [
+        "resetMemberPassword",
+        "login",
+        "listPatients",
+        "changePassword"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-710",
+      "title": "单家庭归属",
+      "slice": "SLC-007",
+      "requirements": [
+        "RQ-017",
+        "RQ-002"
+      ],
+      "invariants": [
+        "INV-013"
+      ],
+      "kind": "negative",
+      "given": "服务器已有一个家庭；账号 M 是其成员；账号 R 曾被移除、当前没有有效资格",
+      "when": "管理员、M、R 分别创建家庭",
+      "then": "三次都是 409 STATE_CONFLICT，服务器仍只有一个家庭，三者都没有新的资格",
+      "operations": [
+        "createFamily"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-711",
+      "title": "手机号归一化与输入校验",
+      "slice": "SLC-007",
+      "requirements": [
+        "RQ-017"
+      ],
+      "invariants": [
+        "INV-015"
+      ],
+      "kind": "negative",
+      "given": "手机号 13800000000 的账号已注册",
+      "when": "用「+86 138-0000-0000」注册；用「12345」「23800000000」「abc」注册；密码分别用 7 个字符、129 个字符、全空格；称呼用空白",
+      "then": "第一种 409（与已注册的是同一账号）；其余都是 422 VALIDATION_FAILED 并带 violations，响应不回显密码；全都不建账号",
+      "operations": [
+        "registerAccount"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-712",
+      "title": "注册重试幂等",
+      "slice": "SLC-007",
+      "requirements": [
+        "RQ-017"
+      ],
+      "invariants": [
+        "INV-013"
+      ],
+      "kind": "positive",
+      "given": "全新服务器",
+      "when": "同一幂等键与同一请求体连续注册两次；再用同一幂等键换一个密码注册",
+      "then": "两次都 201 且 accountId 相同，第二次 Idempotency-Replayed=true 并返回一个可用的新令牌（不回放首次的令牌），账号数仍为 1；换请求体为 409 IDEMPOTENCY_CONFLICT",
+      "operations": [
+        "registerAccount"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-713",
+      "title": "运维重置密码脚本",
+      "slice": "SLC-007",
+      "requirements": [
+        "RQ-017"
+      ],
+      "invariants": [
+        "INV-016"
+      ],
+      "kind": "positive",
+      "given": "服务器上的数据库可以连接；管理员忘记了自己的密码",
+      "when": "在服务器上运行重置脚本，指定管理员手机号并输入新密码",
+      "then": "脚本只输出「已重置」与手机号，不回显密码；该账号此前的会话全部 401；用新密码登录 200 且 mustChangePassword=true",
+      "operations": [],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-714",
+      "title": "Android 登录与直接进入",
+      "slice": "SLC-007",
+      "requirements": [
+        "RQ-017",
+        "RQ-001"
+      ],
+      "invariants": [
+        "INV-008"
+      ],
+      "kind": "positive",
+      "given": "App 是全新安装（没有保存的会话）；成员 M 已被添加并注册",
+      "when": "打开 App；输入 M 的手机号与密码登录；完全关闭进程后重新打开",
+      "then": "首次打开显示登录页，没有服务地址、访问凭证或家庭 ID 的输入；登录后直接进入 M 的家庭档案页；重新打开时不出现登录页，直接进入家庭档案页",
+      "operations": [
+        "login",
+        "getCurrentAccount",
+        "listPatients"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-715",
+      "title": "Android 注册与首次建家",
+      "slice": "SLC-007",
+      "requirements": [
+        "RQ-017"
+      ],
+      "invariants": [
+        "INV-014"
+      ],
+      "kind": "positive",
+      "given": "App 没有保存的会话；场景一：服务器全新；场景二：服务器已有家庭且手机号 B 已被管理员添加",
+      "when": "在注册页填写手机号、密码（两次）与称呼并提交",
+      "then": "场景一：注册后进入一次性的创建家庭页，建家后进入家庭档案页；场景二：注册后直接进入家庭档案页；两次都不需要输入家庭 ID",
+      "operations": [
+        "registerAccount",
+        "createFamily",
+        "listPatients"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-716",
+      "title": "Android 会话失效回到登录页",
+      "slice": "SLC-007",
+      "requirements": [
+        "RQ-017"
+      ],
+      "invariants": [
+        "INV-016"
+      ],
+      "kind": "negative",
+      "given": "App 已登录并停在家庭档案页",
+      "when": "管理员重置了该成员的密码（或该会话被撤销），App 再发起任一请求",
+      "then": "收到 401 后清除本地保存的会话，回到登录页并提示「登录已失效，请重新登录」；不自动重试、不再显示家庭数据；重新登录后回到家庭档案页",
+      "operations": [
+        "listPatients",
+        "login"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-717",
+      "title": "Android 强制改密",
+      "slice": "SLC-007",
+      "requirements": [
+        "RQ-017"
+      ],
+      "invariants": [
+        "INV-016"
+      ],
+      "kind": "positive",
+      "given": "成员被管理员重置过密码",
+      "when": "用临时密码登录；尝试跳过改密",
+      "then": "登录后进入改密页，没有跳过入口，其他页面都进不去；两次输入一致且不少于 8 位后提交成功，直接进入家庭档案页",
+      "operations": [
+        "login",
+        "changePassword"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-718",
+      "title": "Android 成员管理",
+      "slice": "SLC-007",
+      "requirements": [
+        "RQ-002",
+        "RQ-017"
+      ],
+      "invariants": [
+        "INV-014"
+      ],
+      "kind": "positive",
+      "given": "管理员已登录",
+      "when": "打开成员管理，添加一个手机号；对某个成员选择移除；选择重置密码",
+      "then": "列表显示成员的称呼、手机号与角色，新号码显示为待注册；普通成员看不到成员管理入口；移除前出现确认对话框，确认后列表更新；重置密码要输入两遍新密码，成功后提示「请把新密码告诉成员，其登录后需先修改密码」",
+      "operations": [
+        "listMembers",
+        "addMember",
+        "removeMember",
+        "resetMemberPassword"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-719",
+      "title": "构建地址写死",
+      "slice": "SLC-007",
+      "requirements": [
+        "RQ-017"
+      ],
+      "invariants": [],
+      "kind": "boundary",
+      "given": "源码已检出，准备构建安装包",
+      "when": "不提供 FH_BASE_URL 构建；提供 http:// 加公网主机名构建；提供 https:// 地址构建",
+      "then": "前两种在配置期失败且不产生安装包；第三种成功，安装包里没有修改服务地址的入口；自动化测试运行器显式传入回环地址",
+      "operations": [],
       "status": "specified",
       "evidence": []
     }

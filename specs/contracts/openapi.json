@@ -1,9 +1,9 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "家庭病历管理 服务契约：SLC-001 家庭与患者、SLC-002 收纳识别核对，查档搜索与指标趋势（SLC-006）",
-    "version": "0.3.0",
-    "description": "已审规约基线（各切片的实现与证据状态以 specs/slices.json、specs/tasks.json 与 evidence/ 为准）。SLC-001：已认证账号创建家庭、创建患者、列出患者、读取患者。SLC-002：上传会话与原件保存、资料列表/详情/修改/回收站/恢复、识别任务、观察值确认/驳回/补录、重复候选与关联。认证由可信适配器输出内部 accountId；Bearer 仅为传输契约，不指定 JWT、短信、微信或供应商。识别与存储在契约层是端口，首版为确定性替身与本地适配器（DEC-012/013）。SLC-006：资料列表的关键词与日期搜索、患者指标分组与结果（散点不连线）、按账号各自保存的关注项；规约已细化，实现与证据以 tasks.json/evidence 为准。未实现登录、邀请、摘要提醒导出。规范关键词 MUST/必须为切片实现约束，不冒充已完成验收。"
+    "title": "家庭病历管理 服务契约：SLC-001 家庭与患者、SLC-002 收纳识别核对、SLC-006 查档搜索与指标趋势、SLC-007 账号登录与成员管理",
+    "version": "0.4.0",
+    "description": "已审规约基线（各切片的实现与证据状态以 specs/slices.json、specs/tasks.json 与 evidence/ 为准）。SLC-001：已认证账号创建家庭、创建患者、列出患者、读取患者。SLC-002：上传会话与原件保存、资料列表/详情/修改/回收站/恢复、识别任务、观察值确认/驳回/补录、重复候选与关联。认证：SLC-007 起由内置账号适配器按会话令牌的摘要查有效会话并映射内部 accountId（DEC-029/034）；Bearer 仅为传输契约，不是 JWT，不信任客户端自报身份。识别与存储在契约层是端口，首版为确定性替身与本地适配器（DEC-012/013）。SLC-006：资料列表的关键词与日期搜索、患者指标分组与结果（散点不连线）、按账号各自保存的关注项；规约已细化，实现与证据以 tasks.json/evidence 为准。SLC-007：手机号 + 密码的注册、登录、登出、修改密码，读取当前账号，管理员添加/移除成员与重置密码（DEC-028~037）；createFamily 增加单家庭前提。未实现摘要、提醒导出。规范关键词 MUST/必须为切片实现约束，不冒充已完成验收。"
   },
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
   "security": [
@@ -23,6 +23,10 @@
     {
       "name": "SLC-006",
       "description": "查档搜索、指标趋势与各自关注"
+    },
+    {
+      "name": "SLC-007",
+      "description": "手机号登录、直接进入与家庭成员管理（CHG-011）"
     }
   ],
   "paths": {
@@ -30,7 +34,7 @@
       "post": {
         "operationId": "createFamily",
         "summary": "创建家庭与首个管理员资格",
-        "description": "可信已认证账号可以创建家庭，无需已有家庭资格。Family 与当前账号 admin/active Membership 必须同事务创建；任一步失败不得留下孤立家庭。首个成功返回201；幂等重放必须重新验证会话，并检查已创建家庭的当前有效资格，资格被撤销后返回404，不能回放缓存。创建请求不接受 accountId、role、status 或 id 字段。",
+        "description": "可信已认证账号可以创建家庭，无需已有家庭资格。Family 与当前账号 admin/active Membership 必须同事务创建；任一步失败不得留下孤立家庭。首个成功返回201；幂等重放必须重新验证会话，并检查已创建家庭的当前有效资格，资格被撤销后返回404，不能回放缓存。创建请求不接受 accountId、role、status 或 id 字段。 【CHG-011】单家庭前提：服务器已有家庭（DEC-032），或调用账号已有有效家庭资格（DEC-030）时 409 STATE_CONFLICT，不建家庭、不建资格。",
         "tags": [
           "SLC-001"
         ],
@@ -41,7 +45,8 @@
         ],
         "x-invariants": [
           "INV-001",
-          "INV-008"
+          "INV-008",
+          "INV-013"
         ],
         "security": [
           {
@@ -124,7 +129,7 @@
             "$ref": "#/components/responses/NotFound"
           },
           "409": {
-            "$ref": "#/components/responses/IdempotencyConflict"
+            "$ref": "#/components/responses/WriteConflict"
           }
         },
         "requestBody": {
@@ -3389,6 +3394,1002 @@
           }
         }
       }
+    },
+    "/accounts/register": {
+      "post": {
+        "operationId": "registerAccount",
+        "summary": "以手机号和密码注册账号",
+        "description": "匿名入口（不需要 Bearer）。全新服务器上第一个注册的账号得到 canCreateFamily=true，用它创建家庭并成为管理员（DEC-032）；此后只有管理员用 addMember 添加过的手机号能注册，注册成功即成为该家庭 member/active，不用邀请码（DEC-031）。手机号归一化后已注册的为 409 STATE_CONFLICT。被拒的注册尝试（403、409）计入登录限流。同键同请求重放返回同一账号与一个新签发的会话令牌（Idempotency-Replayed=true），令牌不进幂等缓存。注册请求不接受 role、familyId、status 或 id 字段。",
+        "tags": [
+          "SLC-007"
+        ],
+        "x-slice": "SLC-007",
+        "x-requirements": [
+          "RQ-017"
+        ],
+        "x-invariants": [
+          "INV-013",
+          "INV-014",
+          "INV-015"
+        ],
+        "security": [
+          {}
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterCreate"
+              },
+              "examples": {
+                "normal": {
+                  "value": {
+                    "phone": "138 0000 0000",
+                    "password": "jia-li-2026",
+                    "displayName": "妈妈"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "已创建账号并签发会话。",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "禁止缓存账号、会话或家庭数据。",
+                "required": true
+              },
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+                "required": true
+              },
+              "Idempotency-Replayed": {
+                "schema": {
+                  "type": "boolean"
+                },
+                "description": "首个成功响应为 false，同键同请求重放为 true；重放保持原 HTTP 201 与同一对象 ID。",
+                "required": true
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionInfo"
+                },
+                "examples": {
+                  "firstAccount": {
+                    "value": {
+                      "account": {
+                        "id": "78c4b180-3d77-4287-b2c8-18c065736149",
+                        "phone": "13800000000",
+                        "displayName": "妈妈",
+                        "mustChangePassword": false,
+                        "createdAt": "2026-12-21T04:00:00Z"
+                      },
+                      "sessionToken": "k9Qx3mZtV7pL2wR8nYc4aJ6hD1fG0sS5eB3uTqXi_oM",
+                      "membership": null,
+                      "family": null,
+                      "canCreateFamily": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/WriteConflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/accounts/login": {
+      "post": {
+        "operationId": "login",
+        "summary": "以手机号和密码登录",
+        "description": "匿名入口（不需要 Bearer，也不要求 Idempotency-Key：响应丢失后重试只是多签发一个令牌）。手机号不存在与密码错误同为 401 UNAUTHENTICATED，不区分。登录与注册失败按手机号与来源 IP 限流（DEC-034），限流期间即使密码正确也 429。被管理员重置过密码的账号登录成功，account.mustChangePassword=true，客户端须先引导修改密码。",
+        "tags": [
+          "SLC-007"
+        ],
+        "x-slice": "SLC-007",
+        "x-requirements": [
+          "RQ-017"
+        ],
+        "x-invariants": [
+          "INV-015",
+          "INV-016"
+        ],
+        "security": [
+          {}
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginCreate"
+              },
+              "examples": {
+                "normal": {
+                  "value": {
+                    "phone": "+86 138 0000 0000",
+                    "password": "jia-li-2026"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "登录成功，签发会话。",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "禁止缓存账号、会话或家庭数据。",
+                "required": true
+              },
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+                "required": true
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionInfo"
+                },
+                "examples": {
+                  "member": {
+                    "value": {
+                      "account": {
+                        "id": "5f1f0f0e-9a0f-4a53-9e21-2c3b5a4d6e7f",
+                        "phone": "13900000000",
+                        "displayName": "爸爸",
+                        "mustChangePassword": false,
+                        "createdAt": "2026-12-21T04:00:00Z"
+                      },
+                      "sessionToken": "k9Qx3mZtV7pL2wR8nYc4aJ6hD1fG0sS5eB3uTqXi_oM",
+                      "membership": {
+                        "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                        "accountId": "5f1f0f0e-9a0f-4a53-9e21-2c3b5a4d6e7f",
+                        "role": "member",
+                        "status": "active",
+                        "version": 3
+                      },
+                      "family": {
+                        "id": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                        "displayName": "我们的家",
+                        "version": 1
+                      },
+                      "canCreateFamily": false
+                    }
+                  },
+                  "mustChangePassword": {
+                    "value": {
+                      "account": {
+                        "id": "5f1f0f0e-9a0f-4a53-9e21-2c3b5a4d6e7f",
+                        "phone": "13900000000",
+                        "displayName": "爸爸",
+                        "mustChangePassword": true,
+                        "createdAt": "2026-12-21T04:00:00Z"
+                      },
+                      "sessionToken": "k9Qx3mZtV7pL2wR8nYc4aJ6hD1fG0sS5eB3uTqXi_oM",
+                      "membership": {
+                        "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                        "accountId": "5f1f0f0e-9a0f-4a53-9e21-2c3b5a4d6e7f",
+                        "role": "member",
+                        "status": "active",
+                        "version": 3
+                      },
+                      "family": {
+                        "id": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                        "displayName": "我们的家",
+                        "version": 1
+                      },
+                      "canCreateFamily": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/accounts/session": {
+      "delete": {
+        "operationId": "logout",
+        "summary": "登出当前会话",
+        "description": "撤销发出本请求的会话令牌；同一账号在其他设备上的会话不受影响。令牌已失效时为 401。幂等：对同一令牌重复登出得到同样的 401，不会撤销别的会话。",
+        "tags": [
+          "SLC-007"
+        ],
+        "x-slice": "SLC-007",
+        "x-requirements": [
+          "RQ-017"
+        ],
+        "x-invariants": [
+          "INV-016"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "当前会话已撤销。",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "禁止缓存账号、会话或家庭数据。",
+                "required": true
+              },
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+                "required": true
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogoutAck"
+                },
+                "examples": {
+                  "success": {
+                    "value": {
+                      "ok": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/accounts/current": {
+      "get": {
+        "operationId": "getCurrentAccount",
+        "summary": "读取当前账号与家庭资格",
+        "description": "App 启动时用它核实已保存的会话（DEC-037）：200 且 membership 有效就直接进入家庭；401 则清除本地会话回到登录页。资格被移除后 membership 为 null。mustChangePassword=true 的会话也允许调用。",
+        "tags": [
+          "SLC-007"
+        ],
+        "x-slice": "SLC-007",
+        "x-requirements": [
+          "RQ-017"
+        ],
+        "x-invariants": [
+          "INV-008",
+          "INV-013",
+          "INV-016"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "当前账号与资格。",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "禁止缓存账号、会话或家庭数据。",
+                "required": true
+              },
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+                "required": true
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentAccount"
+                },
+                "examples": {
+                  "admin": {
+                    "value": {
+                      "account": {
+                        "id": "78c4b180-3d77-4287-b2c8-18c065736149",
+                        "phone": "13800000000",
+                        "displayName": "妈妈",
+                        "mustChangePassword": false,
+                        "createdAt": "2026-12-21T04:00:00Z"
+                      },
+                      "membership": {
+                        "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                        "accountId": "78c4b180-3d77-4287-b2c8-18c065736149",
+                        "role": "admin",
+                        "status": "active",
+                        "version": 1
+                      },
+                      "family": {
+                        "id": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                        "displayName": "我们的家",
+                        "version": 1
+                      },
+                      "canCreateFamily": false
+                    }
+                  },
+                  "notInFamily": {
+                    "value": {
+                      "account": {
+                        "id": "5f1f0f0e-9a0f-4a53-9e21-2c3b5a4d6e7f",
+                        "phone": "13900000000",
+                        "displayName": "爸爸",
+                        "mustChangePassword": false,
+                        "createdAt": "2026-12-21T04:00:00Z"
+                      },
+                      "membership": null,
+                      "family": null,
+                      "canCreateFamily": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/accounts/password": {
+      "put": {
+        "operationId": "changePassword",
+        "summary": "修改本人的密码",
+        "description": "必须给出当前密码：错误为 422 VALIDATION_FAILED（violations 指向 currentPassword），密码不变。成功后该账号此前的会话（包括本请求所用的）在同一事务里全部失效，响应里是新会话的令牌，客户端必须替换本地保存的令牌。新密码可与旧密码相同。mustChangePassword=true 的会话允许调用，成功后变为 false。",
+        "tags": [
+          "SLC-007"
+        ],
+        "x-slice": "SLC-007",
+        "x-requirements": [
+          "RQ-017"
+        ],
+        "x-invariants": [
+          "INV-015",
+          "INV-016"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordChange"
+              },
+              "examples": {
+                "normal": {
+                  "value": {
+                    "currentPassword": "jia-li-2026",
+                    "newPassword": "xin-mi-ma-2027"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "密码已修改，旧会话全部失效；这里是新会话。",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "禁止缓存账号、会话或家庭数据。",
+                "required": true
+              },
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+                "required": true
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionInfo"
+                },
+                "examples": {
+                  "success": {
+                    "value": {
+                      "account": {
+                        "id": "5f1f0f0e-9a0f-4a53-9e21-2c3b5a4d6e7f",
+                        "phone": "13900000000",
+                        "displayName": "爸爸",
+                        "mustChangePassword": false,
+                        "createdAt": "2026-12-21T04:00:00Z"
+                      },
+                      "sessionToken": "k9Qx3mZtV7pL2wR8nYc4aJ6hD1fG0sS5eB3uTqXi_oM",
+                      "membership": {
+                        "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                        "accountId": "5f1f0f0e-9a0f-4a53-9e21-2c3b5a4d6e7f",
+                        "role": "member",
+                        "status": "active",
+                        "version": 3
+                      },
+                      "family": {
+                        "id": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                        "displayName": "我们的家",
+                        "version": 1
+                      },
+                      "canCreateFamily": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/families/{familyId}/members": {
+      "get": {
+        "operationId": "listMembers",
+        "summary": "列出家庭成员与待注册手机号（仅管理员）",
+        "description": "只有该家庭的管理员可以调用：普通成员 403 FORBIDDEN，非成员或已移除的成员 404 NOT_FOUND。返回当前有效成员与管理员添加的待注册手机号，不含已移除成员。响应 no-store。",
+        "tags": [
+          "SLC-007"
+        ],
+        "x-slice": "SLC-007",
+        "x-requirements": [
+          "RQ-002"
+        ],
+        "x-invariants": [
+          "INV-001",
+          "INV-014"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FamilyId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成员与待注册项。",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "禁止缓存账号、会话或家庭数据。",
+                "required": true
+              },
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+                "required": true
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberList"
+                },
+                "examples": {
+                  "normal": {
+                    "value": {
+                      "items": [
+                        {
+                          "accountId": "78c4b180-3d77-4287-b2c8-18c065736149",
+                          "phone": "13800000000",
+                          "displayName": "妈妈",
+                          "role": "admin",
+                          "status": "active",
+                          "joinedAt": "2026-12-21T04:00:00Z"
+                        },
+                        {
+                          "accountId": "5f1f0f0e-9a0f-4a53-9e21-2c3b5a4d6e7f",
+                          "phone": "13900000000",
+                          "displayName": "爸爸",
+                          "role": "member",
+                          "status": "active",
+                          "joinedAt": "2026-12-21T04:10:00Z"
+                        },
+                        {
+                          "id": "0b7f2a1e-3b3a-4a3a-9d1e-6b6a5c4c3b2a",
+                          "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                          "phone": "13911112222",
+                          "status": "pending",
+                          "createdBy": "78c4b180-3d77-4287-b2c8-18c065736149",
+                          "createdAt": "2026-12-21T04:05:00Z"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "addMember",
+        "summary": "添加一个家庭成员的手机号（仅管理员）",
+        "description": "管理员为家庭添加手机号（DEC-031）。手机号尚未注册：得到一条待注册项（MemberInvite，status=pending），该手机号注册后直接成为本家庭 member/active；手机号已注册但没有有效资格（例如曾被移除）：直接恢复其 member/active 资格并返回 Member。已是本家庭有效成员的手机号 409 STATE_CONFLICT。普通成员 403 FORBIDDEN，非成员 404 NOT_FOUND。请求不接受 role、password、displayName。",
+        "tags": [
+          "SLC-007"
+        ],
+        "x-slice": "SLC-007",
+        "x-requirements": [
+          "RQ-002"
+        ],
+        "x-invariants": [
+          "INV-001",
+          "INV-008",
+          "INV-014"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FamilyId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberAdd"
+              },
+              "examples": {
+                "normal": {
+                  "value": {
+                    "phone": "139 1111 2222"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "已添加：待注册项或恢复的成员资格。",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "禁止缓存账号、会话或家庭数据。",
+                "required": true
+              },
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+                "required": true
+              },
+              "Idempotency-Replayed": {
+                "schema": {
+                  "type": "boolean"
+                },
+                "description": "首个成功响应为 false，同键同请求重放为 true；重放保持原 HTTP 201 与同一对象 ID。",
+                "required": true
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberOrInvite"
+                },
+                "examples": {
+                  "invite": {
+                    "value": {
+                      "id": "0b7f2a1e-3b3a-4a3a-9d1e-6b6a5c4c3b2a",
+                      "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                      "phone": "13911112222",
+                      "status": "pending",
+                      "createdBy": "78c4b180-3d77-4287-b2c8-18c065736149",
+                      "createdAt": "2026-12-21T04:05:00Z"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/WriteConflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/families/{familyId}/members/{memberRef}": {
+      "delete": {
+        "operationId": "removeMember",
+        "summary": "移除成员或撤销待注册项（仅管理员）",
+        "description": "memberRef 是成员的 accountId 或待注册项的 id。移除成员：资格变为 removed，该成员此前的会话不能再访问本家庭（既有请求按 404 处理，INV-008）；账号与个人关注项保留，手机号可被再次添加。撤销待注册项：该手机号之后不能再用以注册。唯一的管理员不能移除自己：409 STATE_CONFLICT。普通成员 403 FORBIDDEN，目标不属于本家庭 404 NOT_FOUND。成功返回移除后的成员列表。",
+        "tags": [
+          "SLC-007"
+        ],
+        "x-slice": "SLC-007",
+        "x-requirements": [
+          "RQ-002"
+        ],
+        "x-invariants": [
+          "INV-001",
+          "INV-008",
+          "INV-013"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FamilyId"
+          },
+          {
+            "$ref": "#/components/parameters/MemberRef"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "已移除，返回剩余成员与待注册项。",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "禁止缓存账号、会话或家庭数据。",
+                "required": true
+              },
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+                "required": true
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberList"
+                },
+                "examples": {
+                  "normal": {
+                    "value": {
+                      "items": [
+                        {
+                          "accountId": "78c4b180-3d77-4287-b2c8-18c065736149",
+                          "phone": "13800000000",
+                          "displayName": "妈妈",
+                          "role": "admin",
+                          "status": "active",
+                          "joinedAt": "2026-12-21T04:00:00Z"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/StateConflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/families/{familyId}/members/{accountId}/password": {
+      "put": {
+        "operationId": "resetMemberPassword",
+        "summary": "为成员设置新密码（仅管理员）",
+        "description": "忘记密码的兜底（DEC-033）：管理员为成员设置一个新密码。成功后该成员此前的会话全部失效，下次登录 mustChangePassword=true，修改密码之前只能调用 getCurrentAccount、changePassword、logout。目标不是本家庭当前有效成员 404；普通成员 403；管理员对自己调用按 422 VALIDATION_FAILED（本人修改密码用 changePassword）。请求只有 newPassword。",
+        "tags": [
+          "SLC-007"
+        ],
+        "x-slice": "SLC-007",
+        "x-requirements": [
+          "RQ-017"
+        ],
+        "x-invariants": [
+          "INV-001",
+          "INV-014",
+          "INV-016"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/FamilyId"
+          },
+          {
+            "$ref": "#/components/parameters/AccountId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordReset"
+              },
+              "examples": {
+                "normal": {
+                  "value": {
+                    "newPassword": "lin-shi-mi-ma"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "已重置，成员旧会话全部失效。",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "禁止缓存账号、会话或家庭数据。",
+                "required": true
+              },
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+                "required": true
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Member"
+                },
+                "examples": {
+                  "success": {
+                    "value": {
+                      "accountId": "5f1f0f0e-9a0f-4a53-9e21-2c3b5a4d6e7f",
+                      "phone": "13900000000",
+                      "displayName": "爸爸",
+                      "role": "member",
+                      "status": "active",
+                      "joinedAt": "2026-12-21T04:10:00Z"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3396,7 +4397,7 @@
       "bearerAuth": {
         "type": "http",
         "scheme": "bearer",
-        "description": "不透明访问凭证；由可信认证适配器校验有效性、过期及撤销，并映射内部 accountId。不得信任客户端 X-Account-Id / X-Family-Id 等自报身份。真实供应商尚待决策。"
+        "description": "会话令牌（不透明，43 字符 base64url）：由 registerAccount、login、changePassword 签发（DEC-029）；服务端按 SHA-256 摘要查有效会话并映射内部 accountId，登出、修改或重置密码后失效。不得信任客户端 X-Account-Id / X-Family-Id 等自报身份。"
       }
     },
     "parameters": {
@@ -3668,6 +4669,28 @@
           "format": "uuid"
         },
         "example": "5f6a7b8c-9d0e-4f1a-2b3c-4d5e6f7a8b9c"
+      },
+      "AccountId": {
+        "name": "accountId",
+        "in": "path",
+        "required": true,
+        "description": "成员的账号 ID（listMembers 返回的 accountId）。必须是该家庭当前有效成员，否则 404。",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "example": "5f1f0f0e-9a0f-4a53-9e21-2c3b5a4d6e7f"
+      },
+      "MemberRef": {
+        "name": "memberRef",
+        "in": "path",
+        "required": true,
+        "description": "成员的 accountId，或待注册项的 id。不属于该家庭（含已移除的成员）一律 404。",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "example": "5f1f0f0e-9a0f-4a53-9e21-2c3b5a4d6e7f"
       }
     },
     "schemas": {
@@ -3963,7 +4986,11 @@
               "SERVICE_UNAVAILABLE",
               "PAYLOAD_TOO_LARGE",
               "VERSION_CONFLICT",
-              "STATE_CONFLICT"
+              "STATE_CONFLICT",
+              "FORBIDDEN",
+              "REGISTRATION_CLOSED",
+              "PASSWORD_CHANGE_REQUIRED",
+              "RATE_LIMITED"
             ]
           },
           "message": {
@@ -7341,6 +8368,588 @@
             ]
           }
         ]
+      },
+      "Account": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "登录账号（DEC-029）。以归一化后的手机号唯一标识；密码与令牌不出现在本对象里。",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "phone": {
+            "type": "string",
+            "pattern": "^1\\d{10}$",
+            "description": "归一化后的中国大陆手机号（DEC-035）：去掉 +86/86 前缀、空格与连字符后的 11 位数字。"
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "\\S",
+            "description": "称呼：1~80 个码点且含非空白字符。供管理员在成员列表里辨认成员；可在注册后修改。"
+          },
+          "mustChangePassword": {
+            "type": "boolean",
+            "description": "true 表示管理员或运维脚本重置过密码：修改密码之前，该账号的会话只能调用 getCurrentAccount、changePassword、logout，其余操作 403 PASSWORD_CHANGE_REQUIRED。"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "phone",
+          "displayName",
+          "mustChangePassword",
+          "createdAt"
+        ],
+        "examples": [
+          {
+            "id": "78c4b180-3d77-4287-b2c8-18c065736149",
+            "phone": "13800000000",
+            "displayName": "妈妈",
+            "mustChangePassword": false,
+            "createdAt": "2026-12-21T04:00:00Z"
+          }
+        ]
+      },
+      "SessionInfo": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "注册、登录、修改密码成功后的返回：账号、新签发的会话令牌与当前资格。",
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/Account"
+          },
+          "sessionToken": {
+            "type": "string",
+            "minLength": 43,
+            "maxLength": 43,
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "description": "会话令牌：32 字节密码学随机数的 base64url（43 字符）。只在 registerAccount、login、changePassword 的响应里出现一次；服务端只保存其 SHA-256 摘要（DEC-034），其他响应都不返回令牌。"
+          },
+          "membership": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Membership"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "调用账号当前的家庭资格（DEC-030：最多一份）；没有有效资格（从未加入或已被移除）时为 null。"
+          },
+          "family": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Family"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "membership 对应的家庭；membership 为 null 时也为 null。"
+          },
+          "canCreateFamily": {
+            "type": "boolean",
+            "description": "true 当且仅当服务器上还没有任何家庭（DEC-032）：此时没有资格的账号可以调用 createFamily 一次并成为管理员。"
+          }
+        },
+        "required": [
+          "account",
+          "sessionToken",
+          "membership",
+          "family",
+          "canCreateFamily"
+        ],
+        "examples": [
+          {
+            "account": {
+              "id": "78c4b180-3d77-4287-b2c8-18c065736149",
+              "phone": "13800000000",
+              "displayName": "妈妈",
+              "mustChangePassword": false,
+              "createdAt": "2026-12-21T04:00:00Z"
+            },
+            "sessionToken": "k9Qx3mZtV7pL2wR8nYc4aJ6hD1fG0sS5eB3uTqXi_oM",
+            "membership": null,
+            "family": null,
+            "canCreateFamily": true
+          }
+        ]
+      },
+      "CurrentAccount": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "当前会话的账号与资格；不含令牌。",
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/Account"
+          },
+          "membership": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Membership"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "调用账号当前的家庭资格（DEC-030：最多一份）；没有有效资格（从未加入或已被移除）时为 null。"
+          },
+          "family": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Family"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "membership 对应的家庭；membership 为 null 时也为 null。"
+          },
+          "canCreateFamily": {
+            "type": "boolean",
+            "description": "true 当且仅当服务器上还没有任何家庭（DEC-032）：此时没有资格的账号可以调用 createFamily 一次并成为管理员。"
+          }
+        },
+        "required": [
+          "account",
+          "membership",
+          "family",
+          "canCreateFamily"
+        ],
+        "examples": [
+          {
+            "account": {
+              "id": "78c4b180-3d77-4287-b2c8-18c065736149",
+              "phone": "13800000000",
+              "displayName": "妈妈",
+              "mustChangePassword": false,
+              "createdAt": "2026-12-21T04:00:00Z"
+            },
+            "membership": {
+              "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+              "accountId": "78c4b180-3d77-4287-b2c8-18c065736149",
+              "role": "admin",
+              "status": "active",
+              "version": 1
+            },
+            "family": {
+              "id": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+              "displayName": "我们的家",
+              "version": 1
+            },
+            "canCreateFamily": false
+          }
+        ]
+      },
+      "RegisterCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "注册请求（DEC-029/031/032/035）。只有服务器上的首个账号，或已被管理员添加的手机号可以注册。",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "中国大陆手机号，可带 +86/86 前缀、空格或连字符；服务端归一化（DEC-035），归一化后不匹配 ^1\\d{10}$ 为 422。"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "\\S",
+            "description": "新密码：8~128 个码点且不得全是空白；服务端不截断、不改写、不做复杂度要求（DEC-034/035）。"
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "\\S",
+            "description": "称呼：1~80 个码点且含非空白字符。供管理员在成员列表里辨认成员；可在注册后修改。"
+          }
+        },
+        "required": [
+          "phone",
+          "password",
+          "displayName"
+        ],
+        "examples": [
+          {
+            "phone": "138 0000 0000",
+            "password": "jia-li-2026",
+            "displayName": "妈妈"
+          }
+        ]
+      },
+      "LoginCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "phone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "中国大陆手机号，可带 +86/86 前缀、空格或连字符；服务端归一化（DEC-035），归一化后不匹配 ^1\\d{10}$ 为 422。"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "调用方声称的密码；错误时 401，不区分账号不存在。"
+          }
+        },
+        "required": [
+          "phone",
+          "password"
+        ],
+        "examples": [
+          {
+            "phone": "+86 138 0000 0000",
+            "password": "jia-li-2026"
+          }
+        ]
+      },
+      "PasswordChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "本人修改密码：必须给出当前密码。成功后该账号此前的会话（包括发出本请求的会话）全部失效，响应里是新会话的令牌。",
+        "properties": {
+          "currentPassword": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "调用方声称的密码；错误时 401，不区分账号不存在。"
+          },
+          "newPassword": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "\\S",
+            "description": "新密码：8~128 个码点且不得全是空白；服务端不截断、不改写、不做复杂度要求（DEC-034/035）。"
+          }
+        },
+        "required": [
+          "currentPassword",
+          "newPassword"
+        ],
+        "examples": [
+          {
+            "currentPassword": "jia-li-2026",
+            "newPassword": "xin-mi-ma-2027"
+          }
+        ]
+      },
+      "PasswordReset": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "管理员为成员设置的新密码（DEC-033）。成功后该成员此前的会话全部失效，下次登录必须先修改密码。",
+        "properties": {
+          "newPassword": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "\\S",
+            "description": "新密码：8~128 个码点且不得全是空白；服务端不截断、不改写、不做复杂度要求（DEC-034/035）。"
+          }
+        },
+        "required": [
+          "newPassword"
+        ],
+        "examples": [
+          {
+            "newPassword": "lin-shi-mi-ma"
+          }
+        ]
+      },
+      "Member": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "家庭的当前成员（已注册且资格有效）。",
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "phone": {
+            "type": "string",
+            "pattern": "^1\\d{10}$",
+            "description": "归一化后的中国大陆手机号（DEC-035）：去掉 +86/86 前缀、空格与连字符后的 11 位数字。"
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "\\S",
+            "description": "称呼：1~80 个码点且含非空白字符。供管理员在成员列表里辨认成员；可在注册后修改。"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "member"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active"
+            ]
+          },
+          "joinedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "accountId",
+          "phone",
+          "displayName",
+          "role",
+          "status",
+          "joinedAt"
+        ],
+        "examples": [
+          {
+            "accountId": "5f1f0f0e-9a0f-4a53-9e21-2c3b5a4d6e7f",
+            "phone": "13900000000",
+            "displayName": "爸爸",
+            "role": "member",
+            "status": "active",
+            "joinedAt": "2026-12-21T04:10:00Z"
+          }
+        ]
+      },
+      "MemberInvite": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "管理员添加、尚未注册的手机号（DEC-031）。该手机号注册后即成为本家庭成员，待注册项随之消失。",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "familyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "phone": {
+            "type": "string",
+            "pattern": "^1\\d{10}$",
+            "description": "归一化后的中国大陆手机号（DEC-035）：去掉 +86/86 前缀、空格与连字符后的 11 位数字。"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending"
+            ]
+          },
+          "createdBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "familyId",
+          "phone",
+          "status",
+          "createdBy",
+          "createdAt"
+        ],
+        "examples": [
+          {
+            "id": "0b7f2a1e-3b3a-4a3a-9d1e-6b6a5c4c3b2a",
+            "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+            "phone": "13911112222",
+            "status": "pending",
+            "createdBy": "78c4b180-3d77-4287-b2c8-18c065736149",
+            "createdAt": "2026-12-21T04:05:00Z"
+          }
+        ]
+      },
+      "MemberList": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "成员列表（仅管理员）。成员按加入时间升序在前，待注册项按创建时间升序在后；已移除的成员不在列表里。",
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/Member"
+                },
+                {
+                  "$ref": "#/components/schemas/MemberInvite"
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "examples": [
+          {
+            "items": [
+              {
+                "accountId": "5f1f0f0e-9a0f-4a53-9e21-2c3b5a4d6e7f",
+                "phone": "13900000000",
+                "displayName": "爸爸",
+                "role": "admin",
+                "status": "active",
+                "joinedAt": "2026-12-21T04:10:00Z"
+              },
+              {
+                "accountId": "5f1f0f0e-9a0f-4a53-9e21-2c3b5a4d6e7f",
+                "phone": "13900000000",
+                "displayName": "爸爸",
+                "role": "member",
+                "status": "active",
+                "joinedAt": "2026-12-21T04:10:00Z"
+              },
+              {
+                "id": "0b7f2a1e-3b3a-4a3a-9d1e-6b6a5c4c3b2a",
+                "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                "phone": "13911112222",
+                "status": "pending",
+                "createdBy": "78c4b180-3d77-4287-b2c8-18c065736149",
+                "createdAt": "2026-12-21T04:05:00Z"
+              }
+            ]
+          }
+        ]
+      },
+      "MemberAdd": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "添加成员：只给手机号，不给角色或密码（DEC-031）。手机号尚未注册时得到待注册项；已注册（例如曾被移除的成员）时直接恢复其成员资格。",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "中国大陆手机号，可带 +86/86 前缀、空格或连字符；服务端归一化（DEC-035），归一化后不匹配 ^1\\d{10}$ 为 422。"
+          }
+        },
+        "required": [
+          "phone"
+        ],
+        "examples": [
+          {
+            "phone": "139 1111 2222"
+          }
+        ]
+      },
+      "MemberOrInvite": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "addMember 的结果：手机号已注册时是 Member（全部成员字段），未注册时是 MemberInvite（待注册项字段）；两者由 status 区分（active / pending）。",
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "phone": {
+            "type": "string",
+            "pattern": "^1\\d{10}$",
+            "description": "归一化后的中国大陆手机号（DEC-035）：去掉 +86/86 前缀、空格与连字符后的 11 位数字。"
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "\\S",
+            "description": "称呼：1~80 个码点且含非空白字符。供管理员在成员列表里辨认成员；可在注册后修改。"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "member"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "pending"
+            ]
+          },
+          "joinedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "familyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "phone",
+          "status"
+        ],
+        "examples": [
+          {
+            "accountId": "5f1f0f0e-9a0f-4a53-9e21-2c3b5a4d6e7f",
+            "phone": "13900000000",
+            "displayName": "爸爸",
+            "role": "member",
+            "status": "active",
+            "joinedAt": "2026-12-21T04:10:00Z"
+          },
+          {
+            "id": "0b7f2a1e-3b3a-4a3a-9d1e-6b6a5c4c3b2a",
+            "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+            "phone": "13911112222",
+            "status": "pending",
+            "createdBy": "78c4b180-3d77-4287-b2c8-18c065736149",
+            "createdAt": "2026-12-21T04:05:00Z"
+          }
+        ]
+      },
+      "LogoutAck": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ],
+            "description": "恒为 true。"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "examples": [
+          {
+            "ok": true
+          }
+        ]
       }
     },
     "responses": {
@@ -7383,7 +8992,7 @@
         }
       },
       "Unauthenticated": {
-        "description": "401 没有有效认证。可信认证适配器验证失败、过期或已撤销的会话均返回此响应；不尝试按对象标识查询业务数据。",
+        "description": "401 没有有效认证。会话令牌缺失、不存在或已被撤销（登出、修改或重置密码）均返回此响应（登录入口的手机号不存在或密码错误也用它，不区分）；不尝试按对象标识查询业务数据。",
         "headers": {
           "Cache-Control": {
             "schema": {
@@ -7850,6 +9459,108 @@
             }
           }
         }
+      },
+      "Forbidden": {
+        "description": "403 已认证但不被允许：FORBIDDEN（该操作需要家庭管理员，或本人必须先修改密码以外的情形）、REGISTRATION_CLOSED（该手机号未被管理员添加，且服务器已不是只有首个账号的初始状态）、PASSWORD_CHANGE_REQUIRED（管理员或运维脚本重置过密码，须先修改密码）。都不写入、不回显请求正文。",
+        "headers": {
+          "Cache-Control": {
+            "schema": {
+              "type": "string",
+              "const": "no-store"
+            },
+            "description": "禁止缓存账号、会话或家庭数据。",
+            "required": true
+          },
+          "X-Request-Id": {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+            "required": true
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "examples": {
+              "forbidden": {
+                "summary": "FORBIDDEN",
+                "value": {
+                  "code": "FORBIDDEN",
+                  "message": "只有家庭管理员可以管理成员。",
+                  "requestId": "req-example-001"
+                }
+              },
+              "registrationClosed": {
+                "summary": "REGISTRATION_CLOSED",
+                "value": {
+                  "code": "REGISTRATION_CLOSED",
+                  "message": "这个手机号还不能注册，请联系管理员添加。",
+                  "requestId": "req-example-001"
+                }
+              },
+              "passwordChangeRequired": {
+                "summary": "PASSWORD_CHANGE_REQUIRED",
+                "value": {
+                  "code": "PASSWORD_CHANGE_REQUIRED",
+                  "message": "请先修改密码。",
+                  "requestId": "req-example-001"
+                }
+              }
+            }
+          }
+        }
+      },
+      "RateLimited": {
+        "description": "429 同一手机号 10 分钟内 5 次、或同一来源 IP 10 分钟内 30 次登录失败（401）或注册被拒（403/409）之后的响应：RATE_LIMITED，Retry-After 给出距窗口结束的秒数；即使密码正确也不发令牌、不写入（DEC-034）。",
+        "headers": {
+          "Cache-Control": {
+            "schema": {
+              "type": "string",
+              "const": "no-store"
+            },
+            "description": "禁止缓存账号、会话或家庭数据。",
+            "required": true
+          },
+          "X-Request-Id": {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
+            "required": true
+          },
+          "Retry-After": {
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "距限流窗口结束的秒数。",
+            "required": true
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "examples": {
+              "default": {
+                "summary": "RATE_LIMITED",
+                "value": {
+                  "code": "RATE_LIMITED",
+                  "message": "尝试次数过多，请稍后再试。",
+                  "requestId": "req-example-001"
+                }
+              }
+            }
+          }
+        }
       }
     }
   },
@@ -7865,11 +9576,19 @@
     "differentPayload": "409 IDEMPOTENCY_CONFLICT",
     "concurrentSamePayload": "409 IDEMPOTENCY_IN_PROGRESS with Retry-After or replay committed response",
     "retention": "不得在关联资源生命周期内复用已成功绑定的键；后续删除/账户关闭切片必须定义墓碑及清理规则，不能静默允许重复创建。",
-    "deletion": "SLC-002 起资料软删除 30 天后清除（DEC-017）。资料级幂等键记录随资料清除一并清除，墓碑只留键与请求指纹、不保留响应载荷；清除后同键请求按资源不存在 404 处理，不得重新创建。上传会话级键记录随会话过期后 30 天清除。"
+    "deletion": "SLC-002 起资料软删除 30 天后清除（DEC-017）。资料级幂等键记录随资料清除一并清除，墓碑只留键与请求指纹、不保留响应载荷；清除后同键请求按资源不存在 404 处理，不得重新创建。上传会话级键记录随会话过期后 30 天清除。",
+    "anonymousCreate": "registerAccount 没有已认证账号：作用域为 operationId + 键本身（键在全局命名空间，16~128 字符、须随机）。重放返回同一 accountId 与一个新签发的会话令牌（Idempotency-Replayed=true）；令牌不进幂等缓存。",
+    "exempt": [
+      {
+        "operationId": "login",
+        "reason": "登录入口没有已认证账号，幂等作用域无从建立；响应丢失后的重试只是多签发一个令牌，不产生需要保持同一性的对象，故不要求 Idempotency-Key（CHG-011）。"
+      }
+    ]
   },
   "x-slices": [
     "SLC-001",
     "SLC-002",
-    "SLC-006"
+    "SLC-006",
+    "SLC-007"
   ]
 }

@@ -101,6 +101,33 @@ class SpecificationChecks(unittest.TestCase):
         self.change('specs/contracts/openapi.json', lambda d: d['paths']['/families']['post'].update({'security':[]}))
         self.reject('意外允许匿名')
 
+    def test_idempotency_exemption_is_narrow(self):
+        # CHG-011：豁免清单只放行显式匿名、不创建资源、写明理由的登录入口；其余 POST 仍须带幂等键。
+        login = lambda d: d['paths']['/accounts/login']['post']
+        exempt = lambda entries: self.change('specs/contracts/openapi.json', lambda d: d['x-idempotency'].update({'exempt': entries}))
+        exempt([])
+        self.reject('login 缺幂等键')
+        exempt([{'operationId': 'login', 'reason': '没有已认证账号'}])
+        self.change('specs/contracts/openapi.json', lambda d: login(d).update({'security': [{'bearerAuth': []}]}))
+        self.reject('login 幂等豁免只允许显式匿名入口')
+        self.change('specs/contracts/openapi.json', lambda d: login(d).update({'security': [{}]}))
+        self.change('specs/contracts/openapi.json', lambda d: login(d)['responses'].update({'201': dict(login(d)['responses']['200'])}))
+        self.reject('login 幂等豁免的操作不得创建资源')
+        self.change('specs/contracts/openapi.json', lambda d: login(d)['responses'].pop('201'))
+        exempt([{'operationId': 'login', 'reason': ' '}])
+        self.reject('login 幂等豁免缺理由')
+        exempt([{'operationId': 'nope', 'reason': 'x'}])
+        self.reject('幂等豁免清单引用了不存在的操作: nope')
+
+    def test_anonymous_entry_is_post_only(self):
+        self.change('specs/contracts/openapi.json', lambda d: d['paths']['/accounts/current']['get'].update({'security': [{}]}))
+        self.reject('getCurrentAccount 匿名入口只能是 POST')
+
+    def test_anonymous_create_needs_forbidden_and_rate_limited(self):
+        # 注册入口没有 401/404 可言，改须声明 403 与 429。
+        self.change('specs/contracts/openapi.json', lambda d: d['paths']['/accounts/register']['post']['responses'].pop('429'))
+        self.reject('registerAccount 缺必要响应')
+
     def test_invalid_example(self):
         self.change('specs/contracts/openapi.json', lambda d: d['components']['schemas']['PatientCreate']['examples'].append({'displayName':'小禾','birthDate':'2026-02-30'}))
         self.reject('示例format不符')

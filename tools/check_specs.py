@@ -199,6 +199,10 @@ def validate(root):
                 errors.append(f'断开的契约引用: {node["$ref"]}: {e}')
     if any('契约引用' in e for e in errors):
         return errors
+    # CHG-011：没有已认证账号、也不创建资源的入口（登录）可以豁免幂等键；豁免清单的每一项都在下面的循环里逐条核对
+    exempt = {}
+    for entry in api.get('x-idempotency', {}).get('exempt', []):
+        exempt[entry.get('operationId') if isinstance(entry, dict) else None] = entry
     for path, item in api.get('paths', {}).items():
         for method, op in item.items():
             if method not in methods:
@@ -209,20 +213,31 @@ def validate(root):
             refs(op.get('x-requirements', []), rq, id, 'x-requirements')
             refs(op.get('x-invariants', []), inv, id, 'x-invariants')
             check(bool(op.get('x-requirements')), f'{id} 无需求映射')
+            # security 恰为 [{}]（空的安全要求）是显式匿名入口；只允许出现在没有已认证账号的 POST 上
+            anonymous = op.get('security', api.get('security')) == [{}]
             check(bool(op.get('security', api.get('security'))), f'{id} 意外允许匿名访问')
+            check(not anonymous or method == 'post', f'{id} 匿名入口只能是 POST')
             params = [deref(p) for p in item.get('parameters', []) + op.get('parameters', [])]
             for name in re.findall(r'\{([^}]+)\}', path):
                 check(any(p.get('name') == name and p.get('in') == 'path' and p.get('required') for p in params), f'{id} 缺路径参数 {name}')
-            # POST 至少声明 200/201/202 之一（创建类为 201；恢复/确认等不建新资源的为 200；异步受理可为 202），且必须有 409 与幂等键
+            # POST 至少声明 200/201/202 之一（创建类为 201；恢复/确认等不建新资源的为 200；异步受理可为 202），且必须有 409 与幂等键。
+            # 匿名的创建入口（注册）没有 401/404 可言，改为必须声明 403 与 429；匿名的非创建入口（登录）按豁免清单处理。
             if method == 'post':
                 check(any(c in op.get('responses', {}) for c in ('200', '201', '202')), f'{id} 缺 2xx 成功响应')
-                required_codes = {'401', '404', '422', '503', '409'}
+                if id in exempt:
+                    check(anonymous, f'{id} 幂等豁免只允许显式匿名入口')
+                    check('201' not in op.get('responses', {}), f'{id} 幂等豁免的操作不得创建资源')
+                    check(bool(str(exempt[id].get('reason', '')).strip()), f'{id} 幂等豁免缺理由')
+                    required_codes = {'200', '401', '422', '429', '503'}
+                else:
+                    check(any(p.get('name') == 'Idempotency-Key' and p.get('required') for p in params), f'{id} 缺幂等键')
+                    required_codes = {'403', '409', '422', '429', '503'} if anonymous else {'401', '404', '422', '503', '409'}
             else:
                 required_codes = {'401', '404', '422', '503', '200'}
-            if method == 'post':
-                check(any(p.get('name') == 'Idempotency-Key' and p.get('required') for p in params), f'{id} 缺幂等键')
             check(required_codes.issubset(op.get('responses', {})), f'{id} 缺必要响应')
             check(any(id in c.get('operations', []) for c in scenarios), f'{id} 无验收场景')
+    for exempt_id in sorted(set(exempt) - set(operations)):
+        errors.append(f'幂等豁免清单引用了不存在的操作: {exempt_id}')
     # Validate only the schema vocabulary used in this baseline. No claim of full OAS validation.
     def sample(schema, value, where):
         schema = deref(schema)

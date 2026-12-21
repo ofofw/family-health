@@ -169,7 +169,8 @@
         "AC-501",
         "AC-403",
         "AC-404",
-        "AC-405"
+        "AC-405",
+        "AC-406"
       ],
       "blocking_decisions": []
     },
@@ -225,6 +226,58 @@
       "blocking_decisions": [],
       "path": "specs/slices/006-search-and-trends.md",
       "review": "reviews/006-slice-readiness.json"
+    },
+    {
+      "id": "SLC-007",
+      "title": "账号登录与直接进入",
+      "status": "specified",
+      "path": "specs/slices/007-accounts-and-direct-entry.md",
+      "requirements": [
+        "RQ-017",
+        "RQ-002"
+      ],
+      "invariants": [
+        "INV-001",
+        "INV-008",
+        "INV-013",
+        "INV-014",
+        "INV-015",
+        "INV-016"
+      ],
+      "operations": [
+        "registerAccount",
+        "login",
+        "logout",
+        "getCurrentAccount",
+        "changePassword",
+        "listMembers",
+        "addMember",
+        "removeMember",
+        "resetMemberPassword",
+        "createFamily"
+      ],
+      "cases": [
+        "AC-701",
+        "AC-702",
+        "AC-703",
+        "AC-704",
+        "AC-705",
+        "AC-706",
+        "AC-707",
+        "AC-708",
+        "AC-709",
+        "AC-710",
+        "AC-711",
+        "AC-712",
+        "AC-713",
+        "AC-714",
+        "AC-715",
+        "AC-716",
+        "AC-717",
+        "AC-718",
+        "AC-719"
+      ],
+      "blocking_decisions": []
     }
   ]
 }

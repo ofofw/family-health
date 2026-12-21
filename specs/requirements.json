@@ -1,5 +1,5 @@
 {
-  "version": "0.1.0",
+  "version": "0.2.0",
   "requirements": [
     {
       "id": "RQ-001",
@@ -137,6 +137,14 @@
       "status": "confirmed",
       "source": "用户明确：这是个纯AI编码的项目，这个项目以规约驱动的编码范式进行，还需要做好规约建设。",
       "statement": "规约先于业务实现；实现、测试、审查及证据可追溯，不伪报完成。"
+    },
+    {
+      "id": "RQ-017",
+      "title": "打开即用：手机号登录，直接进入自己的家庭",
+      "origin": "user_confirmed",
+      "status": "confirmed",
+      "source": "用户 2026-12-19：「APP不要选择环境连接，直接进入APP」「1、写死在安装包里」；2026-12-21 12:14:22：「测试包也是指向这台服务器，我本机没有测试环境，不需要家庭邀请码，流程要尽量简化，首次使用，使用账号密码注册登录。一个手机号属于一个家庭，跟手机设备没关系」",
+      "statement": "App 打开即进入，不选择环境、不填写服务地址或家庭 ID；首次使用以手机号和密码注册，之后直接进入自己的家庭；一个手机号属于一个家庭，与设备无关。"
     }
   ],
   "invariants": [
@@ -255,6 +263,44 @@
         "RQ-016"
       ],
       "status": "adopted_constraint"
+    },
+    {
+      "id": "INV-013",
+      "title": "单家庭归属",
+      "status": "adopted_constraint",
+      "requirements": [
+        "RQ-002",
+        "RQ-017"
+      ],
+      "statement": "一个账号最多一份有效家庭资格；一台服务器只建一个家庭。"
+    },
+    {
+      "id": "INV-014",
+      "title": "注册与成员管理受控",
+      "status": "adopted_constraint",
+      "requirements": [
+        "RQ-002",
+        "RQ-017"
+      ],
+      "statement": "只有服务器上的首个账号、或管理员添加过的手机号才能注册；成员的添加、移除与密码重置只由该家庭的管理员执行。"
+    },
+    {
+      "id": "INV-015",
+      "title": "凭证不外泄",
+      "status": "adopted_constraint",
+      "requirements": [
+        "RQ-017"
+      ],
+      "statement": "密码只以不可逆哈希保存，会话令牌只以摘要保存；二者的明文不出现在日志、幂等缓存与错误响应里，客户端只把它保存在系统密钥库加密的私有存储里。"
+    },
+    {
+      "id": "INV-016",
+      "title": "会话可撤销",
+      "status": "adopted_constraint",
+      "requirements": [
+        "RQ-017"
+      ],
+      "statement": "登出、修改或重置密码后，该账号此前的会话令牌全部失效。"
     }
   ]
 }
