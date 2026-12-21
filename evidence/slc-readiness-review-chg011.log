@@ -1,0 +1,23 @@
+=== 独立就绪审查命令留档（reviews/015，HEAD 8dafa26）===
+2026-12-21T12:54:53Z
+
+--- git rev-parse HEAD / status ---
+8dafa2685e655585143d919f49f9a29be929d98d
+?? evidence/slc-readiness-review-chg011.log
+?? reviews/015-slc007-readiness.md
+
+--- python3 tools/check_specs.py（FAIL 分类计数）---
+64
+     58 FAIL: T 证据规约快照过期
+      3 FAIL: S 任务定义已变化，就绪审查过期
+      3 FAIL: S ready审查缺失或过期
+
+--- --digest / --task-digest ---
+f3a847c04aa52d39ca487e4edd0b27d479e37baa6b98c472de98d79282aed7da
+47e1b2d70e3aa8eabf6be5c3c3b6ab6a1b8669f6c870c1b4433737ce12ab7029
+
+--- 自测点名子集 ---
+----------------------------------------------------------------------
+Ran 6 tests in 179.360s
+
+OK
