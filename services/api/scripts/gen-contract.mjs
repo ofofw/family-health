@@ -42,9 +42,16 @@ for (const [path, item] of Object.entries(doc.paths)) {
         schema: r.content?.['application/json']?.schema ? deref(r.content['application/json'].schema) : null,
       };
     }
+    // 匿名入口（security: [{}]）：不需要 Bearer，也不要求 Idempotency-Key（检查器保证它登记在 x-idempotency.exempt）。
+    // 只接受两种形状：恰为全局认证要求（含缺省继承）或恰为 [{}]；OR 写法、空数组等一律生成失败，不猜测其语义（与 tools/check_specs.py 一致）。
+    const security = 'security' in op ? op.security : doc.security;
+    const shape = JSON.stringify(security);
+    const anonymous = shape === '[{}]';
+    if (!anonymous && shape !== JSON.stringify(doc.security)) throw new Error(`${op.operationId} security 形状不受支持（只接受全局认证要求或 [{}]）: ${shape}`);
     operations[op.operationId] = {
       method: method.toUpperCase(),
       path,
+      anonymous,
       parameters: (op.parameters ?? []).map(p => deref(p)).map(p => ({ name: p.name, in: p.in, required: p.required === true, schema: p.schema })),
       request: body ? deref(body) : null,
       responses,

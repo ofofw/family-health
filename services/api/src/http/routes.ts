@@ -19,6 +19,7 @@ import {
   toPatient,
   type IdemScope,
 } from '../db/repository.js';
+import { LOCK_FAMILY, activeMembership, familyExists, lockFor } from '../db/accounts.js';
 import { fastifyPath, single, validateIdempotentWrite } from './validate.js';
 
 interface Deps {
@@ -30,6 +31,7 @@ const paramSchema = (op: 'createFamily' | 'createPatient' | 'listPatients', loca
   parameter(op, location)[name]!.schema;
 
 const todayUtc = () => new Date().toISOString().slice(0, 10);
+const anyActiveMembership = (client: Parameters<typeof createFamilyWithAdmin>[0], accountId: string) => activeMembership(client, accountId);
 
 /** birthDate 的显式校验：真实日历日期且不晚于服务端 UTC 当前日期（不只依赖 Schema format 注解）。 */
 function birthDateViolations(body: Record<string, unknown>): Violation[] {
@@ -65,6 +67,10 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
         if (!(await hasActiveMembership(client, familyId, accountId))) throw ApiError.notFound();
         return { replayed: true, status: claim.status, body: claim.body };
       }
+      // 单家庭服务器（DEC-032）：已有家庭 → 409；一个手机号只属于一个家庭（DEC-030）：调用者已有有效资格 → 409
+      await lockFor(client, LOCK_FAMILY);
+      if (await familyExists(client)) throw ApiError.stateConflict();
+      if (await anyActiveMembership(client, accountId)) throw ApiError.stateConflict();
       const created = await createFamilyWithAdmin(client, accountId, String(body.displayName));
       await completeIdempotency(client, scope, 201, created);
       return { replayed: false, status: 201, body: created };

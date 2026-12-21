@@ -13,7 +13,8 @@
     "migrate": "node dist/cli/migrate.js",
     "start": "node dist/index.js",
     "test:contract": "node --test ../../tests/integration/contract.test.mjs",
-    "test:integration": "node --test --test-concurrency=1 ../../tests/integration/slc001.test.mjs ../../tests/integration/slc002.test.mjs ../../tests/integration/slc002-review.test.mjs ../../tests/integration/slc006-search.test.mjs ../../tests/integration/slc006-pagetext.test.mjs ../../tests/integration/slc006-indicators.test.mjs ../../tests/integration/slc006-follows.test.mjs ../../tests/integration/slc006-propagation.test.mjs",
+    "reset-password": "node scripts/reset-password.mjs",
+    "test:integration": "node --test --test-concurrency=1 ../../tests/integration/slc001.test.mjs ../../tests/integration/slc002.test.mjs ../../tests/integration/slc002-review.test.mjs ../../tests/integration/slc007-accounts.test.mjs ../../tests/integration/slc006-search.test.mjs ../../tests/integration/slc006-pagetext.test.mjs ../../tests/integration/slc006-indicators.test.mjs ../../tests/integration/slc006-follows.test.mjs ../../tests/integration/slc006-propagation.test.mjs",
     "test": "npm run build && npm run test:contract && npm run test:integration"
   },
   "dependencies": {

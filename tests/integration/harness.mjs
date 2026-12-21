@@ -1,5 +1,6 @@
 // 测试夹具：真实 PostgreSQL + services/api 构建产物。
-// 身份适配器与 SQL 种子都是测试夹具，只用于验证切片边界，不代表真实登录（DEC-005 未决）或真机验收。
+// 夹具会话与 SQL 种子只用于验证切片边界：`ok.<name>` 是直写 sessions 表的真实会话（服务端用同一套会话校验），
+// 夹具账号没有手机号与密码，不能登录；走真实登录的用例（SLC-007）从全新数据库开始。
 import EmbeddedPostgres from 'embedded-postgres';
 import { Client, Pool } from 'pg';
 import { randomUUID } from 'node:crypto';
@@ -19,16 +20,8 @@ export const CURSOR_SECRET = randomUUID() + randomUUID();
 export const key = () => 'k-' + randomUUID();
 export const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 
-/** 夹具身份：`ok.<name>` 为有效会话，`revoked.<name>` 与其他一切为失效/错误凭证（字符集遵循 RFC 6750 b64token）。 */
-export function fixtureAuth(accounts) {
-  return {
-    async verify(token) {
-      const m = /^ok\.(.+)$/.exec(token ?? '');
-      if (!m || !accounts.has(m[1])) return null;
-      return { accountId: accounts.get(m[1]) };
-    },
-  };
-}
+/** 夹具会话：`ok.<name>` 为有效会话（摘要写入 sessions 表），`revoked.<name>` 与其他一切为失效/错误凭证（字符集遵循 RFC 6750 b64token）。 */
+export const fixtureToken = name => `ok.${name}`;
 
 /**
  * 识别端口与重复内容检测可注入（TASK-004）：缺省是 services/api 自带的确定性替身。
@@ -52,7 +45,7 @@ async function waitOtherClientBackendsGone(control, timeoutMs = 5000) {
   }
 }
 
-export async function startHarness({ recognition, duplicateDetector } = {}) {
+export async function startHarness({ recognition, duplicateDetector, trustProxy = true, logSink } = {}) {
   const port = 55000 + Math.floor(Math.random() * 4000);
   const dir = mkdtempSync(join(tmpdir(), 'fh-pg-'));
   // PG 日志走 stderr：node --test 的子进程用 stdout 传序列化结果，日志打到 stdout 会偶发污染报告流
@@ -82,8 +75,12 @@ export async function startHarness({ recognition, duplicateDetector } = {}) {
   const storage = new LocalFsStorage(storageRoot);
   await storage.init();
 
+  // 限流器时钟：用例用它拨过 10 分钟窗口（h.advance），不依赖真实等待
+  const clock = { now: Date.now() };
   const accounts = new Map();
-  const app = await buildApp({ pool, auth: fixtureAuth(accounts), cursorSecret: CURSOR_SECRET, storage, recognition, duplicateDetector, logger: process.env.FH_LOG === '1' });
+  // logSink：传入数组时把服务端日志（pino JSON 行，info 级）收进数组，供「日志不含密码或令牌」的断言使用；否则 FH_LOG=1 打到 stdout
+  const logger = Array.isArray(logSink) ? { level: 'info', stream: { write: s => logSink.push(s) } } : process.env.FH_LOG === '1';
+  const app = await buildApp({ pool, cursorSecret: CURSOR_SECRET, storage, recognition, duplicateDetector, logger, trustProxy, now: () => clock.now });
   const h = {
     app,
     pool,
@@ -96,11 +93,41 @@ export async function startHarness({ recognition, duplicateDetector } = {}) {
     },
     token(name) {
       h.account(name);
-      return `ok.${name}`;
+      return fixtureToken(name);
     },
-    /** 把已登记账号写入 accounts 表（memberships 外键需要）。 */
+    /** 拨快限流器时钟。 */
+    advance(ms) {
+      clock.now += ms;
+    },
+    /** 清空进程内限流计数（同一来源 IP 的负向用例之间调用）。 */
+    resetRateLimit() {
+      app.rateLimiter.reset();
+    },
+    /**
+     * 清空家庭世界（家庭及其级联的全部业务数据、幂等键、待注册项），保留 accounts / sessions 与限流计数。
+     * 单家庭服务器（DEC-032）与一号一家（DEC-030）之后，每个经接口创建家庭的用例都要从「还没有家庭、调用者没有资格」起步。
+     */
+    async resetWorld() {
+      const { rows } = await pool.query(`select tablename from pg_tables where schemaname = 'public' and tablename not in ('accounts', 'sessions', 'schema_migrations') order by tablename`);
+      assert.ok(rows.length >= 2, '夹具：表清单异常');
+      await pool.query(`truncate table ${rows.map(r => r.tablename).join(', ')} cascade`);
+    },
+    /**
+     * 回到全新服务器（SLC-007 走真实登录的用例之间调用）：在 resetWorld 之上再清空 accounts / sessions，
+     * 夹具账号名一并忘记（下次使用会得到新的账号 ID 与会话），限流计数也清零。
+     */
+    async resetAll() {
+      await h.resetWorld();
+      await pool.query(`truncate table accounts cascade`);
+      accounts.clear();
+      app.rateLimiter.reset();
+    },
+    /** 把已登记账号与它的夹具会话写入 accounts / sessions 表（memberships 外键、会话校验都需要）。 */
     async ensureAccounts() {
-      for (const id of accounts.values()) await h.pool.query('insert into accounts (id) values ($1) on conflict (id) do nothing', [id]);
+      for (const [name, id] of accounts) {
+        await h.pool.query('insert into accounts (id) values ($1) on conflict (id) do nothing', [id]);
+        await h.pool.query('insert into sessions (token_digest, account_id) values ($1, $2) on conflict (token_digest) do nothing', [sha256(fixtureToken(name)), id]);
+      }
     },
     async stop() {
       stopping = true;
@@ -136,10 +163,12 @@ const OPERATIONS = Object.entries(contract.operations).map(([id, op]) => ({
  */
 export function makeClient(h) {
   return async function api(method, url, { as, headers = {}, body, raw, bytes, stream, contentType, query } = {}) {
+    // 先登记账号名再落库：首次使用的 `ok.<name>` 也要有真实会话行（服务端只认 sessions 表）
+    const token = as === undefined ? undefined : h.token(as);
     await h.ensureAccounts();
     const target = query ? `${url}?${new URLSearchParams(query)}` : url;
     const payload = { method, url: target, headers: { ...headers } };
-    if (as !== undefined) payload.headers.authorization = `Bearer ${h.token(as)}`;
+    if (token !== undefined) payload.headers.authorization = `Bearer ${token}`;
     if (stream !== undefined) {
       assert.ok(contentType, '夹具：stream 请求必须给 contentType');
       payload.headers['content-type'] = contentType;
@@ -239,6 +268,20 @@ export async function revoke(h, familyId, accountId) {
 export async function counts(h) {
   const q = async t => Number((await h.pool.query(`select count(*)::int as n from ${t}`)).rows[0].n);
   return { families: await q('families'), patients: await q('patients'), memberships: await q('memberships'), idem: await q('idempotency_keys') };
+}
+
+/** 账号/会话/成员相关统计（SLC-007）：账号总数、会话总数、未撤销会话、待注册项、有效成员。 */
+export async function authCounts(h) {
+  const q = async (sql, args = []) => Number((await h.pool.query(sql, args)).rows[0].n);
+  return {
+    accounts: await q(`select count(*)::int as n from accounts`),
+    registered: await q(`select count(*)::int as n from accounts where phone is not null`),
+    sessions: await q(`select count(*)::int as n from sessions`),
+    liveSessions: await q(`select count(*)::int as n from sessions where revoked_at is null`),
+    invites: await q(`select count(*)::int as n from member_invites`),
+    families: await q(`select count(*)::int as n from families`),
+    activeMembers: await q(`select count(*)::int as n from memberships where status = 'active'`),
+  };
 }
 
 export function familiesPath(familyId) {

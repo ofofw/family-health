@@ -9,7 +9,7 @@ import { standInResult, contentSignature } from '../../services/api/dist/recogni
 import { RecognitionError } from '../../services/api/dist/recognition/port.js';
 import { purgeDueDocuments } from '../../services/api/dist/maintenance/purge.js';
 import {
-  startHarness, fixtureAuth, CURSOR_SECRET, key, sha256, seedFamily, revoke,
+  startHarness, CURSOR_SECRET, key, sha256, seedFamily, revoke,
   uploadSessionsPath, uploadContentPath, documentsPath, documentPath, restorationPath,
 } from './harness.mjs';
 
@@ -582,7 +582,7 @@ test('进程重启恢复：中断在 processing 的任务在启动时重新入�
     [familyId, doc.id, h.account('recover-me')],
   );
   await h.pool.query(`update documents set recognition_status = 'processing' where id = $1`, [doc.id]);
-  const app2 = await buildApp({ pool: h.pool, auth: fixtureAuth(new Map()), cursorSecret: CURSOR_SECRET, storage: h.storage });
+  const app2 = await buildApp({ pool: h.pool, cursorSecret: CURSOR_SECRET, storage: h.storage });
   await app2.ready();
   try {
     const row = await waitTask(h, stuck.rows[0].id);

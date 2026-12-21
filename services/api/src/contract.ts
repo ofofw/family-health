@@ -9,6 +9,8 @@ export type OperationId = Extract<keyof typeof contract.operations, string>;
 export interface Operation {
   method: string;
   path: string;
+  /** 匿名入口（契约 security: [{}]）：不需要 Bearer，也没有 Idempotency-Key。 */
+  anonymous: boolean;
   parameters: { name: string; in: string; required: boolean; schema: AnySchemaObject }[];
   request: AnySchemaObject | null;
   responses: Record<string, { description: string; headers: Record<string, { schema: AnySchema; required: boolean }>; schema: AnySchema | null }>;
@@ -41,6 +43,29 @@ export function toViolations(errors: ErrorObject[] | null | undefined): Violatio
   const list = errors ?? [];
   const composite = list.some(e => e.keyword === 'anyOf' || e.keyword === 'oneOf');
   const visible = composite ? list.filter(e => !/\/(anyOf|oneOf)\/\d+\//.test(e.schemaPath ?? '')) : list;
+  if (composite) {
+    // 例外：各分支都因同一个多余字段被拒（addMember 201 的 oneOf 等），该字段确实不属于任何分支，
+    // 按 unknown_field 报出——否则客户端只能拿到「body invalid」，不知道该删哪个字段。
+    const groups = new Map<string, { branches: Set<string>; unknown: Map<string, Set<string>> }>();
+    for (const e of list) {
+      const m = /^(.*\/(?:anyOf|oneOf)\/\d+)(\/.+)$/.exec(e.schemaPath ?? '');
+      if (!m) continue;
+      const branch = m[1] as string;
+      const groupKey = branch.replace(/\/(?:anyOf|oneOf)\/\d+$/, '');
+      const g = groups.get(groupKey) ?? { branches: new Set<string>(), unknown: new Map<string, Set<string>>() };
+      groups.set(groupKey, g);
+      g.branches.add(branch);
+      if (e.keyword === 'additionalProperties') {
+        const prop = fieldName(e);
+        g.unknown.set(prop, (g.unknown.get(prop) ?? new Set<string>()).add(branch));
+      }
+    }
+    for (const g of groups.values()) {
+      for (const [prop, who] of g.unknown) {
+        if (g.branches.size > 0 && who.size === g.branches.size) out.push({ field: prop, reason: 'unknown_field' });
+      }
+    }
+  }
   for (const e of visible) {
     const field = fieldName(e);
     let reason: ViolationReason;
@@ -83,6 +108,10 @@ function validator(key: string, schema: AnySchema): ValidateFunction {
   const v = makeAjv().compile(schema);
   cache.set(key, v);
   return v;
+}
+
+export function allOperations(): Record<string, Operation> {
+  return ops;
 }
 
 export function operation(id: OperationId): Operation {

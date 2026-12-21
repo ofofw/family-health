@@ -299,6 +299,40 @@ export const MIGRATIONS: Migration[] = [
         check (resource_type in ('document', 'upload_session', 'indicator_follow'));
     `,
   },
+  {
+    version: 6,
+    name: 'slc007-accounts-sessions-members',
+    sql: `
+      -- 账号（SLC-007，DEC-029/034/035）：只增可空列，既有 accounts 行都是测试夹具账号，没有手机号与密码，不能登录。
+      alter table accounts
+        add column phone text,
+        add column display_name text,
+        add column password_hash text,
+        add column must_change_password boolean not null default false;
+      -- 手机号是账号的天然唯一键（注册不用幂等键）；部分唯一索引只约束已注册账号
+      create unique index accounts_phone_key on accounts (phone) where phone is not null;
+      -- 会话（DEC-034）：只存令牌的 SHA-256 摘要，不存明文；登出与改密/重置把它标记为撤销
+      create table sessions (
+        token_digest text primary key check (token_digest ~ '^[0-9a-f]{64}$'),
+        account_id uuid not null references accounts(id),
+        created_at timestamptz(3) not null default now(),
+        revoked_at timestamptz(3)
+      );
+      create index sessions_account on sessions (account_id);
+      -- 待注册名单（DEC-031）：管理员添加、尚未注册的手机号；注册成功时在同一事务里消耗并建立 member/active 资格
+      create table member_invites (
+        id uuid primary key default gen_random_uuid(),
+        family_id uuid not null references families(id),
+        phone text not null check (phone ~ '^1\\d{10}$'),
+        status text not null check (status in ('pending', 'consumed', 'revoked')),
+        created_by uuid not null references accounts(id),
+        created_at timestamptz(3) not null default now(),
+        consumed_at timestamptz(3)
+      );
+      -- 同一家庭同一手机号最多一条待注册项
+      create unique index member_invites_pending on member_invites (family_id, phone) where status = 'pending';
+    `,
+  },
 ];
 
 export async function migrate(client: PoolClient): Promise<number[]> {

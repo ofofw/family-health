@@ -153,7 +153,8 @@ test('AC-005 跨家庭路径和混搭 ID：统一 404，与不存在对象不可
 });
 
 test('AC-006 资格撤销优先于重放：同键重放与再次读写均 404，不回放缓存', async () => {
-  // createFamily 重放验证所创建家庭资格
+  // createFamily 重放验证所创建家庭资格；经接口建家要求「还没有家庭且调用者没有资格」（DEC-030、DEC-032）
+  await h.resetWorld();
   const k1 = key();
   const created = await h.api('POST', '/families', { as: 'ac6-me', headers: { 'idempotency-key': k1 }, body: { displayName: '被撤销的家' } });
   ok(created, 201);
@@ -197,7 +198,8 @@ test('AC-007 同键同载荷重放：201 原对象与原响应，数量不增加
   assert.equal(reordered.headers['idempotency-replayed'], 'true');
   assert.deepEqual(reordered.body, first.body);
   assert.deepEqual(await counts(h), before, '键序不同的重放同样不新增对象');
-  // createFamily 同理
+  // createFamily 同理（先清空上面种子家庭：单家庭服务器里建家要求还没有家庭、调用者没有资格）
+  await h.resetWorld();
   const fk = key();
   const f1 = await h.api('POST', '/families', { as: 'ac7-me', headers: { 'idempotency-key': fk }, body: { displayName: '重放的家' } });
   ok(f1, 201);
@@ -225,6 +227,7 @@ test('AC-008 同键不同载荷：409 IDEMPOTENCY_CONFLICT，原对象不变', a
   // 同键 + 不同且不合法的载荷：字段校验先行 422
   const invalid = await h.api('POST', patientsPath(familyId), { as: 'ac8-me', headers: { 'idempotency-key': k }, body: { displayName: '   ' } });
   ok(invalid, 422);
+  await h.resetWorld();
   const fk = key();
   ok(await h.api('POST', '/families', { as: 'ac8-me', headers: { 'idempotency-key': fk }, body: { displayName: '家' } }), 201);
   const beforeFamily = await counts(h);
@@ -408,7 +411,8 @@ test('AC-011 幂等并发：同键同载荷同时请求最终只有一个对象'
   assert.equal(retry.headers['idempotency-replayed'], 'true');
   assert.equal(retry.body.id, fresh[0].body.id);
   assert.equal((await h.pool.query('select count(*)::int as n from patients where family_id = $1', [familyId])).rows[0].n, 1);
-  // createFamily 并发同理
+  // createFamily 并发同理（先清空种子家庭：建家要求还没有家庭、调用者没有资格）
+  await h.resetWorld();
   const fk = key();
   const fam = await Promise.all(Array.from({ length: 6 }, () => h.api('POST', '/families', { as: 'ac11-me', headers: { 'idempotency-key': fk }, body: { displayName: '并发家庭' } })));
   assert.equal(fam.filter(r => r.status === 201).length + fam.filter(r => r.status === 409).length, 6);
@@ -459,6 +463,7 @@ test('AC-011 幂等并发：同键同载荷同时请求最终只有一个对象'
 });
 
 test('AC-012 创建事务失败：503 不暴露底层信息，无残留；恢复后仅创建一份', async () => {
+  await h.resetWorld();
   await h.pool.query(`create or replace function fh_fail_admin() returns trigger language plpgsql as $$ begin raise exception 'INJECTED-SECRET memberships failure'; end $$`);
   await h.pool.query(`drop trigger if exists fh_fail_admin on memberships`);
   await h.pool.query(`create trigger fh_fail_admin before insert on memberships for each row when (new.role = 'admin') execute function fh_fail_admin()`);
@@ -489,24 +494,29 @@ test('AC-012 创建事务失败：503 不暴露底层信息，无残留；恢复
   assert.equal((await h.pool.query("select count(*)::int as n from families where display_name = '事务失败的家'")).rows[0].n, 1);
 });
 
-test('AC-013 不同账号键不串用：各自独立对象与管理员资格，不能回放对方结果', async () => {
+test('AC-013 不同账号键不串用：同一家庭两个成员同键同载荷各得独立对象，不能回放对方结果', async () => {
+  // CHG-011 改写：一号一家（DEC-030）与单家庭服务器（DEC-032）之后，两个账号各自建家的旧写法不再可达；
+  // 改为同一家庭的两个已登录成员碰巧用了相同的幂等键与请求体，分别创建患者档案
+  const { familyId } = await seedFamily(h, { members: [{ name: 'ac13-a', role: 'admin' }, 'ac13-b'] });
   const k = key();
-  const body = { displayName: '撞键的家' };
-  const a = await h.api('POST', '/families', { as: 'ac13-a', headers: { 'idempotency-key': k }, body });
-  const b = await h.api('POST', '/families', { as: 'ac13-b', headers: { 'idempotency-key': k }, body });
+  const body = { displayName: '撞键的患者', birthDate: '2019-05-06' };
+  const a = await h.api('POST', patientsPath(familyId), { as: 'ac13-a', headers: { 'idempotency-key': k }, body });
+  const b = await h.api('POST', patientsPath(familyId), { as: 'ac13-b', headers: { 'idempotency-key': k }, body });
   ok(a, 201);
   ok(b, 201);
-  assert.equal(b.headers['idempotency-replayed'], 'false');
-  assert.notEqual(a.body.family.id, b.body.family.id);
-  assert.equal(a.body.currentMembership.accountId, h.account('ac13-a'));
-  assert.equal(b.body.currentMembership.accountId, h.account('ac13-b'));
-  const a2 = await h.api('POST', '/families', { as: 'ac13-a', headers: { 'idempotency-key': k }, body });
+  assert.equal(b.headers['idempotency-replayed'], 'false', 'B 的首次请求不会被当成 A 的重放');
+  assert.notEqual(a.body.id, b.body.id);
+  assert.deepEqual([a.body.displayName, b.body.displayName], ['撞键的患者', '撞键的患者']);
+  const a2 = await h.api('POST', patientsPath(familyId), { as: 'ac13-a', headers: { 'idempotency-key': k }, body });
   ok(a2, 201);
   assert.equal(a2.headers['idempotency-replayed'], 'true');
-  assert.deepEqual(a2.body, a.body, 'A 重放只得到 A 自己的家庭');
-  const memberships = (await h.pool.query(`select account_id, role from memberships where family_id in ($1, $2) order by family_id`, [a.body.family.id, b.body.family.id])).rows;
-  assert.deepEqual(memberships.map(m => m.role), ['admin', 'admin']);
-  assert.deepEqual(new Set(memberships.map(m => m.account_id)), new Set([h.account('ac13-a'), h.account('ac13-b')]));
+  assert.deepEqual(a2.body, a.body, 'A 重放只得到 A 自己创建的患者');
+  const b2 = await h.api('POST', patientsPath(familyId), { as: 'ac13-b', headers: { 'idempotency-key': k }, body });
+  ok(b2, 201);
+  assert.equal(b2.headers['idempotency-replayed'], 'true');
+  assert.deepEqual(b2.body, b.body, 'B 重放只得到 B 自己创建的患者');
+  const rows = (await h.pool.query('select id from patients where family_id = $1 order by id', [familyId])).rows.map(r => r.id);
+  assert.deepEqual(rows, [a.body.id, b.body.id].sort(), '恰好两位患者，各自独立');
   // createPatient 的作用域包含家庭：同账号同键不同家庭 → 两个对象
   const f1 = await seedFamily(h, { members: ['ac13-a'] });
   const f2 = await seedFamily(h, { members: ['ac13-a'] });

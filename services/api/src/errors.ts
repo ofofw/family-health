@@ -14,7 +14,11 @@ export type ErrorCode =
   | 'SERVICE_UNAVAILABLE'
   | 'PAYLOAD_TOO_LARGE'
   | 'VERSION_CONFLICT'
-  | 'STATE_CONFLICT';
+  | 'STATE_CONFLICT'
+  | 'FORBIDDEN'
+  | 'REGISTRATION_CLOSED'
+  | 'PASSWORD_CHANGE_REQUIRED'
+  | 'RATE_LIMITED';
 
 export const MESSAGES: Record<ErrorCode, string> = {
   BAD_REQUEST: '请求格式无效。',
@@ -27,6 +31,10 @@ export const MESSAGES: Record<ErrorCode, string> = {
   PAYLOAD_TOO_LARGE: '文件超过允许的大小。',
   VERSION_CONFLICT: '资料已被他人修改，请刷新后重试。',
   STATE_CONFLICT: '当前状态不允许该操作。',
+  FORBIDDEN: '只有家庭管理员可以管理成员。',
+  REGISTRATION_CLOSED: '这个手机号还不能注册，请联系管理员添加。',
+  PASSWORD_CHANGE_REQUIRED: '请先修改密码。',
+  RATE_LIMITED: '尝试次数过多，请稍后再试。',
 };
 
 /** VersionConflictDetail：资源、ID、请求版本与当前版本；不含其他数据。 */
@@ -76,6 +84,14 @@ export class ApiError extends Error {
   }
   static stateConflict(): ApiError {
     return new ApiError(409, 'STATE_CONFLICT');
+  }
+  /** 403 的三种拒绝（契约 Forbidden 响应）：不回显请求正文。 */
+  static forbidden(code: 'FORBIDDEN' | 'REGISTRATION_CLOSED' | 'PASSWORD_CHANGE_REQUIRED'): ApiError {
+    return new ApiError(403, code);
+  }
+  /** 429 + Retry-After（秒，向上取整，至少 1）。 */
+  static rateLimited(retryAfterMs: number): ApiError {
+    return new ApiError(429, 'RATE_LIMITED', undefined, { 'Retry-After': String(Math.max(1, Math.ceil(retryAfterMs / 1000))) });
   }
 }
 

@@ -2,6 +2,7 @@
 // 1) 生成物新鲜度：gen-contract.mjs 重新生成后与入库文件逐字节一致，sourceSha256 = sha256(openapi.json)
 // 2) 运行时栈兼容：服务端实际使用的 Ajv 2020 配置接受契约中的每个示例，且拒绝被破坏的示例
 // 3) 生成物覆盖 openapi 的全部操作、路径、状态码与响应头声明
+// 4) 须改密放行清单：契约里未声明 403 的已认证操作 = 服务端 PASSWORD_CHANGE_ROUTES（SA-12）
 import { test } from 'node:test';
 import assert from 'node:assert';
 import { createHash } from 'node:crypto';
@@ -12,6 +13,7 @@ import { readFileSync } from 'node:fs';
 import Ajv2020 from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
 import { validateBody, validateParam, validateResponse, operation, parameter, makeAjv, sourceSha256 } from '../../services/api/dist/contract.js';
+import { PASSWORD_CHANGE_ROUTES } from '../../services/api/dist/http/app.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const apiDir = join(here, '../../services/api');
@@ -56,12 +58,42 @@ test('生成物覆盖 openapi 全部操作：路径、方法、参数、状态�
   for (const [id, path] of expected) assert.equal(operation(id).path, path);
 });
 
+test('须改密放行清单与契约一致：未声明 403 的已认证操作恰是服务端放行的三个入口', () => {
+  // 规约（切片「失败语义与授权顺序」）：须改密账号调用任何已认证操作都被 403 PASSWORD_CHANGE_REQUIRED 拦下，
+  // 只有 getCurrentAccount / changePassword / logout 例外——契约据此要求其余已认证操作声明 403，检查器核对；
+  // 这里把契约与服务端的硬编码清单对上，防止两边各改各的。
+  const exempt = new Set();
+  for (const [path, item] of Object.entries(openapi.paths)) {
+    for (const [method, op] of Object.entries(item)) {
+      if (!['get', 'post', 'put', 'patch', 'delete'].includes(method)) continue;
+      if (JSON.stringify(op.security) === '[{}]') continue; // 匿名入口不受须改密约束
+      const forbids = Object.entries(op.responses).some(([code, r]) => code === '403' && resolveResponse(r) === openapi.components.responses.Forbidden);
+      if (!forbids) exempt.add(`${method.toUpperCase()} ${path.replace(/\{(\w+)\}/g, ':$1')}`);
+    }
+  }
+  assert.deepEqual([...exempt].sort(), [...PASSWORD_CHANGE_ROUTES].sort());
+  assert.equal(exempt.size, 3);
+});
+
 test('运行时 Ajv 接受契约全部示例，并拒绝被破坏的示例', () => {
   const ajv = makeAjv();
   // 请求体示例多用 $ref 指向 components；注册整份 openapi 后按引用取校验器
   ajv.addSchema({ ...openapi, $id: 'contract' });
+  // 响应 schema 可能是「顶层 oneOf + 分支 $ref」（addMember 201）：单独编译前先把文档内 $ref 展开成内联对象
+  const deref = (node, seen = new Set()) => {
+    if (Array.isArray(node)) return node.map(n => deref(n, seen));
+    if (node && typeof node === 'object') {
+      if (typeof node.$ref === 'string') {
+        assert.ok(node.$ref.startsWith('#/'), `外部 $ref: ${node.$ref}`);
+        assert.ok(!seen.has(node.$ref), `循环 $ref: ${node.$ref}`);
+        return deref(node.$ref.slice(2).split('/').reduce((o, k) => o?.[k], openapi), new Set(seen).add(node.$ref));
+      }
+      return Object.fromEntries(Object.entries(node).map(([k, v]) => [k, deref(v, seen)]));
+    }
+    return node;
+  };
   const exampleValidator = schema =>
-    schema.$ref ? ajv.getSchema('contract' + schema.$ref) : ajv.compile(schema);
+    schema.$ref ? ajv.getSchema('contract' + schema.$ref) : ajv.compile(deref(schema));
   let examples = 0;
   for (const op of Object.values(openapi.paths)) {
     for (const method of ['get', 'post']) {
