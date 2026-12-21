@@ -127,6 +127,20 @@ SLC-001/002/006 的就绪记录同时过期，重绑方式见第 8 节。检查�
 
 收口（2026-12-21，基于 b3c4e12）：按两轮 ready 结论翻 SLC-007 为 ready（slices.json 的 status 与 review 指针、切片文件第 3 行状态句），登记 reviews/007-slice-readiness.json（第三、四轮审查条目 + 翻 ready 后绑定；findings 携带 IR7R-01~07：六项 resolved，IR7R-07 会话数无上限 open 非阻断，首版不处理），三份就绪记录（SLC-001/002/006）换绑到翻 ready 后的摘要并追加审查员 rebind_ready 条目与主代理登记条目，登记说明见 reviews/017-rebind-chg011.md（含 2d2f4b9 ↔ 1f4f170 的机械逐键核对：既有 26 个操作中 25 个只多一个 403 声明、只有 createFamily 另有三处已过审的变化；既有需求与不变量、TASK-001~012 定义、SLC-002/006 的用例零变化）。
 
+TASK-013 实现独立审查（委派 claude-sonnet-5-5，2026-12-21 22:52–23:13 CST，隔离方式 shared，报告 reviews/018-slc007-implementation.md，命令记录 evidence/slc007-implementation-review.log，所审代码 4321cab / 证据 55ea9e6）：verdict ready，阻断 0；非阻断 5 项（IR13I-01 medium、IR13I-02 low、IR13I-03/04/05 info）；TASK-001/003/004/009/010 rebind_ready。审查方在一次性克隆独立复现三项摘要、门禁 88 条（58 过期 + 30 缺当前代码证据）、契约 5/5、slc007 19/19、全量 88/88，7 组变异全部红在预言的验收断言上。按 SLC-006 的先例，先修订、再对修订量做一轮增量复审：
+
+| 编号 | 审查发现 | 处理 |
+| --- | --- | --- |
+| IR13I-01 | addMember 的合计上限 200 是「先数再加」且事务内无咨询锁：计数恰 199 时两笔并发都能插入，突破 DEC-038（软破坏，移除后自愈）；integration 证据 note 把缓解归给并不存在的咨询锁 | 9e336f1：addMember 事务内、幂等声明之后取 LOCK_FAMILY（与 createFamily 同锁，每事务至多一把咨询锁、无死锁链）；修订前实测合计 198 时三笔并发 5/5 次三个 201，加锁后 [201,201,409]；AC-722 增并发添加断言；note 随重写订正 |
+| IR13I-02 | IP 维度限流（同一 IP 10 分钟 30 次）无用例行使 | AC-704 增 IP 维度断言：6 个手机号 × 5 次 = 30 次失败（X-Forwarded-For 203.0.113.7）后，零失败的手机号同 IP 也 429 + Retry-After；换 IP 401；窗口过后恢复；liveSessions 不变。变异去掉 IP 分支红在第 31 次 401≠429 |
+| IR13I-03 | v6 的 must_change_password 是 NOT NULL DEFAULT false，与「只增表与可空列」字面不符（info，无行为差异） | migrations.ts 注释、本记录 §6、TASK-013 note 订正为「只增列（含带默认值的非空列）」；specs/slices/007 任务清单行的一句有意留待下次触碰 specs/ 的批次订正——改它即换规约摘要、牵动四份就绪记录与两份证据换绑，info 级收益不抵代价（登记口径见 reviews/019 第七节） |
+| IR13I-04 | FH_TRUST_PROXY / X-Forwarded-For 链路未被集成测试行使 | AC-704 显式带 X-Forwarded-For 断言归因（trustProxy → req.ip 取首项经 fastify/proxy-addr/forwarded 源码走读证实）；真实反向代理之后的链路留部署核对单 |
+| IR13I-05 | AC-724 重复断言；须改密期间 logout 的放行无运行时用例 | AC-724 去重；AC-709 增须改密期间 logout 放行断言（200 → 同令牌 401，须改密标记不清）。变异删放行红在登出 403 |
+
+第二轮增量复审（委派 claude-sonnet-5-5，2026-12-21 23:34–23:53 CST，隔离方式 shared，报告 reviews/019-slc007-implementation-2.md，命令记录 evidence/slc007-implementation-review-2.log，所审修订 9e336f1 / 证据 fcd33ee）：verdict ready，阻断 0；IR13I-01/02/04/05 fixed、IR13I-03 open（收窄为规约侧一句）；新发现 1 项 info（IR13J-01：claimIdempotency 的 `set local lock_timeout='3s'` 是事务级设置，溢出到 createFamily/addMember 的咨询锁等待，病态争用下 55P03 → 503 而非 409/429，registerAccount 的锁等待则无此上限；单家庭规模不可达，createFamily 同款为既有形态，留待下次触碰并发/健壮性时统一）；TASK-001/003/004/009/010 rebind_ready。审查方独立复现三组变异（删锁 3/3 红在 [201,201,201]≠[201,201,409]、删 IP 分支红在第 31 次 401≠429、删 logout 放行红在登出 403），还原后 19/19 绿；逐次核算 AC-704 的计数无串扰；三项摘要与门禁逐字节一致；用户升级判断：无需。
+
+TASK-013 收口（2026-12-21，两轮 ready 后翻 done、五任务重绑）：登记 evidence/task-013-review.json（第一轮留档，代码摘要 a45b52f2… 已过期，不进证据列表）与 task-013-review-2.json（EV-TASK-013-REVIEW-2，verdict ready；findings：IR13J-01 open(info)、IR13I-01/02/04/05 fixed、IR13I-03 open(info)）；TASK-001/003/004/009/010 的 contract/integration 记录换绑到 TASK-013 修订后的干净检出运行（同一次运行、日志逐字节同 task-013-*.log），新增重绑审查记录 task-001-review-15 / task-003-review-8 / task-004-review-7 / task-009-review-3 / task-010-review-3（rebind_ready，台账原样沿袭；IR13J-01 的 createFamily 侧在 TASK-001 记录里交叉引用）；tasks.json 的 TASK-013 → done。遗留：IR13I-03（规约侧一句，随下次触碰 specs/ 订正）、IR13J-01（随下次触碰并发/健壮性统一），以及既有台账 IR7R-07、IR12D-01、IR11C-01/02、IR6T-01、IR2-19/20、IR11A-06 与五个服务端任务记录里沿袭的 open 项。
+
 ## 9. 当前文件快照及执行证据
 
 规约批次（2026-12-21，基于 a0d3aa4，提交 9d4fbfc）：
@@ -188,3 +202,12 @@ SLC-001/002/006 的就绪记录同时过期，重绑方式见第 8 节。检查�
 - 规约摘要（`python3 tools/check_specs.py --digest`）：`629fbf17fd822a09c71c4eabf45a7ebbbdc3b27bc3c105c286dd14da5c0cdb52`（与第三、四轮审查员的干跑预告值逐字节一致）
 - 任务定义摘要（`--task-digest`）：`5052f5038eb6c49f26ac285115d320664971e3987a0db96b5100c50662009f44`（不变）
 - `python3 tools/check_specs.py`（收口时实算，exit 1 仅因下列项）：恰 58 条「证据规约快照过期」（TASK-001~012 的证据绑在旧摘要上），无其他错误——SLC-001/002/006/007 四份就绪记录的摘要、任务定义摘要、范围覆盖与阻断项检查全部通过。
+
+TASK-013 服务端实现与收口（2026-12-21，实现提交 4321cab，审查后修订 9e336f1，证据 fcd33ee，收口见本批之后一提交）：
+
+- 文件（4321cab，23 个 +14521/−442，全部在 services/api/ 与 tests/integration/）：src/db/accounts.ts、src/http/accounts.ts、src/http/members.ts、src/passwords.ts、src/phones.ts、src/ratelimit.ts、scripts/reset-password.mjs、tests/integration/slc007-accounts.test.mjs（新）；auth.ts、contract.ts、errors.ts、index.ts、app.ts、routes.ts、migrations.ts（v6 slc007-accounts-sessions-members）、gen-contract.mjs、package.json、README、harness.mjs、slc001/slc002-review/contract 测试（改）。修订 9e336f1：members.ts（addMember 咨询锁）、migrations.ts 注释、slc007-accounts.test.mjs 三处断言、本记录 §6、tasks.json note。
+- 规约摘要（`python3 tools/check_specs.py --digest`）：`629fbf17fd822a09c71c4eabf45a7ebbbdc3b27bc3c105c286dd14da5c0cdb52`（不变：实现与证据都不在规约快照内）；任务定义摘要（`--task-digest`）：`5052f5038eb6c49f26ac285115d320664971e3987a0db96b5100c50662009f44`（不变：TASK-013 的 status/evidence/note 是操作性字段）
+- 代码摘要（`--code-digest TASK-013`，与 TASK-001/003/004/009/010 同路径同值）：4321cab → `a45b52f2bbdc3da3e882322b53622aa9952d161b3b2c12ff255e2681be4dddfc`；9e336f1 → `dee8247284e3f5127b9bf9f92add5bad6c22862a06e96ab4c83ee4afb7313492`
+- 证据运行（干净检出 /tmp/fh-clean-t013 @9e336f1，运行前与构建后 git status 干净、生成物逐字节未变）：npm ci ×2 → build → 契约 5/5 → 集成 88/88（slc001 15、slc002 12、slc002-review 16、slc007-accounts 19、slc006-* 8/6/6/4/2），日志 evidence/task-013-contract.log / task-013-integration.log（EV-TASK-013-CONTRACT / EV-TASK-013-INTEGRATION，cases = AC-701~713、AC-720~725）。@4321cab 的首轮运行（55ea9e6）已被覆盖。
+- 修订的变异验证（主代理，工作树内，未入库；审查员在克隆独立复现）：去 addMember 锁 → AC-722 红 [201,201,201]；去限流 IP 分支 → AC-704 红第 31 次 401≠429；放行清单去 logout → AC-709 红登出 403。
+- `python3 tools/check_specs.py`（收口后实算，exit 1 仅因下列项）：恰 28 条「证据规约快照过期」（Android 七任务 TASK-002/005/006/007/008/011/012 各 4 条，绑在旧摘要上，待 TASK-014/015 后重取），无其他错误；「缺当前代码证据」0 条。

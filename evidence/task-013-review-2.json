@@ -1,0 +1,136 @@
+{
+  "id": "EV-TASK-013-REVIEW-2",
+  "layer": "independent_review",
+  "task": "TASK-013",
+  "spec_digest": "629fbf17fd822a09c71c4eabf45a7ebbbdc3b27bc3c105c286dd14da5c0cdb52",
+  "code_digest": "dee8247284e3f5127b9bf9f92add5bad6c22862a06e96ab4c83ee4afb7313492",
+  "cases": [
+    "AC-701",
+    "AC-702",
+    "AC-703",
+    "AC-704",
+    "AC-705",
+    "AC-706",
+    "AC-707",
+    "AC-708",
+    "AC-709",
+    "AC-710",
+    "AC-711",
+    "AC-712",
+    "AC-713",
+    "AC-720",
+    "AC-721",
+    "AC-722",
+    "AC-723",
+    "AC-724",
+    "AC-725"
+  ],
+  "command": "第二轮独立复核：/tmp 一次性克隆 @fcd33ee（已删）实算三项摘要与门禁；逐项复核修订差异 ced0f34..9e336f1（addMember 锁位置/顺序/死锁/代价，AC-722 并发断言、AC-704 IP 维度计数核算与 trustProxy 走读、AC-709 logout 放行、措辞订正）；npm ci ×2 → build → slc007 19/19 → 全量 88/88；三组变异（m-A 删锁 3/3 红在 AC-722 [201,201,201]≠[201,201,409]、m-B 删 IP 分支红在 AC-704 第 31 次 401≠429、m-C 删 logout 放行红在 AC-709 登出 403），每变异后还原并证明绿；波及与重绑核证。命令和结果见审查日志。",
+  "exit_code": 0,
+  "output_path": "evidence/slc007-implementation-review-2.log",
+  "timestamp": "2026-12-21T23:53:46+08:00",
+  "environment": "本地 Linux x86_64（1 CPU，全程串行）；Node v24.22.3；PostgreSQL 19.0（embedded-postgres，仅测试）；审查员在一次性克隆 /tmp/fh-review-t13b @fcd33ee 实算（已删除；ced0f34 对照摘要用临时 worktree 后即删），主仓只读、未运行 npm 或 build。未测 Android 客户端与真机。",
+  "reviewer": "claude-sonnet-5-5 via T3 delegate",
+  "verdict": "ready",
+  "previous_review": "reviews/018-slc007-implementation.md",
+  "previous_record": "evidence/task-013-review.json",
+  "ledger_source": "evidence/task-013-review.json",
+  "carry_forward": "IR13I-01~05 沿袭自 evidence/task-013-review.json（第一轮），本轮逐项重验并更新 status；IR13J-01 为本轮新发现。",
+  "note": "TASK-013 第二轮独立审查（修订 9e336f1 + 证据 fcd33ee 增量）：verdict ready，阻断 0；IR13I-01/02/04/05 fixed（三组变异在预言断言上变红、还原后绿），IR13I-03 open（收窄为规约侧一句，留待下次触碰 specs/）；新发现 IR13J-01 info（咨询锁等待继承事务级 lock_timeout，病态争用下 503，单家庭规模不可达）；TASK-001/003/004/009/010 rebind_ready。三项摘要实算一致（SPEC 629fbf17… / TASKDEF 5052f503… / CODE dee82472…），门禁恰 88 条已知项（58 过期 + 30 缺当前代码证据），slc007 19/19 与全量 88/88 独立复现。用户升级判断：无需。",
+  "findings": [
+    {
+      "id": "IR13J-01",
+      "severity": "info",
+      "blocking": false,
+      "status": "open",
+      "title": "claimIdempotency 的 set local lock_timeout='3s' 是事务级设置：createFamily 与 addMember 的 pg_advisory_xact_lock 等待继承 3 秒上限，锁被持超 3 秒时等待方收到 55P03，lockFor 在 claimIdempotency 的 try/catch 之外 → 未映射为 ApiError → 503（而非 409/429）；registerAccount 的 LOCK_REGISTER 等待则无 timeout，两条路径口径不一。病态争用才可达（临界区毫秒级），createFamily 同款为 4321cab 既有形态",
+      "recommendation": "记入台账：未来触碰并发/健壮性时统一——要么在 lockFor 处显式 set local lock_timeout 并把 55P03 映射为明确错误码，要么去掉继承。当前单家庭规模下不必动",
+      "evidence": "services/api/src/db/repository.ts:131；src/http/members.ts:84；src/http/routes.ts:71；reviews/019 第五节（代码走读结论，未构造 >3 秒持锁复现）",
+      "disposition": "open 备查；不阻断。",
+      "origin": "reviews/019-slc007-implementation-2.md",
+      "review_rounds": [
+        2
+      ]
+    },
+    {
+      "id": "IR13I-01",
+      "severity": "medium",
+      "blocking": false,
+      "status": "fixed",
+      "title": "addMember 的 200 上限判定是「先数再加」且事务内无咨询锁：计数恰在 199 时两笔并发添加都能插入，合计可达 201，突破 DEC-038 并使 listMembers 违反 MemberList.items maxItems=200（软破坏，移除后自愈）；integration 证据 note 把缓解归给并不存在的咨询锁",
+      "detail": "addMember 的 200 上限判定是「先数再加」且事务内无咨询锁：计数恰在 199 时两笔并发添加都能插入，合计可达 201，突破 DEC-038 并使 listMembers 违反 MemberList.items maxItems=200（软破坏，移除后自愈）；integration 证据 note 把缓解归给并不存在的咨询锁",
+      "recommendation": "addMember 事务内取 LOCK_FAMILY（与 createFamily 同锁）串行化计数判定；收口重绑时订正 note 措辞",
+      "evidence": "services/api/src/http/members.ts:84-85；evidence/task-013-integration.json（note）",
+      "disposition": "9e336f1：addMember 事务内、幂等声明之后取 LOCK_FAMILY；AC-722 增并发添加断言（修订前合计 198 时三笔并发实测 5/5 次三个 201，加锁后 [201,201,409]）；证据 note 随重写订正。第二轮 m-A 删锁 3/3 红在 [201,201,201]≠[201,201,409]，还原后绿。",
+      "origin": "reviews/018-slc007-implementation.md",
+      "review_rounds": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "IR13I-02",
+      "severity": "low",
+      "blocking": false,
+      "status": "fixed",
+      "title": "IP 维度限流（同一 IP 10 分钟 30 次）无用例行使：全部请求来自 127.0.0.1 且用例间失败数远低于 30；若 limited() 漏掉 ip 分支，现有 19 项不会变红",
+      "detail": "IP 维度限流（同一 IP 10 分钟 30 次）无用例行使：全部请求来自 127.0.0.1 且用例间失败数远低于 30；若 limited() 漏掉 ip 分支，现有 19 项不会变红",
+      "recommendation": "补「同一 IP 30 次失败（跨手机号）→ 429、另一 IP 不受影响、窗口过后恢复」用例，并把 IP 变异纳入强度验证",
+      "evidence": "tests/integration/slc007-accounts.test.mjs；src/ratelimit.ts:20-25",
+      "disposition": "AC-704 增 IP 维度断言（6 个手机号 × 5 次 = 30 次 → 429 + Retry-After；换 IP 401；窗口后恢复）。第二轮 m-B 删 IP 分支红在第 31 次 401≠429，还原后绿。",
+      "origin": "reviews/018-slc007-implementation.md",
+      "review_rounds": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "IR13I-03",
+      "severity": "info",
+      "blocking": false,
+      "status": "open",
+      "title": "v6 的 must_change_password 是 NOT NULL DEFAULT false，与 CHG-011 §6 / TASK-013 note「只增表与可空列」的字面不符；语义等价、无行为差异",
+      "detail": "v6 的 must_change_password 是 NOT NULL DEFAULT false，与 CHG-011 §6 / TASK-013 note「只增表与可空列」的字面不符；语义等价、无行为差异",
+      "recommendation": "下次触碰规约时把措辞改为「只增列（含带默认值的非空列）」即可，代码不必改",
+      "evidence": "services/api/src/db/migrations.ts:306",
+      "disposition": "migrations.ts 注释、changes/011 §6、TASK-013 note 已在 9e336f1 订正；specs/slices/007-accounts-and-direct-entry.md:55「迁移（只增表与可空列）」有意留待下次触碰 specs/ 的批次订正（改它即换规约摘要、牵动四份就绪记录与两份证据换绑），登记口径见 reviews/019 第七节。",
+      "origin": "reviews/018-slc007-implementation.md",
+      "review_rounds": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "IR13I-04",
+      "severity": "info",
+      "blocking": false,
+      "status": "fixed",
+      "title": "FH_TRUST_PROXY / X-Forwarded-For 生产路径未被集成测试行使（无测试发送该头；harness 默认 trustProxy=true）",
+      "detail": "FH_TRUST_PROXY / X-Forwarded-For 生产路径未被集成测试行使（无测试发送该头；harness 默认 trustProxy=true）",
+      "recommendation": "部署核对单覆盖该项；或补一条显式带 X-Forwarded-For 的限流归因用例",
+      "evidence": "services/api/src/index.ts:15；tests/integration/harness.mjs:48",
+      "disposition": "AC-704 显式发送 X-Forwarded-For 并断言归因（203.0.113.7 被限 / 203.0.113.8 不限 / 无头 127.0.0.1 独立计数）；trustProxy→req.ip=XFF 首项经 fastify/proxy-addr/forwarded 源码走读证实。真实反代之后的链路仍留部署核对单。",
+      "origin": "reviews/018-slc007-implementation.md",
+      "review_rounds": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "IR13I-05",
+      "severity": "info",
+      "blocking": false,
+      "status": "fixed",
+      "title": "AC-724 同一断言重复两遍；须改密期间 logout 的放行无运行时用例（放行清单由 contract.test 钉为恰三个入口）",
+      "detail": "AC-724 同一断言重复两遍；须改密期间 logout 的放行无运行时用例（放行清单由 contract.test 钉为恰三个入口）",
+      "recommendation": "顺手去重；如补 AC-709 变体可加「须改密令牌登出 200」",
+      "evidence": "tests/integration/slc007-accounts.test.mjs:595",
+      "disposition": "AC-724 去重；AC-709 增须改密期间 logout 放行断言（200 → 同令牌 401，须改密标记不清）。第二轮 m-C 删放行红在登出 403，还原后绿。",
+      "origin": "reviews/018-slc007-implementation.md",
+      "review_rounds": [
+        1,
+        2
+      ]
+    }
+  ]
+}

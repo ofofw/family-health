@@ -1,0 +1,63 @@
+{
+  "id": "EV-TASK-010-REVIEW-3",
+  "layer": "independent_review",
+  "task": "TASK-010",
+  "spec_digest": "629fbf17fd822a09c71c4eabf45a7ebbbdc3b27bc3c105c286dd14da5c0cdb52",
+  "code_digest": "dee8247284e3f5127b9bf9f92add5bad6c22862a06e96ab4c83ee4afb7313492",
+  "cases": [
+    "AC-607",
+    "AC-608",
+    "AC-609",
+    "AC-610",
+    "AC-611",
+    "AC-612",
+    "AC-615",
+    "AC-106"
+  ],
+  "command": "独立审查员在一次性克隆检出 55ea9e6（第一轮，代码 4321cab）与 fcd33ee（第二轮，修订 9e336f1）：核实 services/api 与 tests/integration 自 d20a811 以来的变化恰为 4321cab + 9e336f1（diffstat 23 文件 +14571/−442），回归测试文件（slc001/slc002/slc002-review/slc006-*/harness/contract.test）零改动；npm ci ×2 → build → 契约 5/5 → 全量 88/88（两轮各一次）与 slc007 单文件多次；第一轮 7 组变异与第二轮 3 组变异（删锁 3/3）全部红在预言的验收断言上、还原后绿；三项摘要与门禁实算。命令和结果见两份审查日志。",
+  "exit_code": 0,
+  "output_path": "evidence/slc007-implementation-review-2.log",
+  "timestamp": "2026-12-21T23:53:46+08:00",
+  "environment": "本地 Linux x86_64（1 CPU，全程串行）；审查员在一次性克隆 /tmp/fh-review-t13 @55ea9e6 与 /tmp/fh-review-t13b @fcd33ee 实算（均已删除），主仓只做只读命令、未运行 npm 或 build；主代理登记时的重取运行在干净检出 /tmp/fh-clean-t013 @9e336f1（npm ci ×2 → build → 契约 5/5 → 集成 88/88）。",
+  "reviewer": "claude-sonnet-5-5 via T3 delegate",
+  "verdict": "ready",
+  "previous_review": "reviews/019-slc007-implementation-2.md",
+  "previous_record": "evidence/task-010-review-2.json",
+  "ledger_source": "evidence/task-010-review-2.json",
+  "carry_forward": "全部条目逐字沿袭自 evidence/task-010-review-2.json，本轮未逐项重验；allowed_paths 内自上一记录以来的变化为 TASK-013 实现提交 4321cab 与审查后修订 9e336f1（reviews/018 第八节、reviews/019 第四节逐文件核证），本任务操作与共享文件的行为面除 CHG-011 已改写的 AC-001/005/013（createFamily 前提与两处 409）外未变，其状态不变。",
+  "findings": [
+    {
+      "id": "IR11I-03",
+      "severity": "low",
+      "blocking": false,
+      "status": "resolved",
+      "review_rounds": [
+        1,
+        2,
+        3
+      ],
+      "title": "运行证据用例拆分数字不实（同 TASK-009 的 IR11I-03）",
+      "detail": "同 TASK-009：三处文档/note 已更正为实测 15/12/16（+slc006-* 8/6/6/4/2 = 69）。",
+      "recommendation": "无进一步动作。",
+      "evidence": "reviews/011-slc006-implementation.md IR11I-03、reviews/011-slc006-implementation-2.md §C/§E；reviews/019-slc007-implementation-2.md 第四节；evidence/slc007-implementation-review-2.log",
+      "disposition": "resolved（第二轮核实）：更正已落地并经实测互证。"
+    },
+    {
+      "id": "IR11I-04",
+      "severity": "info",
+      "blocking": false,
+      "status": "open",
+      "review_rounds": [
+        1,
+        2,
+        3
+      ],
+      "title": "MATCH_SQL 的 lower() 自检在「小写化改变码点长度」的极端字符（如 İ）下偏移漂移 → 按未命中处理（宁漏报不错报）",
+      "detail": "维持 open，待下次触碰规约/实现时在 AC-601 名下入档。",
+      "recommendation": "同 TASK-009。",
+      "evidence": "reviews/011-slc006-implementation.md IR11I-04、reviews/011-slc006-implementation-2.md §G；reviews/019-slc007-implementation-2.md 第四节；evidence/slc007-implementation-review-2.log",
+      "disposition": "open（维持）。"
+    }
+  ],
+  "note": "SLC-007 服务端实现两轮独立审查附带的换绑核证：rebind_ready（reviews/018 第八节 @55ea9e6、reviews/019 第四节 @fcd33ee）。换绑触发因子：TASK-013 实现提交 4321cab 与审查后修订 9e336f1——services/api 与 tests/integration 自 d20a811 以来的全部变化恰这两个提交（diffstat 23 文件 +14571/−442）。逐文件影响（reviews/018 第八节）：auth.ts 鉴权来源由夹具适配器换轨为数据库会话而 401 语义不变；contract.ts/errors.ts/index.ts/app.ts 加性（anonymous 标记、Error.code +4、FH_TRUST_PROXY、须改密 403 门、限流装饰）；routes.ts 的 createFamily 增锁与两处 409 为有意行为变化，AC-001/005/013 已在 CHG-011 批次改写并由 slc001 适配；migrations.ts v6 加性；harness.mjs 夹具会话改为真实会话行；slc001.test.mjs 补 resetWorld 与 AC-013 改写；slc002-review.test.mjs 去 auth 参数；contract.test.mjs 加放行清单钉子；修订 9e336f1 只动 members.ts（addMember 事务内 LOCK_FAMILY）、migrations.ts 注释与 slc007-accounts.test.mjs。本任务的回归用例文件逐字未变且在同一次干净检出运行（evidence/task-013-integration.log，88/88）全部通过；审查员在克隆实算 SPEC 629fbf17… / CODE dee82472… 与登记一致。台账：open 的 IR11I-04 原样沿袭。登记由主代理执行。"
+}

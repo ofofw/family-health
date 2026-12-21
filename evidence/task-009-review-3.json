@@ -1,0 +1,111 @@
+{
+  "id": "EV-TASK-009-REVIEW-3",
+  "layer": "independent_review",
+  "task": "TASK-009",
+  "spec_digest": "629fbf17fd822a09c71c4eabf45a7ebbbdc3b27bc3c105c286dd14da5c0cdb52",
+  "code_digest": "dee8247284e3f5127b9bf9f92add5bad6c22862a06e96ab4c83ee4afb7313492",
+  "cases": [
+    "AC-601",
+    "AC-602",
+    "AC-603",
+    "AC-604",
+    "AC-605",
+    "AC-606",
+    "AC-613",
+    "AC-614",
+    "AC-104"
+  ],
+  "command": "独立审查员在一次性克隆检出 55ea9e6（第一轮，代码 4321cab）与 fcd33ee（第二轮，修订 9e336f1）：核实 services/api 与 tests/integration 自 d20a811 以来的变化恰为 4321cab + 9e336f1（diffstat 23 文件 +14571/−442），回归测试文件（slc001/slc002/slc002-review/slc006-*/harness/contract.test）零改动；npm ci ×2 → build → 契约 5/5 → 全量 88/88（两轮各一次）与 slc007 单文件多次；第一轮 7 组变异与第二轮 3 组变异（删锁 3/3）全部红在预言的验收断言上、还原后绿；三项摘要与门禁实算。命令和结果见两份审查日志。",
+  "exit_code": 0,
+  "output_path": "evidence/slc007-implementation-review-2.log",
+  "timestamp": "2026-12-21T23:53:46+08:00",
+  "environment": "本地 Linux x86_64（1 CPU，全程串行）；审查员在一次性克隆 /tmp/fh-review-t13 @55ea9e6 与 /tmp/fh-review-t13b @fcd33ee 实算（均已删除），主仓只做只读命令、未运行 npm 或 build；主代理登记时的重取运行在干净检出 /tmp/fh-clean-t013 @9e336f1（npm ci ×2 → build → 契约 5/5 → 集成 88/88）。",
+  "reviewer": "claude-sonnet-5-5 via T3 delegate",
+  "verdict": "ready",
+  "previous_review": "reviews/019-slc007-implementation-2.md",
+  "previous_record": "evidence/task-009-review-2.json",
+  "ledger_source": "evidence/task-009-review-2.json",
+  "carry_forward": "全部条目逐字沿袭自 evidence/task-009-review-2.json，本轮未逐项重验；allowed_paths 内自上一记录以来的变化为 TASK-013 实现提交 4321cab 与审查后修订 9e336f1（reviews/018 第八节、reviews/019 第四节逐文件核证），本任务操作与共享文件的行为面除 CHG-011 已改写的 AC-001/005/013（createFamily 前提与两处 409）外未变，其状态不变。",
+  "findings": [
+    {
+      "id": "IR11I-01",
+      "severity": "high",
+      "blocking": false,
+      "status": "resolved",
+      "review_rounds": [
+        1,
+        2,
+        3
+      ],
+      "title": "slc006-pagetext「不合规正文」用例 for (const [name, plan] of cases.entries()) 解构错误，四个子用例（页码越界/同页重复/超过 20000 码点/来源异源）均未行使目标校验规则",
+      "detail": "第一轮发现：entries() 产出 [index, value]，plan 得到整个数组并被 ScriptedPort 原样当作识别结果返回 → resultViolations 在 result.fields.patient 抛 TypeError → 走崩溃→recognition_unavailable 路径；M3 全绿。第二轮复核：d20a811 改为对象数组 + for (const c of cases)，五个子用例（含新增「页码低于引用页段起点」，钉住修后变异证明中 M3b 存活所暴露的 pageFrom 下限缺口）各只违反一条规则并配同形状合规对照组 PT3-对照；PT3-EDGE 改为恰 20000 码点（0caf6c0 时为 19996，第一轮报告「恰 20000」一句在旧树上不准确，d20a811 已补准）。",
+      "recommendation": "（第一轮）改为 for (const [name, plan] of cases)，修后补跑 M3/M4/M5 同型变异确认变红；已按此执行。",
+      "evidence": "reviews/011-slc006-implementation.md IR11I-01、reviews/011-slc006-implementation-2.md §A 与变异检查表、evidence/slc006-ir11i-01-02-mutations.log、evidence/slc006-implementation-review-2.log（7 轮独立重做全部变红且逐轮与入库日志一致）；reviews/019-slc007-implementation-2.md 第四节；evidence/slc007-implementation-review-2.log",
+      "disposition": "resolved（第二轮核实）：修复有效，变异 M3/M3b/M4/M5/M5b 独立重做全部变红，断言独立于实现输出；无进一步动作。"
+    },
+    {
+      "id": "IR11I-02",
+      "severity": "low",
+      "blocking": false,
+      "status": "resolved",
+      "review_rounds": [
+        1,
+        2,
+        3
+      ],
+      "title": "「按字面子串、不区分字母大小写匹配」（DEC-027(1)、openapi SearchQuery description）无用例钉住：全部查询与存储文本同大小写",
+      "detail": "第一轮发现：M1（MATCH_SQL 去掉全部 lower()，SQL 完好）slc006-search 7/7 全绿。第二轮复核：d20a811 在 AC-601 名下新增大小写用例——五类来源以大小写错位关键词命中，match 按原文给片段与 start（正文例 start=7），负例 elodie（去重音）与全角 ＣＴ 不命中，只折叠字母大小写、不越界要求归一化，与规约原文逐字一致。",
+      "recommendation": "（第一轮）在 AC-601 名下补一条大小写错位命中断言；已按此执行。",
+      "evidence": "reviews/011-slc006-implementation.md IR11I-02、reviews/011-slc006-implementation-2.md §B 与变异检查表、evidence/slc006-ir11i-01-02-mutations.log、evidence/slc006-implementation-review-2.log（M1/M1b 双向独立变红）；reviews/019-slc007-implementation-2.md 第四节；evidence/slc007-implementation-review-2.log",
+      "disposition": "resolved（第二轮核实）：M1/M1b 独立重做均变红（8/5/3，首条断言与入库日志一致）；用例边界（不做去重音/全半角归一化）由负例钉住；无进一步动作。"
+    },
+    {
+      "id": "IR11I-03",
+      "severity": "low",
+      "blocking": false,
+      "status": "resolved",
+      "review_rounds": [
+        1,
+        2,
+        3
+      ],
+      "title": "运行证据用例拆分数字不实：changes/010 §10 与 evidence/README 写「slc001 14 + slc002 11 + slc002-review 18」，task-009-integration note 写 14/11/15（14+11+15+25=65≠68 自相矛盾）",
+      "detail": "第一轮实测 slc001 15 + slc002 12 + slc002-review 16（+slc006-* 25 = 68）。第二轮核实：三处均已更正为 15/12/16（slc006-* 8/6/6/4/2），与本审查三方互证（静态计数 + 日志用例名归属 + 单文件复跑）一致；总数 69/69、117.7s 均属实。",
+      "recommendation": "（第一轮）登记时更正两处文档与 note；已执行。",
+      "evidence": "reviews/011-slc006-implementation.md IR11I-03、reviews/011-slc006-implementation-2.md §C/§E（逐文件计数三方互证）；reviews/019-slc007-implementation-2.md 第四节；evidence/slc007-implementation-review-2.log",
+      "disposition": "resolved（第二轮核实）：changes/010 §10、evidence/README、task-009-integration note 数字与实测一致；无进一步动作。"
+    },
+    {
+      "id": "IR11I-04",
+      "severity": "info",
+      "blocking": false,
+      "status": "open",
+      "review_rounds": [
+        1,
+        2,
+        3
+      ],
+      "title": "MATCH_SQL 的 lower() 自检在「小写化改变码点长度」的极端字符（如 İ）下偏移漂移 → 按未命中处理（宁漏报不错报）",
+      "detail": "实现有意取舍且注释已声明（services/api/src/db/documents.ts MATCH_SQL 注释）。本轮只触碰测试文件，新大小写用例不涉及该分支，维持 open。",
+      "recommendation": "下次触碰规约/实现时在 AC-601 名下补一条边界说明或断言，使取舍入档。",
+      "evidence": "reviews/011-slc006-implementation.md IR11I-04、reviews/011-slc006-implementation-2.md §G；reviews/019-slc007-implementation-2.md 第四节；evidence/slc007-implementation-review-2.log",
+      "disposition": "open（维持）：本批仅测试修复，不动其状态；待下次触碰规约/实现批次处理。"
+    },
+    {
+      "id": "IR11P-01",
+      "severity": "info",
+      "blocking": false,
+      "status": "resolved",
+      "review_rounds": [
+        2,
+        3
+      ],
+      "title": "M5/M5b 的变红方式不是干净的 failed：校验被去掉后写入撞 document_page_texts_pkey / 外键，完成阶段抛错、任务停在 processing，用例以「超时：任务 … 终态」失败（主代理申报的观察项，原仅写在 changes/010 §10）",
+      "detail": "第二轮复核：独立重做 M5/M5b 复现超时式变红，且测试日志内直接可见 duplicate key … document_page_texts_pkey 与 violates foreign key constraint document_page_texts_document_id_source_file_id_fkey——机理属实；变异仍被捕获，不构成假通过。注意不对称：同页唯一与来源归属两条规则有 DB 约束兜底，页码区间与 20000 码点两条规则无 DB 兜底（PT3 用例为唯一防线，M3/M3b/M4 以干净断言失败变红已证明其有效）。",
+      "recommendation": "接受主代理立场（resultViolations 第一道防线、DB 约束第二道，不改实现）；登记时可在 disposition 保留「页码区间与 20000 码点无 DB 兜底」备忘（非文档必改项）。",
+      "evidence": "changes/010-search-and-trends-spec.md §10（IR11P-01 原始申报）、reviews/011-slc006-implementation-2.md §A/G 与变异检查表、evidence/slc006-implementation-review-2.log；reviews/019-slc007-implementation-2.md 第四节；evidence/slc007-implementation-review-2.log",
+      "disposition": "resolved（第二轮核实收口）：机理属实、无假通过、取舍成立；无进一步动作。备忘：页码区间与 20000 码点规则无 DB 兜底，PT3 用例为唯一防线。"
+    }
+  ],
+  "note": "SLC-007 服务端实现两轮独立审查附带的换绑核证：rebind_ready（reviews/018 第八节 @55ea9e6、reviews/019 第四节 @fcd33ee）。换绑触发因子：TASK-013 实现提交 4321cab 与审查后修订 9e336f1——services/api 与 tests/integration 自 d20a811 以来的全部变化恰这两个提交（diffstat 23 文件 +14571/−442）。逐文件影响（reviews/018 第八节）：auth.ts 鉴权来源由夹具适配器换轨为数据库会话而 401 语义不变；contract.ts/errors.ts/index.ts/app.ts 加性（anonymous 标记、Error.code +4、FH_TRUST_PROXY、须改密 403 门、限流装饰）；routes.ts 的 createFamily 增锁与两处 409 为有意行为变化，AC-001/005/013 已在 CHG-011 批次改写并由 slc001 适配；migrations.ts v6 加性；harness.mjs 夹具会话改为真实会话行；slc001.test.mjs 补 resetWorld 与 AC-013 改写；slc002-review.test.mjs 去 auth 参数；contract.test.mjs 加放行清单钉子；修订 9e336f1 只动 members.ts（addMember 事务内 LOCK_FAMILY）、migrations.ts 注释与 slc007-accounts.test.mjs。本任务的回归用例文件逐字未变且在同一次干净检出运行（evidence/task-013-integration.log，88/88）全部通过；审查员在克隆实算 SPEC 629fbf17… / CODE dee82472… 与登记一致。台账：open 的 IR11I-04 原样沿袭。登记由主代理执行。"
+}
