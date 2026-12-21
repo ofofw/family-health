@@ -106,6 +106,7 @@ SLC-001/002/006 的就绪记录同时过期，重绑方式见第 8 节。检查�
 | 编号 | 发现 | 处理 |
 | --- | --- | --- |
 | SA-11 | 检查器只用 `security == [{}]` 识别匿名入口，其余形状一律按「已认证」放行：`security: [{bearerAuth}, {}]`（OR 写法，语义上等于匿名）或 `[]`（继承全局声明）的匿名 POST 带上幂等键就能逃过「匿名入口必须登记幂等豁免」，而服务端只把恰为 `[{}]` 的入口当匿名，登记与运行时判定脱节 | 检查器改为 security 只接受两种形状：恰为全局认证要求，或恰为 `[{}]`；其余一律报错。自测新增 test_security_shape_is_pinned（OR 写法、空数组、重复项，对已登记与未登记的操作各试一遍） |
+| SA-12 | 服务端沙箱集成测试（TASK-013 草稿，尚未入库）暴露契约缺口：须改密账号的会话除 getCurrentAccount、changePassword、logout 外，调用任何已认证操作都会被 403 PASSWORD_CHANGE_REQUIRED 拦下（切片「失败语义与授权顺序」），但契约只给 4 个成员管理操作声明了 403，listPatients、createFamily 等 26 个操作返回的是契约外状态码；检查器的必要响应清单也不含 403 | openapi.json 给这 26 个已认证操作补上 403（引用同一个 Forbidden 响应，描述已含 PASSWORD_CHANGE_REQUIRED）；放行的三个入口与匿名入口不要求 403。检查器加入放行清单并要求其余已认证操作声明 403，清单引用不存在的操作报错。自测新增 test_authenticated_operations_declare_forbidden。切片文档在授权顺序后写明这条契约约定 |
 
 待补：修订后状态的 SLC-007 就绪审查与 SLC-001/002/006 重绑复核。
 
@@ -134,3 +135,13 @@ SLC-001/002/006 的就绪记录同时过期，重绑方式见第 8 节。检查�
 - 规约摘要（`python3 tools/check_specs.py --digest`）：`dbf04d223b1f2781f5064fc53b51b2415a855f89b3b9dd32e7e7896477f3d410`；任务定义摘要不变（`47e1b2d7…`）
 - `python3 tools/check_specs.py`：仍是 58 条「证据规约快照过期」加 SLC-001/002/006 各 2 条就绪记录过期，没有其他错误
 - 检查器自测（与规则相关的用例）：test_security_shape_is_pinned、test_anonymous_operation、test_anonymous_entry_is_post_only、test_anonymous_post_must_be_listed、test_idempotency_exemption_is_narrow 全部通过
+- 规约摘要不变（`dbf04d22…`，本批只改检查器与自测）
+
+规约补充（2026-12-21，基于 d757a4b；SA-12）：
+
+- 文件：specs/contracts/openapi.json（26 个已认证操作补 403 Forbidden 引用：createFamily、createPatient、listPatients、getPatient、createUploadSession、getUploadSession、cancelUploadSession、completeUpload、listDocuments、getDocument、updateDocument、deleteDocument、getOriginalContent、restoreDocument、requestRecognition、confirmObservations、createObservation、dismissObservation、listDuplicateSuggestions、confirmDuplicate、removeDuplicate、listIndicators、getIndicatorResults、listFollows、followIndicator、unfollowIndicator）、specs/slices/007-accounts-and-direct-entry.md（授权顺序后写明契约约定）、tools/check_specs.py（须改密放行清单 + 已认证操作必须声明 403）、tools/tests/test_check_specs.py（test_authenticated_operations_declare_forbidden）
+- 规约摘要（`python3 tools/check_specs.py --digest`）：`562642978141da5a6e7b35de1a97be291709de75fc8a9d8443c7bb8bc38583de`；任务定义摘要不变（`47e1b2d7…`）
+- `python3 tools/check_specs.py`：仍是 58 条「证据规约快照过期」加 SLC-001/002/006 各 2 条就绪记录过期，没有其他错误
+- 检查器自测（与规则相关的用例）：test_authenticated_operations_declare_forbidden、test_security_shape_is_pinned、test_anonymous_operation、test_anonymous_entry_is_post_only、test_anonymous_post_must_be_listed、test_idempotency_exemption_is_narrow 全部通过（170 秒）
+- 契约增量核对：逐操作比较 d757a4b 与本批的 openapi.json，差异恰为上述 26 个操作各新增一个 `403` 响应（都引用 #/components/responses/Forbidden），其余键、schema、示例逐键不变
+

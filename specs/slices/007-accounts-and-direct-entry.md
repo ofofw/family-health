@@ -32,7 +32,7 @@ resetMemberPassword（仅管理员）：为目标成员设置新密码，撤销�
 
 ## 失败语义与授权顺序
 
-- 授权顺序：401（令牌无效）→ 403 PASSWORD_CHANGE_REQUIRED → 400（JSON 语法）→ 404（路径家庭或目标不可见：非成员、已移除成员、别的家庭的 ID）→ 403 FORBIDDEN（成员但不是管理员）→ 422（字段）→ 409（幂等或状态）→ 2xx。鉴权先于幂等重放与对象相关字段校验，错误响应与成功响应一样 no-store 并带 X-Request-Id。
+- 授权顺序：401（令牌无效）→ 403 PASSWORD_CHANGE_REQUIRED → 400（JSON 语法）→ 404（路径家庭或目标不可见：非成员、已移除成员、别的家庭的 ID）→ 403 FORBIDDEN（成员但不是管理员）→ 422（字段）→ 409（幂等或状态）→ 2xx。鉴权先于幂等重放与对象相关字段校验，错误响应与成功响应一样 no-store 并带 X-Request-Id。契约据此声明：除 getCurrentAccount、changePassword、logout（须改密期间可用）外，每个已认证操作都声明 403（PASSWORD_CHANGE_REQUIRED；成员管理操作另有 FORBIDDEN），检查器核对这一清单。
 - login：判定顺序 422（字段）→ 429（限流）→ 401。手机号不存在与密码错误同为 401 UNAUTHENTICATED，响应体（除 requestId）与耗时不可区分：手机号不存在时也做一次等量的 scrypt 计算（AC-721）。
 - 限流（DEC-034）：login 的每次 401、registerAccount 的每次 403 记一次失败（422 不计数）；同一手机号 10 分钟内第 5 次失败之后、或同一来源 IP 10 分钟内第 30 次失败之后，login 与 registerAccount 返回 429 RATE_LIMITED 并带 Retry-After（距窗口结束的秒数），即使下一次密码正确也不签发、不写入。窗口自该手机号 / IP 的首次失败起固定 10 分钟，之后清零。手机号按归一化后的值计数，「138 0000 0000」的各种写法共用一个计数。计数是单实例内存，进程重启清零。
 - registerAccount 不要求 Idempotency-Key（x-idempotency.exempt）：手机号是天然唯一键，重复提交得到 403，客户端转而登录（见下一节）。没有幂等键，就没有凭旧请求换发令牌的重放路径；令牌从不进入幂等缓存（INV-015）。

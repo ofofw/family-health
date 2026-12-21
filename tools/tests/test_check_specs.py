@@ -132,6 +132,20 @@ class SpecificationChecks(unittest.TestCase):
         self.change('specs/contracts/openapi.json', lambda d: create(d).update({'security': [{'bearerAuth': []}]}))
         self.assertFalse(any('createFamily' in e for e in checker.validate(self.root)))
 
+    def test_authenticated_operations_declare_forbidden(self):
+        # 须改密账号的会话除 getCurrentAccount / changePassword / logout 外都会被 403 PASSWORD_CHANGE_REQUIRED 拦下：
+        # 其余每个已认证操作都必须声明 403，否则服务端会返回契约外状态码（成员管理操作本来就为 FORBIDDEN 声明了 403）。
+        for path, method, oid in [('/families/{familyId}/patients', 'get', 'listPatients'), ('/families', 'post', 'createFamily'),
+                                  ('/families/{familyId}/members', 'post', 'addMember')]:
+            self.change('specs/contracts/openapi.json', lambda d, p=path, m=method: d['paths'][p][m]['responses'].pop('403'))
+            self.reject(f'{oid} 缺必要响应')
+        # 放行的三个入口不要求 403（它们在须改密期间可用，也不是管理员专属）；匿名入口同样不要求。
+        for path, oid in [('/accounts/current', 'getCurrentAccount'), ('/accounts/password', 'changePassword'), ('/accounts/session', 'logout'), ('/accounts/login', 'login')]:
+            self.change('specs/contracts/openapi.json', lambda d, p=path: [op['responses'].pop('403', None) for op in d['paths'][p].values()])
+            self.assertFalse(any(oid in e and '缺必要响应' in e for e in checker.validate(self.root)))
+        self.change('specs/contracts/openapi.json', lambda d: d['paths']['/accounts/current']['get'].update({'operationId': 'whoAmI'}))
+        self.reject('须改密放行清单引用了不存在的操作: getCurrentAccount')
+
     def test_anonymous_entry_is_post_only(self):
         self.change('specs/contracts/openapi.json', lambda d: d['paths']['/accounts/current']['get'].update({'security': [{}]}))
         self.reject('getCurrentAccount 匿名入口只能是 POST')

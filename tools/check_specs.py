@@ -191,6 +191,9 @@ def validate(root):
                 yield from walk(value)
     check(api.get('openapi') == '3.1.0', 'OpenAPI版本不是本基线3.1.0')
     check(bool(api.get('security')), '缺全局认证声明')
+    # SLC-007：须改密账号（管理员或运维脚本重置过密码）的会话只放行这三个入口，其余已认证操作都会被 403 PASSWORD_CHANGE_REQUIRED 拦下，
+    # 所以除这三个之外的已认证操作必须声明 403；服务端的放行清单与此处一致，改动任一侧都要同步契约与这里。
+    password_change_allowed = {'getCurrentAccount', 'changePassword', 'logout'}
     for node in walk(api):
         if isinstance(node, dict) and '$ref' in node:
             try:
@@ -241,10 +244,14 @@ def validate(root):
                     required_codes = {'401', '404', '422', '503', '409'}
             else:
                 required_codes = {'401', '404', '422', '503', '200'}
+            if not anonymous and id not in password_change_allowed:
+                required_codes.add('403')
             check(required_codes.issubset(op.get('responses', {})), f'{id} 缺必要响应')
             check(any(id in c.get('operations', []) for c in scenarios), f'{id} 无验收场景')
     for exempt_id in sorted(set(exempt) - set(operations)):
         errors.append(f'幂等豁免清单引用了不存在的操作: {exempt_id}')
+    for allowed_id in sorted(password_change_allowed - set(operations)):
+        errors.append(f'须改密放行清单引用了不存在的操作: {allowed_id}')
     # Validate only the schema vocabulary used in this baseline. No claim of full OAS validation.
     def sample(schema, value, where):
         schema = deref(schema)
