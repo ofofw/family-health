@@ -99,6 +99,14 @@ SLC-001/002/006 的就绪记录同时过期，重绑方式见第 8 节。检查�
 
 遗留问题：无新增。第 7 节列出的台账遗留项不变。
 
+第二轮独立审查（委派 claude-sonnet-5-5，2026-12-21 17:16–17:37 CST）：审查方在 /tmp 副本上做完了检查器匿名/豁免规则的变异试验、翻 ready 干跑与预告摘要复核、契约示例的 ajv 全量校验，随后在写报告之前再次因 API 五小时用量上限中断（限额 20:40:58 重置）。没有产出报告，不构成结论。
+
+中断前的推理记录里有一处可复现的绕过，先于下一轮审查修掉（主代理自查，仍须由下一轮独立审查验证）：
+
+| 编号 | 发现 | 处理 |
+| --- | --- | --- |
+| SA-11 | 检查器只用 `security == [{}]` 识别匿名入口，其余形状一律按「已认证」放行：`security: [{bearerAuth}, {}]`（OR 写法，语义上等于匿名）或 `[]`（继承全局声明）的匿名 POST 带上幂等键就能逃过「匿名入口必须登记幂等豁免」，而服务端只把恰为 `[{}]` 的入口当匿名，登记与运行时判定脱节 | 检查器改为 security 只接受两种形状：恰为全局认证要求，或恰为 `[{}]`；其余一律报错。自测新增 test_security_shape_is_pinned（OR 写法、空数组、重复项，对已登记与未登记的操作各试一遍） |
+
 待补：修订后状态的 SLC-007 就绪审查与 SLC-001/002/006 重绑复核。
 
 ## 9. 当前文件快照及执行证据
@@ -119,3 +127,10 @@ SLC-001/002/006 的就绪记录同时过期，重绑方式见第 8 节。检查�
 - 任务定义摘要：`47e1b2d70e3aa8eabf6be5c3c3b6ab6a1b8669f6c870c1b4433737ce12ab7029`
 - `python3 tools/check_specs.py`：仍是 58 条「证据规约快照过期」加 SLC-001/002/006 各 2 条就绪记录过期，没有其他错误（registerAccount 去掉 409 与幂等键后由新的豁免规则放行）。
 - 检查器全量自测 39 个，37 个通过；失败的 2 个是依赖基线全绿的 `test_baseline` 与 `test_task_status_evidence_note_change_keeps_digest_and_review`，原因仍是上述 64 条预期的过期项，证据重取后应恢复。
+
+检查器加固（2026-12-21，基于 94db1fa；SA-11）：
+
+- 文件：tools/check_specs.py（security 形状规则）、tools/tests/test_check_specs.py（test_security_shape_is_pinned）
+- 规约摘要（`python3 tools/check_specs.py --digest`）：`dbf04d223b1f2781f5064fc53b51b2415a855f89b3b9dd32e7e7896477f3d410`；任务定义摘要不变（`47e1b2d7…`）
+- `python3 tools/check_specs.py`：仍是 58 条「证据规约快照过期」加 SLC-001/002/006 各 2 条就绪记录过期，没有其他错误
+- 检查器自测（与规则相关的用例）：test_security_shape_is_pinned、test_anonymous_operation、test_anonymous_entry_is_post_only、test_anonymous_post_must_be_listed、test_idempotency_exemption_is_narrow 全部通过

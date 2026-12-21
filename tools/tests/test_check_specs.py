@@ -118,6 +118,20 @@ class SpecificationChecks(unittest.TestCase):
         exempt([{'operationId': 'nope', 'reason': 'x'}])
         self.reject('幂等豁免清单引用了不存在的操作: nope')
 
+    def test_security_shape_is_pinned(self):
+        # security 只接受两种形状：恰为全局认证要求，或恰为 [{}]（显式匿名）。OR 写法在服务端不会被当成匿名入口、空数组继承全局声明，
+        # 都会让匿名判定与豁免登记脱节：无论操作是否在豁免清单里都拒绝。
+        login = lambda d: d['paths']['/accounts/login']['post']
+        create = lambda d: d['paths']['/families']['post']
+        shapes = [[{'bearerAuth': []}, {}], [{}, {'bearerAuth': []}], [{}, {}], []]
+        for shape in shapes:
+            self.change('specs/contracts/openapi.json', lambda d, s=shape: login(d).update({'security': s}))
+            self.reject('login security 只能是全局认证要求或 [{}]')
+            self.change('specs/contracts/openapi.json', lambda d, s=shape: create(d).update({'security': s}))
+            self.reject('createFamily security 只能是全局认证要求或 [{}]')
+        self.change('specs/contracts/openapi.json', lambda d: create(d).update({'security': [{'bearerAuth': []}]}))
+        self.assertFalse(any('createFamily' in e for e in checker.validate(self.root)))
+
     def test_anonymous_entry_is_post_only(self):
         self.change('specs/contracts/openapi.json', lambda d: d['paths']['/accounts/current']['get'].update({'security': [{}]}))
         self.reject('getCurrentAccount 匿名入口只能是 POST')

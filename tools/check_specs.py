@@ -213,9 +213,13 @@ def validate(root):
             refs(op.get('x-requirements', []), rq, id, 'x-requirements')
             refs(op.get('x-invariants', []), inv, id, 'x-invariants')
             check(bool(op.get('x-requirements')), f'{id} 无需求映射')
-            # security 恰为 [{}]（空的安全要求）是显式匿名入口；只允许出现在没有已认证账号的 POST 上
-            anonymous = op.get('security', api.get('security')) == [{}]
-            check(bool(op.get('security', api.get('security'))), f'{id} 意外允许匿名访问')
+            # security 只接受两种形状：恰为全局认证要求（已认证入口），或恰为 [{}]（空的安全要求 = 显式匿名入口，只允许出现在没有已认证账号的 POST 上）。
+            # OR 写法 [{bearerAuth}, {}]、空数组（继承全局声明）、重复项等都拒绝：它们既不是显式匿名也不是纯认证要求，
+            # 匿名判定会与豁免登记脱节（服务端只把恰为 [{}] 的入口当匿名）。
+            security = op.get('security', api.get('security'))
+            check(security in ([{}], api.get('security')), f'{id} security 只能是全局认证要求或 [{{}}]')
+            check(bool(security), f'{id} 意外允许匿名访问')
+            anonymous = security == [{}]
             check(not anonymous or method == 'post', f'{id} 匿名入口只能是 POST')
             params = [deref(p) for p in item.get('parameters', []) + op.get('parameters', [])]
             for name in re.findall(r'\{([^}]+)\}', path):
