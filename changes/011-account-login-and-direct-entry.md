@@ -152,4 +152,5 @@ SLC-001/002/006 的就绪记录同时过期，重绑方式见第 8 节。检查�
 - 规约摘要（`python3 tools/check_specs.py --digest`）：`f3a847c04aa52d39ca487e4edd0b27d479e37baa6b98c472de98d79282aed7da`；任务定义摘要不变（`47e1b2d7…`）
 - `python3 tools/check_specs.py`：仍是 58 条「证据规约快照过期」加 SLC-001/002/006 各 2 条就绪记录过期，没有其他错误
 - 翻 ready 干跑（/tmp 一次性副本）：翻后规约摘要预告值 `a5efbb19c1c3550e7cb8fc7ab65b183ac473cab393af6dbe002528a5e3cbcada`，门禁 65 条 = 64 条已知项加「SLC-007 ready审查不可读」
+- 检查器自测全量（`python3 -m unittest discover -s tools/tests -p "test*.py"`，656 秒）：41 个用例中只有 `test_baseline` 与 `test_task_status_evidence_note_change_keeps_digest_and_review` 失败——两者都依赖尚未重取的任务证据，证据重取前必然失败；其余 39 个通过
 
