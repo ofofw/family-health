@@ -1,0 +1,13 @@
+✔ 生成物新鲜：重新生成与入库文件逐字节一致，sourceSha256 与 openapi.json 一致 (322.036862ms)
+✔ 生成物覆盖 openapi 全部操作：路径、方法、参数、状态码与响应头 (5.833615ms)
+✔ 须改密放行清单与契约一致：未声明 403 的已认证操作恰是服务端放行的三个入口 (1.089843ms)
+✔ 运行时 Ajv 接受契约全部示例，并拒绝被破坏的示例 (3180.403868ms)
+✔ 参数校验器：Idempotency-Key 与 pageSize 的格式与边界 (237.900395ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4619.511223
