@@ -3399,7 +3399,7 @@
       "post": {
         "operationId": "registerAccount",
         "summary": "以手机号和密码注册账号",
-        "description": "匿名入口（不需要 Bearer）。全新服务器上第一个注册的账号得到 canCreateFamily=true，用它创建家庭并成为管理员（DEC-032）；此后只有管理员用 addMember 添加过的手机号能注册，注册成功即成为该家庭 member/active，不用邀请码（DEC-031）。手机号归一化后已注册的为 409 STATE_CONFLICT。被拒的注册尝试（403、409）计入登录限流。同键同请求重放返回同一账号与一个新签发的会话令牌（Idempotency-Replayed=true），令牌不进幂等缓存。注册请求不接受 role、familyId、status 或 id 字段。",
+        "description": "匿名入口（不需要 Bearer，也不要求 Idempotency-Key：手机号本身就是唯一键）。全新服务器上第一个注册的账号得到 canCreateFamily=true，用它创建家庭并成为管理员（DEC-032）；此后只有管理员用 addMember 添加过的手机号能注册，注册成功即成为该家庭 member/active，不用邀请码（DEC-031）。判定顺序：字段 422 → 限流 429 → 注册资格 403。手机号已经注册，或未被管理员添加而服务器上已有账号，同为 403 REGISTRATION_CLOSED：不透露是哪一种，也不透露原密码是否正确。响应丢失后的重试因此也是 403，客户端用同一手机号与密码调用 login 即可恢复。被拒的注册尝试（403）计入限流。注册请求不接受 role、familyId、status 或 id 字段。",
         "tags": [
           "SLC-007"
         ],
@@ -3415,11 +3415,7 @@
         "security": [
           {}
         ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/IdempotencyKey"
-          }
-        ],
+        "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
@@ -3459,13 +3455,6 @@
                 },
                 "description": "服务端为本次请求分配的关联标识，与错误体 Error.requestId 一致；客户端排查问题时报此值。",
                 "required": true
-              },
-              "Idempotency-Replayed": {
-                "schema": {
-                  "type": "boolean"
-                },
-                "description": "首个成功响应为 false，同键同请求重放为 true；重放保持原 HTTP 201 与同一对象 ID。",
-                "required": true
               }
             },
             "content": {
@@ -3487,6 +3476,33 @@
                       "membership": null,
                       "family": null,
                       "canCreateFamily": true
+                    },
+                    "summary": "全新服务器上的首个账号：没有资格，可以建家"
+                  },
+                  "invitedMember": {
+                    "summary": "待注册名单里的手机号：注册即成为成员",
+                    "value": {
+                      "account": {
+                        "id": "5f1f0f0e-9a0f-4a53-9e21-2c3b5a4d6e7f",
+                        "phone": "13900000000",
+                        "displayName": "爸爸",
+                        "mustChangePassword": false,
+                        "createdAt": "2026-12-21T04:10:00Z"
+                      },
+                      "sessionToken": "k9Qx3mZtV7pL2wR8nYc4aJ6hD1fG0sS5eB3uTqXi_oM",
+                      "membership": {
+                        "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                        "accountId": "5f1f0f0e-9a0f-4a53-9e21-2c3b5a4d6e7f",
+                        "role": "member",
+                        "status": "active",
+                        "version": 3
+                      },
+                      "family": {
+                        "id": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
+                        "displayName": "我们的家",
+                        "version": 1
+                      },
+                      "canCreateFamily": false
                     }
                   }
                 }
@@ -3498,9 +3514,6 @@
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
-          },
-          "409": {
-            "$ref": "#/components/responses/WriteConflict"
           },
           "422": {
             "$ref": "#/components/responses/ValidationFailed"
@@ -3518,7 +3531,7 @@
       "post": {
         "operationId": "login",
         "summary": "以手机号和密码登录",
-        "description": "匿名入口（不需要 Bearer，也不要求 Idempotency-Key：响应丢失后重试只是多签发一个令牌）。手机号不存在与密码错误同为 401 UNAUTHENTICATED，不区分。登录与注册失败按手机号与来源 IP 限流（DEC-034），限流期间即使密码正确也 429。被管理员重置过密码的账号登录成功，account.mustChangePassword=true，客户端须先引导修改密码。",
+        "description": "匿名入口（不需要 Bearer，也不要求 Idempotency-Key：响应丢失后重试只是多签发一个令牌）。判定顺序：字段 422 → 限流 429 → 401。手机号不存在与密码错误同为 401 UNAUTHENTICATED：响应体（除 requestId）与耗时都不可区分，手机号不存在时也做一次等量的密码哈希计算。登录与注册失败按手机号与来源 IP 限流（DEC-034），限流期间即使密码正确也 429。被管理员重置过密码的账号登录成功，account.mustChangePassword=true，客户端须先引导修改密码。",
         "tags": [
           "SLC-007"
         ],
@@ -4065,7 +4078,7 @@
       "post": {
         "operationId": "addMember",
         "summary": "添加一个家庭成员的手机号（仅管理员）",
-        "description": "管理员为家庭添加手机号（DEC-031）。手机号尚未注册：得到一条待注册项（MemberInvite，status=pending），该手机号注册后直接成为本家庭 member/active；手机号已注册但没有有效资格（例如曾被移除）：直接恢复其 member/active 资格并返回 Member。已是本家庭有效成员的手机号 409 STATE_CONFLICT。普通成员 403 FORBIDDEN，非成员 404 NOT_FOUND。请求不接受 role、password、displayName。",
+        "description": "管理员为家庭添加手机号（DEC-031）。手机号尚未注册：得到一条待注册项（MemberInvite，status=pending），该手机号注册后直接成为本家庭 member/active；手机号已注册但没有有效资格（例如曾被移除）：直接恢复其 member/active 资格并返回 Member。已是本家庭有效成员的手机号 409 STATE_CONFLICT。普通成员 403 FORBIDDEN，非成员 404 NOT_FOUND。请求不接受 role、password、displayName。 成员与待注册项合计已达 200 条时 409 STATE_CONFLICT。",
         "tags": [
           "SLC-007"
         ],
@@ -4140,7 +4153,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MemberOrInvite"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Member"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MemberInvite"
+                    }
+                  ]
                 },
                 "examples": {
                   "invite": {
@@ -4151,6 +4171,18 @@
                       "status": "pending",
                       "createdBy": "78c4b180-3d77-4287-b2c8-18c065736149",
                       "createdAt": "2026-12-21T04:05:00Z"
+                    },
+                    "summary": "尚未注册的手机号：得到待注册项"
+                  },
+                  "member": {
+                    "summary": "已注册但被移除过的手机号：直接恢复成员资格",
+                    "value": {
+                      "accountId": "5f1f0f0e-9a0f-4a53-9e21-2c3b5a4d6e7f",
+                      "phone": "13900000000",
+                      "displayName": "爸爸",
+                      "role": "member",
+                      "status": "active",
+                      "joinedAt": "2026-12-21T04:20:00Z"
                     }
                   }
                 }
@@ -8388,7 +8420,7 @@
             "minLength": 1,
             "maxLength": 80,
             "pattern": "\\S",
-            "description": "称呼：1~80 个码点且含非空白字符。供管理员在成员列表里辨认成员；可在注册后修改。"
+            "description": "称呼：1~80 个码点且含非空白字符。供管理员在成员列表里辨认成员；注册时填写，首版不提供修改。"
           },
           "mustChangePassword": {
             "type": "boolean",
@@ -8455,7 +8487,7 @@
           },
           "canCreateFamily": {
             "type": "boolean",
-            "description": "true 当且仅当服务器上还没有任何家庭（DEC-032）：此时没有资格的账号可以调用 createFamily 一次并成为管理员。"
+            "description": "true 当且仅当服务器上还没有任何家庭（DEC-032）——只发生在首个账号建成家庭之前；此后恒为 false。"
           }
         },
         "required": [
@@ -8513,7 +8545,7 @@
           },
           "canCreateFamily": {
             "type": "boolean",
-            "description": "true 当且仅当服务器上还没有任何家庭（DEC-032）：此时没有资格的账号可以调用 createFamily 一次并成为管理员。"
+            "description": "true 当且仅当服务器上还没有任何家庭（DEC-032）——只发生在首个账号建成家庭之前；此后恒为 false。"
           }
         },
         "required": [
@@ -8570,7 +8602,7 @@
             "minLength": 1,
             "maxLength": 80,
             "pattern": "\\S",
-            "description": "称呼：1~80 个码点且含非空白字符。供管理员在成员列表里辨认成员；可在注册后修改。"
+            "description": "称呼：1~80 个码点且含非空白字符。供管理员在成员列表里辨认成员；注册时填写，首版不提供修改。"
           }
         },
         "required": [
@@ -8623,7 +8655,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 128,
-            "description": "调用方声称的密码；错误时 401，不区分账号不存在。"
+            "description": "当前密码；错误时 422 VALIDATION_FAILED（violations 指向 currentPassword），密码与会话都不变。"
           },
           "newPassword": {
             "type": "string",
@@ -8685,7 +8717,7 @@
             "minLength": 1,
             "maxLength": 80,
             "pattern": "\\S",
-            "description": "称呼：1~80 个码点且含非空白字符。供管理员在成员列表里辨认成员；可在注册后修改。"
+            "description": "称呼：1~80 个码点且含非空白字符。供管理员在成员列表里辨认成员；注册时填写，首版不提供修改。"
           },
           "role": {
             "type": "string",
@@ -8702,7 +8734,8 @@
           },
           "joinedAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "当前这段有效资格的开始时间；被移除后重新添加的成员是重新添加的时间。"
           }
         },
         "required": [
@@ -8779,7 +8812,7 @@
       "MemberList": {
         "type": "object",
         "additionalProperties": false,
-        "description": "成员列表（仅管理员）。成员按加入时间升序在前，待注册项按创建时间升序在后；已移除的成员不在列表里。",
+        "description": "成员列表（仅管理员）。成员在前，按 joinedAt 升序（相同按 accountId）；待注册项在后，按 createdAt 升序（相同按 id）；已移除的成员不在列表里。成员与待注册项合计不超过 200 条，超出时 addMember 返回 409 STATE_CONFLICT。",
         "properties": {
           "items": {
             "type": "array",
@@ -8848,85 +8881,6 @@
         "examples": [
           {
             "phone": "139 1111 2222"
-          }
-        ]
-      },
-      "MemberOrInvite": {
-        "type": "object",
-        "additionalProperties": false,
-        "description": "addMember 的结果：手机号已注册时是 Member（全部成员字段），未注册时是 MemberInvite（待注册项字段）；两者由 status 区分（active / pending）。",
-        "properties": {
-          "accountId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "phone": {
-            "type": "string",
-            "pattern": "^1\\d{10}$",
-            "description": "归一化后的中国大陆手机号（DEC-035）：去掉 +86/86 前缀、空格与连字符后的 11 位数字。"
-          },
-          "displayName": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 80,
-            "pattern": "\\S",
-            "description": "称呼：1~80 个码点且含非空白字符。供管理员在成员列表里辨认成员；可在注册后修改。"
-          },
-          "role": {
-            "type": "string",
-            "enum": [
-              "admin",
-              "member"
-            ]
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "active",
-              "pending"
-            ]
-          },
-          "joinedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "familyId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "createdBy": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "phone",
-          "status"
-        ],
-        "examples": [
-          {
-            "accountId": "5f1f0f0e-9a0f-4a53-9e21-2c3b5a4d6e7f",
-            "phone": "13900000000",
-            "displayName": "爸爸",
-            "role": "member",
-            "status": "active",
-            "joinedAt": "2026-12-21T04:10:00Z"
-          },
-          {
-            "id": "0b7f2a1e-3b3a-4a3a-9d1e-6b6a5c4c3b2a",
-            "familyId": "138e4d6e-4152-4a20-9336-71ed7f8261fa",
-            "phone": "13911112222",
-            "status": "pending",
-            "createdBy": "78c4b180-3d77-4287-b2c8-18c065736149",
-            "createdAt": "2026-12-21T04:05:00Z"
           }
         ]
       },
@@ -9350,7 +9304,7 @@
         }
       },
       "StateConflict": {
-        "description": "409 目标当前状态不允许该操作：STATE_CONFLICT（会话已用不同字节完成/已取消/已过期；同版本识别任务进行中；观察值已驳回；资料已参与重复关联）。",
+        "description": "409 目标当前状态不允许该操作：STATE_CONFLICT（会话已用不同字节完成/已取消/已过期；同版本识别任务进行中；观察值已驳回；资料已参与重复关联；手机号已是成员或已在待注册名单、成员列表已满、唯一的管理员不能移除自己）。",
         "headers": {
           "Cache-Control": {
             "schema": {
@@ -9461,7 +9415,7 @@
         }
       },
       "Forbidden": {
-        "description": "403 已认证但不被允许：FORBIDDEN（该操作需要家庭管理员，或本人必须先修改密码以外的情形）、REGISTRATION_CLOSED（该手机号未被管理员添加，且服务器已不是只有首个账号的初始状态）、PASSWORD_CHANGE_REQUIRED（管理员或运维脚本重置过密码，须先修改密码）。都不写入、不回显请求正文。",
+        "description": "403 请求被拒且不写入：FORBIDDEN（已认证，但该操作需要家庭管理员）；REGISTRATION_CLOSED（注册被拒：手机号已经注册，或未被管理员添加而服务器上已有账号——两者响应相同，不透露是哪一种）；PASSWORD_CHANGE_REQUIRED（管理员或运维脚本重置过密码，须先修改密码）。都不回显请求正文。",
         "headers": {
           "Cache-Control": {
             "schema": {
@@ -9516,7 +9470,7 @@
         }
       },
       "RateLimited": {
-        "description": "429 同一手机号 10 分钟内 5 次、或同一来源 IP 10 分钟内 30 次登录失败（401）或注册被拒（403/409）之后的响应：RATE_LIMITED，Retry-After 给出距窗口结束的秒数；即使密码正确也不发令牌、不写入（DEC-034）。",
+        "description": "429 同一手机号 10 分钟内 5 次、或同一来源 IP 10 分钟内 30 次登录失败（401）或注册被拒（403）之后的响应：RATE_LIMITED，Retry-After 给出距窗口结束的秒数；即使密码正确也不发令牌、不写入（DEC-034）。",
         "headers": {
           "Cache-Control": {
             "schema": {
@@ -9577,11 +9531,14 @@
     "concurrentSamePayload": "409 IDEMPOTENCY_IN_PROGRESS with Retry-After or replay committed response",
     "retention": "不得在关联资源生命周期内复用已成功绑定的键；后续删除/账户关闭切片必须定义墓碑及清理规则，不能静默允许重复创建。",
     "deletion": "SLC-002 起资料软删除 30 天后清除（DEC-017）。资料级幂等键记录随资料清除一并清除，墓碑只留键与请求指纹、不保留响应载荷；清除后同键请求按资源不存在 404 处理，不得重新创建。上传会话级键记录随会话过期后 30 天清除。",
-    "anonymousCreate": "registerAccount 没有已认证账号：作用域为 operationId + 键本身（键在全局命名空间，16~128 字符、须随机）。重放返回同一 accountId 与一个新签发的会话令牌（Idempotency-Replayed=true）；令牌不进幂等缓存。",
     "exempt": [
       {
         "operationId": "login",
         "reason": "登录入口没有已认证账号，幂等作用域无从建立；响应丢失后的重试只是多签发一个令牌，不产生需要保持同一性的对象，故不要求 Idempotency-Key（CHG-011）。"
+      },
+      {
+        "operationId": "registerAccount",
+        "reason": "注册没有已认证账号，幂等作用域无从建立；手机号是天然唯一键，重复提交得到 403 REGISTRATION_CLOSED，客户端改用同一手机号与密码登录即可恢复丢失的响应。不设幂等键，也就没有凭旧请求换发令牌的重放路径（CHG-011）。"
       }
     ]
   },

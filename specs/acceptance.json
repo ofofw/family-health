@@ -1457,11 +1457,12 @@
         "INV-014"
       ],
       "kind": "negative",
-      "given": "服务器已有家庭；手机号 B 没有被管理员添加，手机号 A 已注册",
-      "when": "用 B 注册；再用 A 带另一个密码注册",
-      "then": "B 为 403 REGISTRATION_CLOSED，A 为 409 STATE_CONFLICT；两次都不建账号、不发令牌，A 用原密码仍可登录",
+      "given": "全新服务器上首个账号 A 已注册但还没有建家；手机号 B 没有被管理员添加",
+      "when": "用 B 注册；A 建家后再用 B 注册；再用 A 带另一个密码注册；最后用 A 的原密码登录",
+      "then": "三次注册都是 403 REGISTRATION_CLOSED，响应码与消息相同，不透露手机号是否已经注册；都不建账号、不发令牌；A 用原密码仍可登录 200",
       "operations": [
-        "registerAccount"
+        "registerAccount",
+        "login"
       ],
       "status": "specified",
       "evidence": []
@@ -1663,7 +1664,7 @@
       "kind": "negative",
       "given": "手机号 13800000000 的账号已注册",
       "when": "用「+86 138-0000-0000」注册；用「12345」「23800000000」「abc」注册；密码分别用 7 个字符、129 个字符、全空格；称呼用空白",
-      "then": "第一种 409（与已注册的是同一账号）；其余都是 422 VALIDATION_FAILED 并带 violations，响应不回显密码；全都不建账号",
+      "then": "第一种 403 REGISTRATION_CLOSED（与已注册的是同一个账号）；其余都是 422 VALIDATION_FAILED 并带 violations，响应不回显密码；全都不建账号",
       "operations": [
         "registerAccount"
       ],
@@ -1672,7 +1673,7 @@
     },
     {
       "id": "AC-712",
-      "title": "注册重试幂等",
+      "title": "注册重试不产生第二个账号",
       "slice": "SLC-007",
       "requirements": [
         "RQ-017"
@@ -1680,10 +1681,10 @@
       "invariants": [
         "INV-013"
       ],
-      "kind": "positive",
+      "kind": "boundary",
       "given": "全新服务器",
-      "when": "同一幂等键与同一请求体连续注册两次；再用同一幂等键换一个密码注册",
-      "then": "两次都 201 且 accountId 相同，第二次 Idempotency-Replayed=true 并返回一个可用的新令牌（不回放首次的令牌），账号数仍为 1；换请求体为 409 IDEMPOTENCY_CONFLICT",
+      "when": "同一手机号同一密码连续提交注册两次，再并发提交同一注册；随后用同一手机号与密码登录",
+      "then": "第一次 201 并签发令牌，其后都是 403 REGISTRATION_CLOSED；账号数始终为 1；登录 200 且是同一个账号",
       "operations": [
         "registerAccount"
       ],
@@ -1832,6 +1833,49 @@
       "when": "不提供 FH_BASE_URL 构建；提供 http:// 加公网主机名构建；提供 https:// 地址构建",
       "then": "前两种在配置期失败且不产生安装包；第三种成功，安装包里没有修改服务地址的入口；自动化测试运行器显式传入回环地址",
       "operations": [],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-720",
+      "title": "首个账号与单家庭的并发",
+      "slice": "SLC-007",
+      "requirements": [
+        "RQ-002",
+        "RQ-017"
+      ],
+      "invariants": [
+        "INV-013",
+        "INV-014"
+      ],
+      "kind": "boundary",
+      "given": "全新服务器",
+      "when": "两个不同手机号并发注册；随后两个没有资格的账号（夹具会话）用不同的幂等键并发创建家庭",
+      "then": "注册恰好一个 201、另一个 403 REGISTRATION_CLOSED；建家恰好一个 201、另一个 409 STATE_CONFLICT；数据库里恰好一个账号（不含夹具）、一个家庭、一个管理员资格",
+      "operations": [
+        "registerAccount",
+        "createFamily"
+      ],
+      "status": "specified",
+      "evidence": []
+    },
+    {
+      "id": "AC-721",
+      "title": "登录不泄露账号是否存在",
+      "slice": "SLC-007",
+      "requirements": [
+        "RQ-002"
+      ],
+      "invariants": [
+        "INV-001"
+      ],
+      "kind": "negative",
+      "given": "账号 A 已注册；手机号 X 没有注册",
+      "when": "用 X 加任意密码、用 A 加错误密码，交替登录各 4 次",
+      "then": "8 次都是 401 UNAUTHENTICATED，除 requestId 外响应体逐字段相同；8 次耗时都在 10 毫秒以上，且 X 的中位数不小于 A 的中位数的一半（手机号不存在时也做了一次等量的密码哈希计算）；都不发令牌",
+      "operations": [
+        "login"
+      ],
       "status": "specified",
       "evidence": []
     }

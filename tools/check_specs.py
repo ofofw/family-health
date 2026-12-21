@@ -199,7 +199,7 @@ def validate(root):
                 errors.append(f'断开的契约引用: {node["$ref"]}: {e}')
     if any('契约引用' in e for e in errors):
         return errors
-    # CHG-011：没有已认证账号、也不创建资源的入口（登录）可以豁免幂等键；豁免清单的每一项都在下面的循环里逐条核对
+    # CHG-011：没有已认证账号的入口（登录、注册）可以豁免幂等键；豁免清单的每一项都在下面的循环里逐条核对
     exempt = {}
     for entry in api.get('x-idempotency', {}).get('exempt', []):
         exempt[entry.get('operationId') if isinstance(entry, dict) else None] = entry
@@ -221,17 +221,20 @@ def validate(root):
             for name in re.findall(r'\{([^}]+)\}', path):
                 check(any(p.get('name') == name and p.get('in') == 'path' and p.get('required') for p in params), f'{id} 缺路径参数 {name}')
             # POST 至少声明 200/201/202 之一（创建类为 201；恢复/确认等不建新资源的为 200；异步受理可为 202），且必须有 409 与幂等键。
-            # 匿名的创建入口（注册）没有 401/404 可言，改为必须声明 403 与 429；匿名的非创建入口（登录）按豁免清单处理。
+            # 豁免的匿名入口没有已认证账号，幂等作用域无从建立：不要求幂等键与 409，改为必须声明凭证或资格被拒（401 或 403）与限流 429。
+            # 重复提交不产生第二个资源靠天然唯一键（如手机号），由就绪审查核对，检查器不声称验证。未登记的匿名 POST 仍按普通 POST 检查。
             if method == 'post':
                 check(any(c in op.get('responses', {}) for c in ('200', '201', '202')), f'{id} 缺 2xx 成功响应')
                 if id in exempt:
                     check(anonymous, f'{id} 幂等豁免只允许显式匿名入口')
-                    check('201' not in op.get('responses', {}), f'{id} 幂等豁免的操作不得创建资源')
                     check(bool(str(exempt[id].get('reason', '')).strip()), f'{id} 幂等豁免缺理由')
-                    required_codes = {'200', '401', '422', '429', '503'}
+                    responses = set(op.get('responses', {}))
+                    check({'422', '429', '503'}.issubset(responses) and bool({'401', '403'} & responses), f'{id} 缺必要响应')
+                    required_codes = set()
                 else:
+                    check(not anonymous, f'{id} 匿名入口必须登记幂等豁免')
                     check(any(p.get('name') == 'Idempotency-Key' and p.get('required') for p in params), f'{id} 缺幂等键')
-                    required_codes = {'403', '409', '422', '429', '503'} if anonymous else {'401', '404', '422', '503', '409'}
+                    required_codes = {'401', '404', '422', '503', '409'}
             else:
                 required_codes = {'401', '404', '422', '503', '200'}
             check(required_codes.issubset(op.get('responses', {})), f'{id} 缺必要响应')

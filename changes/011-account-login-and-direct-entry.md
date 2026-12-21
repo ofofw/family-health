@@ -2,8 +2,8 @@
 
 - 日期：2026-12-21（用户决定的原话与时间戳见第 2 节）
 - 触发：用户（App 直接进入、服务地址写死、手机号 + 密码注册登录、一个手机号属于一个家庭；对三项产品选择回复「按建议」）；工程（把已确认的提案落为规约）
-- 性质：DEC-005 由 DEC-029 取代；新增 DEC-028~037（用户 6 条、工程 4 条）、RQ-017、INV-013~016；契约 0.3.0 → 0.4.0（9 个新操作，createFamily 增加单家庭前提）；新增 AC-701~719 与 AC-406，改写 AC-001/005/013 的给定；新增 SLC-007 与 TASK-013~015；检查器增加「幂等豁免」规则。不扩大首版范围：登录是首版 App 进入家庭的必经入口，仍无短信、无离线
-- 状态：规约批次已落（SLC-007 为 specified）；就绪审查、证据重绑与独立审查见第 7、8 节
+- 性质：DEC-005 由 DEC-029 取代；新增 DEC-028~037（用户 6 条、工程 4 条）、RQ-017、INV-013~016；契约 0.3.0 → 0.4.0（9 个新操作，createFamily 增加单家庭前提）；新增 AC-701~721 与 AC-406，改写 AC-001/005/013 的给定；新增 SLC-007 与 TASK-013~015；检查器增加「幂等豁免」规则。不扩大首版范围：登录是首版 App 进入家庭的必经入口，仍无短信、无离线
+- 状态：规约批次已落（SLC-007 为 specified）；第一轮独立审查中断后做了自审修订；就绪审查、证据重绑与独立审查见第 7、8 节
 
 ## 1. 变更ID与原因
 
@@ -28,14 +28,15 @@ CHG-011。App 此前第一屏是「连接家庭病历服务」（填服务地址
 
 1. App 没有环境选择、服务地址输入与家庭 ID 输入。服务地址是构建参数 `FH_BASE_URL`，未提供或非回环却非 https 时构建失败（DEC-036）；测试包与正式包指向同一台服务器（DEC-028）。
 2. 账号以归一化手机号唯一标识，密码以 scrypt 哈希保存；注册、登录、修改密码各签发一个会话令牌，数据库只存其 SHA-256 摘要；登出撤销当前会话，修改或重置密码撤销该账号全部旧会话（DEC-034，INV-015/016）。
-3. 注册只对两种情况开放：服务器还没有家庭；手机号在管理员的待注册名单里。其余 403 REGISTRATION_CLOSED（INV-014）。`canCreateFamily` 当且仅当服务器还没有家庭。
+3. 注册只对两种情况开放：这个账号是服务器上的首个账号；手机号在管理员的待注册名单里（INV-014、DEC-032）。其余一律 403 REGISTRATION_CLOSED——手机号已经注册也是同一个响应，不透露是哪一种，也不透露原密码是否正确。`canCreateFamily` 当且仅当服务器还没有家庭，这只发生在首个账号建成家庭之前。注册不要求 Idempotency-Key：手机号是天然唯一键，重复提交得到 403，客户端改用同一手机号与密码登录来恢复丢失的响应。
 4. createFamily 增加前提：服务器已有家庭或调用账号已有有效资格时 409 STATE_CONFLICT（INV-013）。
 5. 管理员可列出成员、添加手机号（未注册得到待注册项；已注册则直接恢复资格）、移除成员或待注册项（唯一管理员不能移除自己）、为成员重置密码。普通成员 403，非成员 404。
 6. 被重置过密码的账号登录后必须先改密码：除 getCurrentAccount、changePassword、logout 外一律 403 PASSWORD_CHANGE_REQUIRED。
-7. 登录与注册失败限流：同一手机号 10 分钟 5 次、同一来源 IP 10 分钟 30 次失败后 429，即使密码正确（DEC-034）。
-8. Android：本地会话用 Keystore 密钥加密保存；启动先调用 getCurrentAccount，有有效资格就直接进家庭档案页，不闪登录页；任一 401 清除会话回登录页并提示「登录已失效，请重新登录」；强制改密页没有跳过入口（DEC-037）。
-9. 新增 AC-701~719（服务端 13 条、Android 6 条）与 AC-406（模拟器验收）；登记 TASK-013（服务端）、TASK-014（Android）、TASK-015（模拟器验收）。AC-001/005/013 的给定按新前提改写，期望不变弱：AC-005 的「同时属于 A/B」账号改为只能由数据库夹具写入；AC-013 改用 createPatient 行使（createFamily 今后每个账号只能成功一次）。
-10. 检查器：`security: [{}]` 的显式匿名 POST 只允许登录/注册这类入口；`x-idempotency.exempt` 可豁免幂等键，但豁免项必须显式匿名、返回 200、不返回 201 并写明理由；匿名的创建入口改为必须声明 403 与 429（没有 401/404 可言）。
+7. 登录与注册失败限流：同一手机号 10 分钟 5 次、同一来源 IP 10 分钟 30 次失败后 429，即使密码正确（DEC-034）。判定顺序 login 为 422 → 429 → 401，registerAccount 为 422 → 429 → 403。login 对「手机号不存在」与「密码错误」在响应体与耗时上都不可区分（手机号不存在时也做一次等量的 scrypt 计算）。
+8. Android：本地会话用 Keystore 密钥加密保存；启动先调用 getCurrentAccount，有有效资格就直接进家庭档案页，不闪登录页；除登录、注册以外的任一 401 清除会话回登录页并提示「登录已失效，请重新登录」；注册被拒时先用刚填的手机号与密码登录一次再提示；强制改密页没有跳过入口（DEC-037）。
+9. 新增 AC-701~721（服务端 15 条、Android 6 条）与 AC-406（模拟器验收）；登记 TASK-013（服务端）、TASK-014（Android）、TASK-015（模拟器验收）。AC-001/005/013 的给定按新前提改写，期望不变弱：AC-005 的「同时属于 A/B」账号改为只能由数据库夹具写入；AC-013 改用 createPatient 行使（createFamily 今后每个账号只能成功一次）。
+10. 检查器：`security: [{}]` 的显式匿名入口只能是 POST，且必须登记在 `x-idempotency.exempt`（写明理由）；豁免的操作不要求幂等键与 409，但必须声明 422、429、503 与 401/403 之一；未登记的匿名 POST 仍按普通 POST 检查。「重复提交不产生第二个资源靠天然唯一键」由就绪审查核对，检查器不声称验证。
+11. 契约细则：addMember 的 201 是 Member 或 MemberInvite 二选一（oneOf）；成员与待注册项合计上限 200，超出时 409 STATE_CONFLICT；列表排序（成员按 joinedAt、待注册项按 createdAt）与 joinedAt 的含义（当前这段资格的开始时间）写明。
 
 ## 4. 影响的RQ、INV、SLC、operationId、AC、TASK
 
@@ -43,7 +44,7 @@ CHG-011。App 此前第一屏是「连接家庭病历服务」（填服务地址
 - INV：新增 013（单家庭归属）、014（注册与成员管理受控）、015（凭证不外泄）、016（会话可撤销）；SLC-007 另行使 001、008。
 - SLC：新增 SLC-007（specified，待就绪审查）；SLC-001 的 createFamily 细化（范围文字、AC-001/005/013）；SLC-005 增加 AC-406。
 - operationId：新增 registerAccount、login、logout、getCurrentAccount、changePassword、listMembers、addMember、removeMember、resetMemberPassword；createFamily 的 409 由仅幂等冲突扩为含 STATE_CONFLICT；`Error.code` 枚举增加 FORBIDDEN、REGISTRATION_CLOSED、PASSWORD_CHANGE_REQUIRED、RATE_LIMITED；`Unauthenticated`、`bearerAuth` 的描述改写。其余 25 个操作的结构不变。
-- AC：新增 AC-701~719、AC-406；改写 AC-001、AC-005、AC-013。
+- AC：新增 AC-701~721、AC-406；改写 AC-001、AC-005、AC-013。
 - TASK：新增 TASK-013、014、015（planned）。
 
 ## 5. 是否改变共享/删除/费用/首版范围及已有授权依据
@@ -77,15 +78,44 @@ SLC-001/002/006 的就绪记录同时过期，重绑方式见第 8 节。检查�
 
 ## 8. 独立审查结论、遗留问题
 
-待填：SLC-007 就绪审查（含 SLC-001 增量）与 SLC-001/002/006 重绑复核。
+第一轮独立审查（委派 claude-sonnet-5-5，2026-12-21 14:29–14:43 CST，隔离方式 shared）：审查方读完检查器测试、规约差异与决策之后，因 API 五小时用量上限中断（限额 17:15:56 重置）。没有产出报告，也就没有结论。中断前的推理记录里已经指出一处阻断级矛盾：INV-016 与 DEC-034 第 (3) 条把登出也写成「撤销该账号全部会话」，与切片、契约（logout：其他设备的会话不受影响）和 AC-705（登出后 T2 仍可用）矛盾。主代理逐处核实属实，已把 INV-016 与 DEC-034(3) 改成「登出只撤销当前会话」。
+
+这不算通过审查。修订后的状态仍须完整走一轮就绪审查（SLC-007 就绪 + SLC-001 增量 + SLC-002/006 重绑复核），结论待补在下面。
+
+自审修订（中断之后，主代理在 9d4fbfc 之上自查，与上面的修正同一提交）：
+
+| 编号 | 发现 | 处理 |
+| --- | --- | --- |
+| SA-01 | INV-016、DEC-034(3)：登出被写成撤销全部会话（即中断前审查方指出的那一处） | 改为登出只撤销当前会话 |
+| SA-02 | registerAccount 的幂等设计（`x-idempotency.anonymousCreate`：同键同载荷重放换发新令牌）让持有旧请求（键 + 旧密码）的人在密码被本人修改或被管理员重置之后仍能换发有效令牌，绕过 INV-016 与登录限流 | 取消幂等键：手机号是天然唯一键，重复提交 403，客户端转登录；`Idempotency-Replayed` 头与 registerAccount 的 409 一并删除，检查器规则随之调整 |
+| SA-03 | 注册资格三种写法不一致：切片与 domain.md 写「服务器还没有家庭的引导期」，INV-014、DEC-032 与契约写「首个账号」 | 统一为首个账号；首个账号没建家时别的手机号同样不能注册，消除「引导期被抢注却没有资格」的账号状态 |
+| SA-04 | registerAccount 用 409 表示手机号已注册、403 表示未被添加，等于一个「某手机号是否已注册」的查询口，与 login 的不区分口径不一致 | 两者同为 403 REGISTRATION_CLOSED；AC-702、AC-711、AC-712 按此改写（AC-712 由「注册重试幂等」改为「注册重试不产生第二个账号」，kind 由 positive 改为 boundary，期望不降） |
+| SA-05 | login 没写判定顺序，也没要求耗时不可区分；限流没写 422 是否计数、手机号归一化后是否共用计数 | 切片与契约写明：422 → 429 → 401 / 403，422 不计数，按归一化手机号计数 |
+| SA-06 | 没有用例覆盖并发（首个账号、单家庭）与登录不泄露账号是否存在 | 新增 AC-720、AC-721，归 TASK-013 |
+| SA-07 | 契约描述与结构不一致：schema 写「称呼可在注册后修改」（非目标里明确不做）；currentPassword 写「错误时 401」（契约与切片是 422）；addMember 的 201 用一个字段拼凑的 MemberOrInvite；canCreateFamily 的说明没指向首个账号 | 逐项改正；addMember 201 改 oneOf 并删除 MemberOrInvite |
+| SA-08 | 检查器允许未登记的匿名 POST 只要声明 403/409/422/429/503 就通过，豁免规则还要求「不返回 201」，与注册是创建入口矛盾 | 匿名 POST 必须登记豁免；豁免项改为须声明 422/429/503 与 401/403 之一 |
+| SA-09 | Android 一节「任一请求 401」会把 login 自身的 401 当成会话失效；注册被拒后的恢复路径没写 | 改为「除登录、注册以外的任一请求 401」；注册被拒时先登录一次再提示 |
+| SA-10 | 成员列表没有上限、排序与 joinedAt 的含义；首个账号之前服务对任何人都开放注册这一部署前提没写 | 上限 200（超出 409）、排序与 joinedAt 含义写入契约；部署前提写入切片 |
+
+遗留问题：无新增。第 7 节列出的台账遗留项不变。
+
+待补：修订后状态的 SLC-007 就绪审查与 SLC-001/002/006 重绑复核。
 
 ## 9. 当前文件快照及执行证据
 
-规约批次（2026-12-21，基于 a0d3aa4）：
+规约批次（2026-12-21，基于 a0d3aa4，提交 9d4fbfc）：
 
 - 文件：specs/decisions.json（DEC-005 → superseded；新增 DEC-028~037）、specs/requirements.json（0.2.0；RQ-017、INV-013~016）、specs/contracts/openapi.json（0.4.0）、specs/acceptance.json（0.3.0；AC-001/005/013 改写，AC-701~719、AC-406 新增）、specs/slices.json（SLC-007；SLC-005 加 AC-406）、specs/slices/007-accounts-and-direct-entry.md（新）、specs/slices/001-family-access.md、specs/domain.md、specs/product.md、specs/workflow.md、specs/tasks.json（TASK-013~015）、tools/check_specs.py（幂等豁免规则）、tools/tests/test_check_specs.py（3 个新用例）；人读文件 README.md 与 changes/proposals/011-… 的状态行。
 - 规约摘要（`python3 tools/check_specs.py --digest`）：`729d46ad77c88e282eb6760c1cd3ee1081d79c05691f06a89a4d5bb2383dad50`
 - 任务定义摘要（`--task-digest`）：`514b1fd61bf2394c202cc27e3f653a2013429e49c0ac51773777402eaa22ccc9`
 - `python3 tools/check_specs.py`：58 条「证据规约快照过期」（TASK-001~012 的既有证据，预期内）加 SLC-001/002/006 的「就绪审查缺失或过期」「任务定义已变化」（各 2 条，重绑前预期内）；没有结构、引用、示例或新操作规则方面的错误。
 - 契约语义增量核对：把 HEAD（a0d3aa4）与新 openapi.json 逐键比较，差异恰为 8 个新路径、13 个新 schema、2 个新参数、2 个新响应、Error.code 枚举 10 → 14、createFamily 的 409 引用与 x-invariants、info/bearerAuth/Unauthenticated 的描述、tags/x-slices/x-idempotency；其余 25 个操作逐键不变。git 的行差异里 components 段显示为大段增删，是对齐假象，不是内容变化。
-- 检查器自测（本批只跑与规则相关的用例；基线用例 `test_baseline` 在证据重取完成前必然失败）：新增 test_idempotency_exemption_is_narrow、test_anonymous_entry_is_post_only、test_anonymous_create_needs_forbidden_and_rate_limited，加上既有的 test_anonymous_operation、test_broken_openapi_reference、test_invalid_example、test_dangling_requirement、test_missing_coverage、test_task_cannot_start_with_open_decision、test_task_dependency_blocks_start、test_done_evidence_binds_task_scope、test_tasks_json_structure_is_pinned、test_check_tool_change_spec_hash，共 13 个全部通过（全量自测待实现收口时重跑）。
+- 检查器自测（本批只跑与规则相关的用例；基线用例 `test_baseline` 在证据重取完成前必然失败）：新增 test_idempotency_exemption_is_narrow、test_anonymous_entry_is_post_only、test_anonymous_create_needs_forbidden_and_rate_limited（后者在自审修订中改写为 test_anonymous_post_must_be_listed），加上既有的 test_anonymous_operation、test_broken_openapi_reference、test_invalid_example、test_dangling_requirement、test_missing_coverage、test_task_cannot_start_with_open_decision、test_task_dependency_blocks_start、test_done_evidence_binds_task_scope、test_tasks_json_structure_is_pinned、test_check_tool_change_spec_hash，共 13 个全部通过（全量自测待实现收口时重跑）。
+
+自审修订（2026-12-21，基于 9d4fbfc；修订点见第 8 节表）：
+
+- 文件：specs/requirements.json（INV-016）、specs/decisions.json（DEC-034 第 (3) 条）、specs/contracts/openapi.json（registerAccount 取消幂等键与 409、login 描述、addMember 201 改 oneOf 并删 MemberOrInvite、成员上限与排序、若干描述）、specs/acceptance.json（AC-702/711/712 改写；AC-720、AC-721 新增）、specs/slices.json 与 specs/tasks.json（AC-720、AC-721 归 SLC-007 与 TASK-013）、specs/slices/007-accounts-and-direct-entry.md、specs/domain.md、tools/check_specs.py、tools/tests/test_check_specs.py。
+- 规约摘要：`8fc9400615063582052f0c249f3c8c273fb890ca7bdf813eb288402196f16939`
+- 任务定义摘要：`47e1b2d70e3aa8eabf6be5c3c3b6ab6a1b8669f6c870c1b4433737ce12ab7029`
+- `python3 tools/check_specs.py`：仍是 58 条「证据规约快照过期」加 SLC-001/002/006 各 2 条就绪记录过期，没有其他错误（registerAccount 去掉 409 与幂等键后由新的豁免规则放行）。
+- 检查器全量自测 39 个，37 个通过；失败的 2 个是依赖基线全绿的 `test_baseline` 与 `test_task_status_evidence_note_change_keeps_digest_and_review`，原因仍是上述 64 条预期的过期项，证据重取后应恢复。

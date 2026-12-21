@@ -102,18 +102,17 @@ class SpecificationChecks(unittest.TestCase):
         self.reject('意外允许匿名')
 
     def test_idempotency_exemption_is_narrow(self):
-        # CHG-011：豁免清单只放行显式匿名、不创建资源、写明理由的登录入口；其余 POST 仍须带幂等键。
+        # CHG-011：豁免清单只放行显式匿名、写明理由、仍声明凭证或资格被拒与限流的入口；其余 POST 仍须带幂等键。
         login = lambda d: d['paths']['/accounts/login']['post']
         exempt = lambda entries: self.change('specs/contracts/openapi.json', lambda d: d['x-idempotency'].update({'exempt': entries}))
-        exempt([])
+        exempt([{'operationId': 'registerAccount', 'reason': '手机号是天然唯一键'}])
         self.reject('login 缺幂等键')
         exempt([{'operationId': 'login', 'reason': '没有已认证账号'}])
         self.change('specs/contracts/openapi.json', lambda d: login(d).update({'security': [{'bearerAuth': []}]}))
         self.reject('login 幂等豁免只允许显式匿名入口')
         self.change('specs/contracts/openapi.json', lambda d: login(d).update({'security': [{}]}))
-        self.change('specs/contracts/openapi.json', lambda d: login(d)['responses'].update({'201': dict(login(d)['responses']['200'])}))
-        self.reject('login 幂等豁免的操作不得创建资源')
-        self.change('specs/contracts/openapi.json', lambda d: login(d)['responses'].pop('201'))
+        self.change('specs/contracts/openapi.json', lambda d: login(d)['responses'].pop('429'))
+        self.reject('login 缺必要响应')
         exempt([{'operationId': 'login', 'reason': ' '}])
         self.reject('login 幂等豁免缺理由')
         exempt([{'operationId': 'nope', 'reason': 'x'}])
@@ -123,9 +122,17 @@ class SpecificationChecks(unittest.TestCase):
         self.change('specs/contracts/openapi.json', lambda d: d['paths']['/accounts/current']['get'].update({'security': [{}]}))
         self.reject('getCurrentAccount 匿名入口只能是 POST')
 
-    def test_anonymous_create_needs_forbidden_and_rate_limited(self):
-        # 注册入口没有 401/404 可言，改须声明 403 与 429。
-        self.change('specs/contracts/openapi.json', lambda d: d['paths']['/accounts/register']['post']['responses'].pop('429'))
+    def test_anonymous_post_must_be_listed(self):
+        # 匿名 POST 未登记豁免时仍按普通 POST 检查幂等键；登记后按匿名入口的必要响应检查（注册须声明 403 与 429，不要求 401/404/409）。
+        register = lambda d: d['paths']['/accounts/register']['post']
+        self.change('specs/contracts/openapi.json', lambda d: d['x-idempotency']['exempt'].pop())
+        self.reject('registerAccount 匿名入口必须登记幂等豁免')
+        self.change('specs/contracts/openapi.json', lambda d: d['x-idempotency']['exempt'].append({'operationId': 'registerAccount', 'reason': '手机号是天然唯一键'}))
+        self.assertFalse(any('registerAccount' in e for e in checker.validate(self.root)))
+        self.change('specs/contracts/openapi.json', lambda d: register(d)['responses'].pop('429'))
+        self.reject('registerAccount 缺必要响应')
+        self.change('specs/contracts/openapi.json', lambda d: register(d)['responses'].update({'429': {'$ref': '#/components/responses/RateLimited'}}))
+        self.change('specs/contracts/openapi.json', lambda d: register(d)['responses'].pop('403'))
         self.reject('registerAccount 缺必要响应')
 
     def test_invalid_example(self):
